@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+
+{% block title %}Agent Configuration — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+  <!-- Header -->
+  <div class="page-header mb-0">
+    <div class="page-header-row">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-primary mb-1">
+          <span>AI Fleet</span>
+          <span class="text-fg-subtle">/</span>
+          <span class="text-fg-muted">Model &amp; Provider Routing</span>
+        </div>
+        <h1 class="page-title">Agent Configuration</h1>
+        <p class="page-description">Enable or disable agents, assign AI providers, and tune model parameters.</p>
+      </div>
+      <div class="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-bg-elevated border border-border">
+        <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+        <span class="text-xs font-mono font-semibold text-fg" id="activeAgentCount">0 Active</span>
+        <span class="w-px h-3.5 bg-border"></span>
+        <span class="text-xs text-fg-muted" id="totalAgentCount">0 Total</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agent Cards -->
+  <section class="card overflow-hidden">
+    <div class="card-header flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5">
+        <svg width="18" height="18" class="text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <h2 class="text-base font-semibold text-fg">Configured Agents</h2>
+        <span class="badge badge-primary" id="agentCountBadge">0</span>
+      </div>
+      <a href="/settings" class="btn btn-outline btn-sm">Manage Providers</a>
+    </div>
+
+    <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="agentGrid">
+      <div class="col-span-full empty-state">
+        <div class="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
+        <p class="text-sm text-fg-muted">Loading agents...</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Configure Agent Modal -->
+<div class="modal-overlay" id="agentModal" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="agentModalTitle">Configure Agent</h2>
+      <button class="modal-close" type="button" onclick="closeAgentModal()" aria-label="Close modal">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="agentForm" class="modal-body space-y-4">
+      <input type="hidden" id="agentId">
+
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-3">
+        <div>
+          <div class="font-semibold text-fg" id="agentDisplayName">Agent</div>
+          <div class="text-xs text-fg-muted" id="agentDisplayRole">Role</div>
+        </div>
+        <span class="badge badge-neutral font-mono" id="agentDisplayId">id</span>
+      </div>
+
+      <div>
+        <label class="form-label" for="agentProvider">Assigned Provider</label>
+        <select id="agentProvider" class="form-select">
+          <option value="">None (use agent default)</option>
+        </select>
+        <p class="form-hint" id="providerHint">Configure API keys in Settings to assign a live provider.</p>
+      </div>
+
+      <div>
+        <label class="form-label" for="agentModel">Model</label>
+        <input type="text" id="agentModel" class="form-input font-mono" list="agentModelSuggestions" placeholder="e.g., gemini-2.5-flash or gpt-4o">
+        <datalist id="agentModelSuggestions"></datalist>
+        <p class="form-hint">Type a model ID or choose from loaded provider models.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="form-label flex items-center justify-between" for="agentTemperature">
+            <span>Temperature</span>
+            <span class="font-mono text-primary text-xs" id="temperatureValue">0.7</span>
+          </label>
+          <input type="range" id="agentTemperature" min="0" max="2" step="0.1" value="0.7" class="w-full accent-[#8b5cf6] cursor-pointer">
+        </div>
+        <div>
+          <label class="form-label" for="agentMaxTokens">Max Tokens</label>
+          <input type="number" id="agentMaxTokens" min="256" max="100000" step="256" value="4096" class="form-input font-mono">
+        </div>
+      </div>
+
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary" onclick="closeAgentModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="saveAgentBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+            <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+          </svg>
+          <span>Save Changes</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const agentState = {
+  agents: [],
+  providers: [],
+  assignments: {},
+  editingAgent: null
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  setupListeners();
+  await Promise.all([loadProviders(), loadAssignments(), loadAgents()]);
+});
+
+async function loadProviders() {
+  try {
+    const res = await fetch('/api/providers');
+    const data = await res.json();
+    agentState.providers = Array.isArray(data) ? data : [];
+    const select = document.getElementById('agentProvider');
+    select.innerHTML = '<option value="">None (no provider assigned)</option>' +
+      agentState.providers.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} (${escapeHtml(p.status)})</option>`).join('');
+  } catch (e) {
+    console.error('Failed to load providers:', e);
+  }
+}
+
+async function loadAssignments() {
+  try {
+    const res = await fetch('/api/agents/providers');
+    const data = await res.json();
+    agentState.assignments = {};
+    if (Array.isArray(data)) {
+      data.forEach(item => { agentState.assignments[item.agent_id] = item; });
+    } else if (data && typeof data === 'object') {
+      agentState.assignments = data;
+    }
+  } catch (e) {
+    console.error('Failed to load assignments:', e);
+  }
+}
+
+async function loadAgents() {
+  try {
+    const res = await fetch('/api/agents');
+    const data = await res.json();
+    agentState.agents = Array.isArray(data) ? data : [];
+    renderAgentGrid();
+    updateCounts();
+  } catch (e) {
+    console.error('Failed to load agents:', e);
+    document.getElementById('agentGrid').innerHTML = `
+      <div class="col-span-full empty-state">
+        <p class="empty-state-title">Unable to load agents</p>
+        <p class="empty-state-description mb-0">Check server connection and try refreshing.</p>
+      </div>
+    `;
+  }
+}
+
+function updateCounts() {
+  const active = agentState.agents.filter(a => Number(a.enabled) === 1).length;
+  document.getElementById('activeAgentCount').textContent = `${active} Active`;
+  document.getElementById('totalAgentCount').textContent = `${agentState.agents.length} Total`;
+  document.getElementById('agentCountBadge').textContent = agentState.agents.length;
+}
+
+function renderAgentGrid() {
+  const grid = document.getElementById('agentGrid');
+  if (!grid) return;
+
+  if (agentState.agents.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-full empty-state">
+        <p class="empty-state-title">No agents found</p>
+        <p class="empty-state-description mb-0">Agents are initialized automatically by the backend.</p>
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = agentState.agents.map(agent => {
+    const enabled = Number(agent.enabled) === 1;
+    const assign = agentState.assignments[agent.id];
+    const providerLabel = assign?.provider_id || 'Unassigned';
+    const modelLabel = assign?.model || agent.model || 'Default';
+
+    return `
+      <article class="card p-4 flex flex-col gap-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-lg bg-primary-subtle border border-primary-border flex items-center justify-center text-primary font-display font-bold flex-shrink-0">
+              ${escapeHtml((agent.name || 'A').slice(0, 2).toUpperCase())}
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-base font-semibold text-fg truncate">${escapeHtml(agent.name)}</h3>
+              <p class="text-xs text-fg-muted truncate">${escapeHtml(agent.role)}</p>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-icon btn-sm flex-shrink-0" onclick="openAgentModal('${escapeHtml(agent.id)}')" aria-label="Configure ${escapeHtml(agent.name)}" title="Configure">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </button>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border">
+            <span class="text-fg-muted">Provider</span>
+            <span class="font-mono text-fg truncate">${escapeHtml(providerLabel)}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border">
+            <span class="text-fg-muted">Model</span>
+            <span class="font-mono text-primary truncate">${escapeHtml(modelLabel)}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border">
+            <span class="text-fg-muted">Temp / Tokens</span>
+            <span class="font-mono text-fg">${Number(agent.temperature ?? 0.7).toFixed(1)} · ${agent.max_tokens ?? 4096}</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-border">
+          <span class="text-xs ${enabled ? 'text-success' : 'text-fg-subtle'} font-medium">${enabled ? 'Enabled' : 'Disabled'}</span>
+          <button type="button" role="switch" aria-checked="${enabled}" class="switch" onclick="toggleAgentActive('${escapeHtml(agent.id)}')" aria-label="Toggle ${escapeHtml(agent.name)}">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+async function toggleAgentActive(agentId) {
+  try {
+    const res = await fetch('/api/agent/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: agentId })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Toggle failed');
+    const agent = agentState.agents.find(a => a.id === agentId);
+    if (agent) agent.enabled = data.enabled;
+    renderAgentGrid();
+    updateCounts();
+    window.AI_TEAM.showToast(`${agent?.name || agentId} ${data.enabled ? 'enabled' : 'disabled'}`, 'success');
+  } catch (e) {
+    window.AI_TEAM.showToast(e.message || 'Failed to toggle agent', 'error');
+  }
+}
+
+async function loadModelSuggestions(providerId) {
+  const list = document.getElementById('agentModelSuggestions');
+  list.innerHTML = '';
+  if (!providerId) return;
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(providerId)}/models`);
+    if (!res.ok) return;
+    const models = await res.json();
+    const arr = Array.isArray(models) ? models : (models.models || []);
+    list.innerHTML = arr.map(m => {
+      const id = typeof m === 'string' ? m : (m.id || m.name || '');
+      return `<option value="${escapeHtml(id)}">`;
+    }).join('');
+  } catch {}
+}
+
+function openAgentModal(agentId) {
+  const agent = agentState.agents.find(a => a.id === agentId);
+  if (!agent) return;
+  agentState.editingAgent = agent;
+  const assign = agentState.assignments[agent.id];
+
+  document.getElementById('agentId').value = agent.id;
+  document.getElementById('agentDisplayName').textContent = agent.name;
+  document.getElementById('agentDisplayRole').textContent = agent.role;
+  document.getElementById('agentDisplayId').textContent = agent.id;
+
+  const providerId = assign?.provider_id || '';
+  document.getElementById('agentProvider').value = providerId;
+  document.getElementById('agentModel').value = assign?.model || agent.model || '';
+  document.getElementById('agentTemperature').value = agent.temperature ?? 0.7;
+  document.getElementById('temperatureValue').textContent = Number(agent.temperature ?? 0.7).toFixed(1);
+  document.getElementById('agentMaxTokens').value = agent.max_tokens ?? 4096;
+
+  loadModelSuggestions(providerId);
+
+  document.getElementById('agentModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeAgentModal() {
+  document.getElementById('agentModal').classList.remove('open');
+  document.body.style.overflow = '';
+  agentState.editingAgent = null;
+}
+
+function setupListeners() {
+  document.getElementById('agentTemperature').addEventListener('input', (e) => {
+    document.getElementById('temperatureValue').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+
+  document.getElementById('agentProvider').addEventListener('change', (e) => {
+    loadModelSuggestions(e.target.value);
+  });
+
+  document.getElementById('agentModal').addEventListener('click', (e) => {
+    if (e.target.id === 'agentModal') closeAgentModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('agentModal').classList.contains('open')) {
+      closeAgentModal();
+    }
+  });
+
+  document.getElementById('agentForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('agentId').value;
+    const providerId = document.getElementById('agentProvider').value;
+    const model = document.getElementById('agentModel').value.trim();
+    const temperature = parseFloat(document.getElementById('agentTemperature').value);
+    const maxTokens = parseInt(document.getElementById('agentMaxTokens').value, 10);
+
+    try {
+      const modelRes = await fetch('/api/agents/update-model', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, model, temperature, max_tokens: maxTokens })
+      });
+      const modelData = await modelRes.json();
+      if (!modelRes.ok) throw new Error(modelData.error || 'Failed to update model settings');
+
+      if (providerId) {
+        const assignRes = await fetch(`/api/agents/${encodeURIComponent(id)}/provider`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider_id: providerId, model })
+        });
+        const assignData = await assignRes.json();
+        if (!assignRes.ok) throw new Error(assignData.error || 'Failed to assign provider');
+      } else if (agentState.assignments[id]) {
+        await fetch(`/api/agents/${encodeURIComponent(id)}/provider`, { method: 'DELETE' });
+      }
+
+      await Promise.all([loadAssignments(), loadAgents()]);
+      closeAgentModal();
+      window.AI_TEAM.showToast('Agent configuration saved', 'success');
+    } catch (err) {
+      window.AI_TEAM.showToast(err.message || 'Save failed', 'error');
+    }
+  });
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

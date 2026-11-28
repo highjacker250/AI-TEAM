@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Team Chat — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-4">
+  <!-- Header & Project Selector -->
+  <div class="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="min-w-0">
+      <h1 class="text-xl font-display font-bold text-fg">Team Chat</h1>
+      <p class="text-xs text-fg-muted">Send instructions to your project channel or mention a specific agent.</p>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <select id="chatProjectSelect" class="form-select w-full sm:w-52" aria-label="Select project">
+        <option value="General">General</option>
+      </select>
+      <a id="openWorkspaceLink" href="/live-workspace/General" class="btn btn-outline btn-sm">Open Workspace</a>
+    </div>
+  </div>
+
+  <!-- Chat Container -->
+  <section class="card flex flex-col overflow-hidden" style="min-height: 62vh; max-height: 75vh;">
+    <!-- Agent Mention Chips -->
+    <div class="px-4 py-2.5 border-b border-border bg-bg-tertiary flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <span class="text-[11px] font-mono uppercase text-fg-subtle flex-shrink-0">Target:</span>
+      <button type="button" class="btn btn-primary btn-sm flex-shrink-0" data-agent="" onclick="selectAgentTarget('', 'All (Log only)')">All</button>
+      <div id="agentChips" class="flex items-center gap-1.5"></div>
+    </div>
+
+    <!-- Messages -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-3" id="messagesContainer">
+      <div class="empty-state">
+        <p class="text-sm text-fg-muted">Loading messages...</p>
+      </div>
+    </div>
+
+    <!-- Composer -->
+    <form id="chatForm" class="p-3 sm:p-4 border-t border-border bg-bg-elevated flex flex-col gap-2">
+      <div id="mentionBanner" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-primary-subtle border border-primary-border text-xs">
+        <span class="text-primary">Dispatching task directly to <strong id="mentionBannerName"></strong></span>
+        <button type="button" class="text-fg-muted hover:text-fg" onclick="selectAgentTarget('', 'All')">Clear</button>
+      </div>
+      <div class="flex items-end gap-2">
+        <textarea
+          id="chatInput"
+          class="form-input flex-1 min-h-[44px] max-h-36 resize-none"
+          rows="1"
+          placeholder="Write a message or task instruction..."
+          aria-label="Chat message"
+        ></textarea>
+        <button type="submit" id="sendBtn" class="btn btn-primary flex-shrink-0" style="min-height: 44px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+          <span class="hidden sm:inline">Send</span>
+        </button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chatState = {
+  project: 'General',
+  agents: [],
+  selectedAgentId: '',
+  selectedAgentName: ''
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  setupChatListeners();
+  await Promise.all([loadChatProjects(), loadChatAgents()]);
+  await loadMessages();
+});
+
+async function loadChatProjects() {
+  const select = document.getElementById('chatProjectSelect');
+  try {
+    const res = await fetch('/api/projects');
+    const projects = await res.json();
+    const list = Array.isArray(projects) && projects.length ? projects : ['General'];
+    select.innerHTML = list.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+    chatState.project = list.includes('General') ? 'General' : list[0];
+    select.value = chatState.project;
+    updateWorkspaceLink();
+  } catch {}
+}
+
+async function loadChatAgents() {
+  const chips = document.getElementById('agentChips');
+  try {
+    const res = await fetch('/api/agents');
+    const agents = await res.json();
+    chatState.agents = Array.isArray(agents) ? agents : [];
+    chips.innerHTML = chatState.agents.map(a => `
+      <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-agent="${escapeHtml(a.id)}" onclick="selectAgentTarget('${escapeHtml(a.id)}', '${escapeHtml(a.name)}')">
+        @${escapeHtml(a.name)}
+      </button>
+    `).join('');
+  } catch {}
+}
+
+function selectAgentTarget(agentId, agentName) {
+  chatState.selectedAgentId = agentId;
+  chatState.selectedAgentName = agentName;
+
+  document.querySelectorAll('[data-agent]').forEach(btn => {
+    const active = btn.dataset.agent === agentId;
+    btn.classList.toggle('btn-primary', active);
+    btn.classList.toggle('btn-secondary', !active);
+  });
+
+  const banner = document.getElementById('mentionBanner');
+  if (agentId) {
+    document.getElementById('mentionBannerName').textContent = agentName;
+    banner.classList.remove('hidden');
+  } else {
+    banner.classList.add('hidden');
+  }
+}
+
+async function loadMessages() {
+  const container = document.getElementById('messagesContainer');
+  try {
+    const res = await fetch(`/api/chat?project=${encodeURIComponent(chatState.project)}`);
+    const data = await res.json();
+    const messages = Array.isArray(data) ? [...data].reverse() : [];
+    if (messages.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <p class="empty-state-title">No messages in ${escapeHtml(chatState.project)}</p>
+          <p class="empty-state-description mb-0">Send a message below to record context or queue an agent task.</p>
+        </div>
+      `;
+      return;
+    }
+    container.innerHTML = messages.map(m => {
+      const isOwner = (m.sender || '').toLowerCase() === 'owner' || (m.sender || '').toLowerCase() === 'you';
+      return `
+        <div class="flex flex-col ${isOwner ? 'items-end' : 'items-start'}">
+          <div class="max-w-[85%] sm:max-w-[75%] rounded-xl px-3.5 py-2.5 border ${isOwner ? 'bg-primary-subtle border-primary-border' : 'bg-bg-tertiary border-border'}">
+            <div class="flex items-center gap-2 mb-1 text-xs">
+              <span class="font-semibold ${isOwner ? 'text-primary' : 'text-fg'}">${escapeHtml(m.sender || 'System')}</span>
+              <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(m.created || '')}</span>
+            </div>
+            <div class="text-sm text-fg whitespace-pre-wrap break-words">${escapeHtml(m.message || '')}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+    container.scrollTop = container.scrollHeight;
+  } catch {
+    container.innerHTML = '<div class="empty-state"><p class="text-sm text-error">Failed to load messages</p></div>';
+  }
+}
+
+function updateWorkspaceLink() {
+  document.getElementById('openWorkspaceLink').href = `/live-workspace/${encodeURIComponent(chatState.project)}`;
+}
+
+function setupChatListeners() {
+  document.getElementById('chatProjectSelect').addEventListener('change', (e) => {
+    chatState.project = e.target.value;
+    updateWorkspaceLink();
+    loadMessages();
+  });
+
+  const input = document.getElementById('chatInput');
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 144) + 'px';
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById('chatForm').requestSubmit();
+    }
+  });
+
+  document.getElementById('chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const message = input.value.trim();
+    if (!message) return;
+
+    const sendBtn = document.getElementById('sendBtn');
+    sendBtn.disabled = true;
+
+    try {
+      const endpoint = chatState.selectedAgentId ? '/api/chat/send' : '/api/chat';
+      const payload = chatState.selectedAgentId
+        ? { project: chatState.project, message, agent_id: chatState.selectedAgentId, sender: 'Owner' }
+        : { project: chatState.project, message, sender: 'Owner' };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to send message');
+
+      input.value = '';
+      input.style.height = 'auto';
+      await loadMessages();
+      if (data.task_id) {
+        window.AI_TEAM.showToast(`Task #${data.task_id} created`, 'success');
+      }
+    } catch (err) {
+      window.AI_TEAM.showToast(err.message, 'error');
+    } finally {
+      sendBtn.disabled = false;
+    }
+  });
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

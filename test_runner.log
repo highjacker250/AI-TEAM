@@ -1,0 +1,13 @@
+acquire_runner_lock result: True
+ERROR: Another task runner is already running (PID: 11326)
+Runner running: False
+Worker thread: None
+Worker alive: None
+Queue size: 0
+Pixel assignment: {'agent_id': 'pixel', 'provider_id': 'openrouter', 'model': 'anthropic/claude-3.5-sonnet', 'provider': {'id': 'openrouter', 'name': 'Test OpenRouter', 'provider_type': 'openrouter', 'api_key_masked': 'sk-o•••••••••••••••••••••••••••7890', 'has_key': True, 'default_model': 'anthropic/claude-3.5-sonnet', 'timeout': 10000, 'status': 'error', 'last_test': {'status': 'error', 'message': 'Unexpected error: cannot unpack non-iterable NoneType object', 'latency_ms': 95, 'model_tested': None, 'error_type': 'unknown', 'created': '2026-11-27 05:29:22 IST'}}}
+Submit task success: False
+Queue size after submit: 0
+Queue size after wait: 0
+Current context: None
+Task runner stopped
+Runner stopped

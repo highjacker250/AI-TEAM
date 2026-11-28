@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+
+{% block title %}Projects — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+  <!-- Header -->
+  <div class="page-header mb-0">
+    <div class="page-header-row">
+      <div>
+        <h1 class="page-title">Projects</h1>
+        <p class="page-description">Manage AI-TEAM projects, task progress, and workspace lifecycles.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <label class="inline-flex items-center gap-2 text-xs text-fg-muted cursor-pointer px-2.5 py-1.5 rounded-lg bg-bg-elevated border border-border">
+          <input type="checkbox" id="includeArchivedToggle" class="accent-[#8b5cf6]" onchange="loadProjects()">
+          <span>Show archived</span>
+        </label>
+        <button class="btn btn-primary btn-sm" type="button" onclick="openProjectModal()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>New Project</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Filters -->
+  <div class="card p-4">
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <div class="relative flex-1 min-w-0">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input class="form-input pl-9 pr-12" id="projectSearchInput" placeholder="Search projects or tasks..." type="search" autocomplete="off"/>
+        <span class="absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-fg-subtle" id="projectCount">0</span>
+      </div>
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="filterChips" role="tablist" aria-label="Project status filters">
+        <button type="button" class="btn btn-primary btn-sm" data-filter="all" role="tab" aria-selected="true">All (<span id="countAll">0</span>)</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-filter="active" role="tab" aria-selected="false">Active (<span id="countActive">0</span>)</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-filter="completed" role="tab" aria-selected="false">Completed (<span id="countCompleted">0</span>)</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-filter="archived" role="tab" aria-selected="false">Archived (<span id="countArchived">0</span>)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grid -->
+  <div id="projectsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" role="list" aria-label="Projects">
+    <div class="col-span-full empty-state">
+      <div class="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
+      <p class="text-sm text-fg-muted">Loading projects...</p>
+    </div>
+  </div>
+</div>
+
+<!-- New Project Modal -->
+<div class="modal-overlay" id="newProjectModal" role="dialog" aria-modal="true" aria-labelledby="newProjectTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="newProjectTitle">New Project</h2>
+      <button class="modal-close" type="button" onclick="closeProjectModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="newProjectForm" class="modal-body space-y-4">
+      <div>
+        <label class="form-label" for="newProjectName">Project Name</label>
+        <input type="text" id="newProjectName" class="form-input" placeholder="e.g., api-gateway" required maxlength="64">
+        <p class="form-hint">Letters, numbers, spaces, hyphens, underscores. Reserved: general, all, archive.</p>
+      </div>
+      <div>
+        <label class="form-label" for="newProjectDesc">Description</label>
+        <textarea id="newProjectDesc" class="form-input form-textarea" rows="3" placeholder="Brief summary of project goals..."></textarea>
+      </div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary" onclick="closeProjectModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allProjects = [];
+let currentFilter = 'all';
+let searchQuery = '';
+
+document.addEventListener('DOMContentLoaded', () => {
+  initSearch();
+  initFilterChips();
+  document.getElementById('newProjectForm').addEventListener('submit', createProjectSubmit);
+  document.getElementById('newProjectModal').addEventListener('click', (e) => {
+    if (e.target.id === 'newProjectModal') closeProjectModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeProjectModal();
+  });
+  loadProjects();
+});
+
+function initSearch() {
+  const input = document.getElementById('projectSearchInput');
+  let timer;
+  input.addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      searchQuery = e.target.value.trim().toLowerCase();
+      renderProjects();
+    }, 150);
+  });
+}
+
+function initFilterChips() {
+  document.querySelectorAll('#filterChips button').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#filterChips button').forEach(c => {
+        c.classList.remove('btn-primary');
+        c.classList.add('btn-secondary');
+        c.setAttribute('aria-selected', 'false');
+      });
+      chip.classList.remove('btn-secondary');
+      chip.classList.add('btn-primary');
+      chip.setAttribute('aria-selected', 'true');
+      currentFilter = chip.dataset.filter;
+      renderProjects();
+    });
+  });
+}
+
+async function loadProjects() {
+  const includeArchived = document.getElementById('includeArchivedToggle').checked;
+  const container = document.getElementById('projectsContainer');
+  try {
+    const [activeRes, allRes, tasksRes] = await Promise.all([
+      fetch('/api/projects'),
+      fetch(`/api/projects?include_archived=${includeArchived}`),
+      fetch('/api/tasks')
+    ]);
+    const activeNames = new Set(await activeRes.json());
+    const projectNames = await allRes.json();
+    const tasks = await tasksRes.json();
+    const taskList = Array.isArray(tasks) ? tasks : [];
+
+    allProjects = (Array.isArray(projectNames) ? projectNames : []).map(name => {
+      const isArchived = !activeNames.has(name);
+      const pTasks = taskList.filter(t => t.project === name || t.project === `archived_${name}`);
+      const completedCount = pTasks.filter(t => t.status === 'completed').length;
+      const status = isArchived ? 'archived' : (pTasks.length > 0 && completedCount === pTasks.length ? 'completed' : 'active');
+      return {
+        name,
+        isArchived,
+        status,
+        tasks: pTasks,
+        taskCount: pTasks.length,
+        completedCount
+      };
+    });
+
+    updateFilterCounts();
+    renderProjects();
+  } catch (err) {
+    console.error('Failed to load projects:', err);
+    container.innerHTML = `<div class="col-span-full empty-state"><p class="empty-state-title">Failed to load projects</p></div>`;
+  }
+}
+
+function updateFilterCounts() {
+  document.getElementById('countAll').textContent = allProjects.length;
+  document.getElementById('countActive').textContent = allProjects.filter(p => p.status === 'active').length;
+  document.getElementById('countCompleted').textContent = allProjects.filter(p => p.status === 'completed').length;
+  document.getElementById('countArchived').textContent = allProjects.filter(p => p.status === 'archived').length;
+  document.getElementById('projectCount').textContent = allProjects.length;
+}
+
+function renderProjects() {
+  const container = document.getElementById('projectsContainer');
+  let filtered = allProjects;
+  if (currentFilter !== 'all') filtered = filtered.filter(p => p.status === currentFilter);
+  if (searchQuery) {
+    filtered = filtered.filter(p =>
+      p.name.toLowerCase().includes(searchQuery) ||
+      p.tasks.some(t => (t.task || '').toLowerCase().includes(searchQuery))
+    );
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div class="col-span-full card empty-state">
+        <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/>
+        </svg>
+        <p class="empty-state-title">No matching projects</p>
+        <p class="empty-state-description">Create a new project or clear your search filter.</p>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openProjectModal()">Create Project</button>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = filtered.map(p => {
+    const progress = p.taskCount > 0 ? Math.round((p.completedCount / p.taskCount) * 100) : 0;
+    const latest = p.tasks[0]?.task || 'No tasks queued yet';
+    const badgeCls = p.status === 'archived' ? 'badge-neutral' : p.status === 'completed' ? 'badge-success' : 'badge-primary';
+    return `
+      <article class="card p-5 flex flex-col gap-3.5" role="listitem">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h3 class="font-display font-semibold text-lg text-fg truncate">${escapeHtml(p.name)}</h3>
+            <span class="badge ${badgeCls} mt-1">${escapeHtml(p.status)}</span>
+          </div>
+          <a href="/live-workspace/${encodeURIComponent(p.name)}" class="btn btn-primary btn-sm flex-shrink-0">Open</a>
+        </div>
+
+        <p class="text-sm text-fg-muted line-clamp-2 min-h-[2.5rem]">${escapeHtml(latest)}</p>
+
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-fg-muted">${p.completedCount} / ${p.taskCount} tasks</span>
+            <span class="font-mono text-fg">${progress}%</span>
+          </div>
+          <div class="progress"><div class="progress-bar" style="width: ${progress}%"></div></div>
+        </div>
+
+        <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-border flex-wrap">
+          ${p.name !== 'General' && !p.isArchived ? `<button type="button" class="btn btn-ghost btn-sm" onclick="renameProject('${escapeHtml(p.name)}')">Rename</button>` : ''}
+          ${p.name !== 'General' && !p.isArchived ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveProject('${escapeHtml(p.name)}')">Archive</button>` : ''}
+          ${p.isArchived ? `<button type="button" class="btn btn-outline btn-sm" onclick="restoreProject('${escapeHtml(p.name)}')">Restore</button>` : ''}
+          ${p.name !== 'General' ? `<button type="button" class="btn btn-ghost btn-sm text-error" onclick="deleteProject('${escapeHtml(p.name)}')">Delete</button>` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function openProjectModal() {
+  document.getElementById('newProjectForm').reset();
+  document.getElementById('newProjectModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('newProjectName').focus();
+}
+window.openProjectModal = openProjectModal;
+
+function closeProjectModal() {
+  document.getElementById('newProjectModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+async function createProjectSubmit(e) {
+  e.preventDefault();
+  const name = document.getElementById('newProjectName').value.trim();
+  const description = document.getElementById('newProjectDesc').value.trim();
+  try {
+    const res = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, description })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to create project');
+    closeProjectModal();
+    await loadProjects();
+    window.AI_TEAM.showToast(`Project "${name}" created`, 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function renameProject(oldName) {
+  const newName = prompt(`Rename project "${oldName}" to:`, oldName);
+  if (!newName || newName.trim() === oldName) return;
+  try {
+    const res = await fetch('/api/projects/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldName, newName: newName.trim() })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Rename failed');
+    await loadProjects();
+    window.AI_TEAM.showToast('Project renamed', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function archiveProject(name) {
+  try {
+    const res = await fetch('/api/projects/archive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Archive failed');
+    await loadProjects();
+    window.AI_TEAM.showToast(`Archived "${name}"`, 'info');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function restoreProject(name) {
+  try {
+    const res = await fetch('/api/projects/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Restore failed');
+    await loadProjects();
+    window.AI_TEAM.showToast(`Restored "${name}"`, 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function deleteProject(name) {
+  if (!confirm(`Permanently delete "${name}" and all its tasks, chat, and timeline events?`)) return;
+  try {
+    const res = await fetch('/api/projects/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, confirm: true })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Delete failed');
+    await loadProjects();
+    window.AI_TEAM.showToast(`Deleted "${name}"`, 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

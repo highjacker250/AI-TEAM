@@ -1,0 +1,780 @@
+from flask import Flask, jsonify, request, render_template
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+import socket
+import atexit
+import os
+
+ROOT = Path(__file__).parent
+DB = ROOT / "database.sqlite"
+PID_FILE = ROOT / ".app.pid"
+LOCK_FILE = ROOT / ".app.lock"
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
+
+from core.library import library
+app.register_blueprint(library)
+
+# --- Single instance lock ---
+def acquire_lock():
+    """Ensure only one instance runs on the port"""
+    try:
+        # Check PID file
+        if PID_FILE.exists():
+            try:
+                old_pid = int(PID_FILE.read_text().strip())
+                # Check if process still exists
+                os.kill(old_pid, 0)  # Signal 0 just checks existence
+                # Process exists, check if it's our app on the port
+                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                sock.settimeout(1)
+                result = sock.connect_ex(('127.0.0.1', 8765))
+                sock.close()
+                if result == 0:
+                    print(f"ERROR: Another instance is already running on port 8765 (PID: {old_pid})")
+                    return False
+            except (ProcessLookupError, ValueError, OSError):
+                # Stale PID file
+                pass
+
+        # Create lock file
+        LOCK_FILE.write_text(str(os.getpid()))
+        PID_FILE.write_text(str(os.getpid()))
+
+        def cleanup():
+            try:
+                PID_FILE.unlink(missing_ok=True)
+                LOCK_FILE.unlink(missing_ok=True)
+            except:
+                pass
+        atexit.register(cleanup)
+        return True
+    except Exception as e:
+        print(f"Lock error: {e}")
+        return False
+
+# --- Projects table for proper project management ---
+def init_projects_table():
+    """Create projects table for proper project management"""
+    with db() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS projects(
+            name TEXT PRIMARY KEY,
+            description TEXT DEFAULT '',
+            created TEXT DEFAULT CURRENT_TIMESTAMP,
+            archived INTEGER DEFAULT 0,
+            color TEXT DEFAULT '#4041c9'
+        )""")
+        # Migrate existing projects from tasks/timeline/chat
+        existing = set()
+        for row in c.execute("SELECT DISTINCT project FROM tasks WHERE project NOT LIKE 'archived_%'"):
+            existing.add(row["project"])
+        for row in c.execute("SELECT DISTINCT project FROM timeline WHERE project NOT LIKE 'archived_%'"):
+            existing.add(row["project"])
+        for row in c.execute("SELECT DISTINCT project FROM chat WHERE project NOT LIKE 'archived_%'"):
+            existing.add(row["project"])
+
+        for proj in existing:
+            if proj and proj != 'General':
+                c.execute("INSERT OR IGNORE INTO projects(name, description, created) VALUES(?,?,?)",
+                         (proj, f"Migrated from existing data", now()))
+        # Ensure General project exists
+        c.execute("INSERT OR IGNORE INTO projects(name, description) VALUES('General', 'Default project')")
+
+# Add projects API endpoints
+def get_projects(include_archived=False):
+    """Get all projects from projects table"""
+    with db() as c:
+        # Check if projects table exists
+        table_exists = c.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='projects'"
+        ).fetchone()
+
+        if not table_exists:
+            # Fallback to old behavior - extract from tasks/timeline/chat
+            projects = set()
+            for row in c.execute("SELECT DISTINCT project FROM tasks WHERE project NOT LIKE 'archived_%'"):
+                projects.add(row["project"])
+            for row in c.execute("SELECT DISTINCT project FROM timeline WHERE project NOT LIKE 'archived_%'"):
+                projects.add(row["project"])
+            for row in c.execute("SELECT DISTINCT project FROM chat WHERE project NOT LIKE 'archived_%'"):
+                projects.add(row["project"])
+            return list(projects) if projects else ["General"]
+
+        if include_archived:
+            return [r["name"] for r in c.execute("SELECT name FROM projects ORDER BY name")]
+        return [r["name"] for r in c.execute("SELECT name FROM projects WHERE archived=0 ORDER BY name")]
+
+AGENTS = [
+    ("atlas", "Atlas", "Architect"),
+    ("pixel", "Pixel", "Frontend Developer"),
+    ("forge", "Forge", "Backend Developer"),
+    ("vault", "Vault", "Database Engineer"),
+    ("pulse", "Pulse", "QA Tester"),
+    ("sentinel", "Sentinel", "Code Reviewer"),
+    ("deploy", "Deploy", "Build & DevOps"),
+    ("scout", "Scout", "Researcher"),
+]
+
+def db():
+    c = sqlite3.connect(DB)
+    c.row_factory = sqlite3.Row
+    return c
+
+def now():
+    return datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+
+def log_event(project, title, detail):
+    with db() as c:
+        c.execute("INSERT INTO timeline(project,title,detail,created) VALUES(?,?,?,?)",
+                 (project, title, detail, now()))
+
+def validate_project_name(name: str) -> tuple[bool, str]:
+    """Validate project name"""
+    name = name.strip()
+    if not name:
+        return False, "Project name cannot be empty"
+    if len(name) > 64:
+        return False, "Project name too long (max 64 chars)"
+    if not all(c.isalnum() or c in '-_ ' for c in name):
+        return False, "Project name can only contain letters, numbers, spaces, hyphens, underscores"
+    if name.lower() in ('general', 'all', 'archive', 'archived'):
+        return False, f"'{name}' is a reserved name"
+    return True, name
+
+def init():
+    with db() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS agents(
+            id TEXT PRIMARY KEY,name TEXT,role TEXT,enabled INTEGER DEFAULT 1,
+            model TEXT, temperature REAL DEFAULT 0.7, max_tokens INTEGER DEFAULT 4096)""")
+        # Add columns if they don't exist (migration)
+        for col in [("model", "TEXT"), ("temperature", "REAL DEFAULT 0.7"), ("max_tokens", "INTEGER DEFAULT 4096")]:
+            try:
+                c.execute(f"ALTER TABLE agents ADD COLUMN {col[0]} {col[1]}")
+            except sqlite3.OperationalError:
+                pass
+        c.execute("""CREATE TABLE IF NOT EXISTS tasks(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,project TEXT,task TEXT,
+            status TEXT DEFAULT 'pending',created TEXT)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS chat(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,project TEXT,
+            sender TEXT,message TEXT,created TEXT)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS timeline(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,project TEXT,
+            title TEXT,detail TEXT,created TEXT)""")
+        for a in AGENTS:
+            c.execute("INSERT OR IGNORE INTO agents VALUES(?,?,?,1,NULL,0.7,4096)", a)
+        # Settings table
+        c.execute("""CREATE TABLE IF NOT EXISTS settings(
+            key TEXT PRIMARY KEY, value TEXT)""")
+        # Projects table
+        init_projects_table()
+
+@app.get("/")
+def home():
+    return (ROOT / "dashboard.html").read_text(encoding="utf-8")
+
+@app.get("/api/agents")
+def agents():
+    with db() as c:
+        return jsonify([dict(x) for x in c.execute("SELECT * FROM agents ORDER BY id")])
+
+@app.get("/api/tasks")
+def tasks():
+    with db() as c:
+        return jsonify([dict(x) for x in c.execute(
+            "SELECT * FROM tasks ORDER BY id DESC LIMIT 100")])
+
+@app.get("/api/chat")
+def chats():
+    project = request.args.get("project")
+
+    # Validate project access if specified
+    if project and project != "all":
+        valid, msg = validate_project_access(project)
+        if not valid:
+            return jsonify(error=msg), 400
+
+    query = "SELECT * FROM chat"
+    params = []
+
+    if project and project != "all":
+        query += " WHERE project = ?"
+        params.append(project)
+
+    query += " ORDER BY id DESC LIMIT 100"
+
+    with db() as c:
+        return jsonify([dict(x) for x in c.execute(query, params)])
+
+@app.post("/api/agent/toggle")
+def toggle():
+    agent_id = request.json.get("id", "")
+    with db() as c:
+        row = c.execute("SELECT enabled,name FROM agents WHERE id=?", (agent_id,)).fetchone()
+        if not row:
+            return jsonify(error="Unknown agent"), 404
+        state = 0 if row["enabled"] else 1
+        c.execute("UPDATE agents SET enabled=? WHERE id=?", (state, agent_id))
+    log_event("General", "Agent status changed",
+              f"{row['name']} turned {'ON' if state else 'OFF'}")
+    return jsonify(ok=True, enabled=state, ui_only=True,
+                   message="UI toggle only - actual agent execution not connected")
+
+@app.get("/api/agents/execution-status")
+def agent_execution_status():
+    """Get actual agent execution availability (separate from UI toggle)"""
+    # This would check actual runner/process status in production
+    # For now, return mock status indicating not connected
+    with db() as c:
+        agents = [dict(x) for x in c.execute("SELECT id, name, enabled FROM agents")]
+    return jsonify({
+        "connected": False,
+        "message": "Agent execution engine not connected",
+        "agents": [
+            {**a, "execution_available": False, "runner_status": "disconnected"}
+            for a in agents
+        ]
+    })
+
+def validate_project_access(project: str) -> tuple[bool, str]:
+    """Validate project exists and is accessible"""
+    if not project or not project.strip():
+        return False, "Project name required"
+    project = project.strip()
+    with db() as c:
+        # Check projects table first
+        row = c.execute("SELECT name, archived FROM projects WHERE name=?", (project,)).fetchone()
+        if row:
+            if row["archived"]:
+                return False, f"Project '{project}' is archived"
+            return True, project
+        # Fallback: check if project has data in other tables (backward compat)
+        has_data = c.execute(
+            "SELECT 1 FROM tasks WHERE project=? UNION SELECT 1 FROM timeline WHERE project=? UNION SELECT 1 FROM chat WHERE project=?",
+            (project, project, project)
+        ).fetchone()
+        if has_data:
+            return True, project
+    return False, f"Project '{project}' not found"
+
+
+@app.post("/api/task")
+def create_task():
+    data = request.json or {}
+    task = data.get("task", "").strip()
+    project = data.get("project", "General").strip() or "General"
+
+    if not task:
+        return jsonify(error="Empty task"), 400
+
+    # Validate project access
+    valid, msg = validate_project_access(project)
+    if not valid:
+        return jsonify(error=msg), 400
+
+    with db() as c:
+        c.execute("INSERT INTO tasks(project,task,status,created) VALUES(?,?,?,?)",
+                  (project, task, "pending", now()))
+        c.execute("INSERT INTO chat(project,sender,message,created) VALUES(?,?,?,?)",
+                  (project, "Owner", task, now()))
+    log_event(project, "Task received", task)
+    return jsonify(ok=True, message="Task saved. AI workers not connected yet.")
+
+@app.post("/api/chat")
+def send_chat():
+    data = request.json or {}
+    message = data.get("message", "").strip()
+    project = data.get("project", "General").strip() or "General"
+    sender = data.get("sender", "Owner").strip() or "Owner"
+
+    if not message:
+        return jsonify(error="Empty message"), 400
+
+    # Validate project access
+    valid, msg = validate_project_access(project)
+    if not valid:
+        return jsonify(error=msg), 400
+
+    with db() as c:
+        c.execute("INSERT INTO chat(project,sender,message,created) VALUES(?,?,?,?)",
+                  (project, sender, message, now()))
+    return jsonify(ok=True, message="Message saved. AI connection is not enabled yet.")
+
+@app.errorhandler(413)
+def too_large(_):
+    return jsonify(error="Upload too large. Maximum request size is 50 MB."), 413
+
+# Page routes
+@app.get("/projects")
+def projects_page():
+    return render_template("projects.html")
+
+@app.get("/activity")
+def activity_page():
+    return render_template("activity.html")
+
+@app.get("/team-chat")
+def team_chat_page():
+    return render_template("team_chat.html")
+
+@app.get("/settings")
+def settings_page():
+    return render_template("settings.html")
+
+# Projects API endpoints
+@app.get("/api/projects")
+def api_projects():
+    include_archived = request.args.get("include_archived", "false").lower() == "true"
+    projects = get_projects(include_archived=include_archived)
+    return jsonify(projects)
+
+@app.post("/api/projects")
+def create_project():
+    data = request.json or {}
+    name = data.get("name", "").strip()
+    description = data.get("description", "").strip()
+
+    valid, msg = validate_project_name(name)
+    if not valid:
+        return jsonify(error=msg), 400
+
+    with db() as c:
+        # Check if project exists (including archived)
+        existing = c.execute("SELECT name, archived FROM projects WHERE name=?", (name,)).fetchone()
+        if existing:
+            if existing["archived"]:
+                # Unarchive it
+                c.execute("UPDATE projects SET archived=0, description=? WHERE name=?", (description, name))
+                log_event(name, "Project restored", description or "Restored from archive")
+                return jsonify(ok=True, name=name, restored=True)
+            return jsonify(error="Project already exists"), 409
+
+        # Create in projects table
+        c.execute("INSERT INTO projects(name, description, created) VALUES(?,?,?)",
+                  (name, description, now()))
+        # Also create a marker task for backward compatibility
+        c.execute("INSERT INTO tasks(project,task,status,created) VALUES(?,?,?,?)",
+                  (name, f"Project initialized: {description or 'No description'}", "completed", now()))
+
+    log_event(name, "Project created", description or "New project initialized")
+    return jsonify(ok=True, name=name)
+
+@app.post("/api/projects/rename")
+def rename_project():
+    data = request.json or {}
+    old_name = data.get("oldName", "").strip()
+    new_name = data.get("newName", "").strip()
+
+    if not old_name or not new_name:
+        return jsonify(error="Both names required"), 400
+
+    if old_name == new_name:
+        return jsonify(error="New name must be different"), 400
+
+    valid, msg = validate_project_name(new_name)
+    if not valid:
+        return jsonify(error=msg), 400
+
+    with db() as c:
+        # Check old project exists and not archived
+        old_proj = c.execute("SELECT name, archived FROM projects WHERE name=?", (old_name,)).fetchone()
+        if not old_proj:
+            return jsonify(error="Source project not found"), 404
+        if old_proj["archived"]:
+            return jsonify(error="Cannot rename archived project. Restore first."), 400
+
+        # Check new name not taken
+        existing = c.execute("SELECT name FROM projects WHERE name=?", (new_name,)).fetchone()
+        if existing:
+            return jsonify(error="Project with that name already exists"), 409
+
+        # Rename in projects table
+        c.execute("UPDATE projects SET name=? WHERE name=?", (new_name, old_name))
+
+        # Update all related data
+        c.execute("UPDATE tasks SET project=? WHERE project=?", (new_name, old_name))
+        c.execute("UPDATE timeline SET project=? WHERE project=?", (new_name, old_name))
+        c.execute("UPDATE chat SET project=? WHERE project=?", (new_name, old_name))
+
+    log_event(new_name, "Project renamed", f"Renamed from {old_name}")
+    return jsonify(ok=True, old_name=old_name, new_name=new_name)
+
+@app.post("/api/projects/archive")
+def archive_project():
+    data = request.json or {}
+    name = data.get("name", "").strip()
+    if not name:
+        return jsonify(error="Project name required"), 400
+
+    if name == "General":
+        return jsonify(error="Cannot archive General project"), 400
+
+    with db() as c:
+        proj = c.execute("SELECT name, archived FROM projects WHERE name=?", (name,)).fetchone()
+        if not proj:
+            return jsonify(error="Project not found"), 404
+        if proj["archived"]:
+            return jsonify(error="Project already archived"), 400
+
+        # Mark as archived in projects table
+        c.execute("UPDATE projects SET archived=1 WHERE name=?", (name,))
+
+        # Prefix data tables for backward compatibility
+        c.execute("UPDATE tasks SET project=? WHERE project=?", (f"archived_{name}", name))
+        c.execute("UPDATE timeline SET project=? WHERE project=?", (f"archived_{name}", name))
+        c.execute("UPDATE chat SET project=? WHERE project=?", (f"archived_{name}", name))
+
+    log_event(name, "Project archived", f"Archived as archived_{name}")
+    return jsonify(ok=True, name=name)
+
+@app.post("/api/projects/restore")
+def restore_project():
+    data = request.json or {}
+    name = data.get("name", "").strip()
+    if not name:
+        return jsonify(error="Project name required"), 400
+
+    with db() as c:
+        proj = c.execute("SELECT name, archived FROM projects WHERE name=?", (name,)).fetchone()
+        if not proj:
+            return jsonify(error="Project not found"), 404
+        if not proj["archived"]:
+            return jsonify(error="Project not archived"), 400
+
+        c.execute("UPDATE projects SET archived=0 WHERE name=?", (name,))
+
+        # Restore data tables
+        c.execute("UPDATE tasks SET project=? WHERE project=?", (name, f"archived_{name}"))
+        c.execute("UPDATE timeline SET project=? WHERE project=?", (name, f"archived_{name}"))
+        c.execute("UPDATE chat SET project=? WHERE project=?", (name, f"archived_{name}"))
+
+    log_event(name, "Project restored", "Restored from archive")
+    return jsonify(ok=True, name=name)
+
+@app.post("/api/projects/delete")
+def delete_project():
+    data = request.json or {}
+    name = data.get("name", "").strip()
+    confirm = data.get("confirm", False)
+
+    if not name:
+        return jsonify(error="Project name required"), 400
+
+    if name == "General":
+        return jsonify(error="Cannot delete General project"), 400
+
+    if not confirm:
+        return jsonify(
+            error="Deletion requires explicit confirmation",
+            requires_confirmation=True,
+            message=f"This will permanently delete project '{name}' and ALL its data (tasks, timeline, chat). This cannot be undone."
+        ), 400
+
+    with db() as c:
+        proj = c.execute("SELECT name FROM projects WHERE name=?", (name,)).fetchone()
+        if not proj:
+            return jsonify(error="Project not found"), 404
+
+        # Delete from projects table
+        c.execute("DELETE FROM projects WHERE name=?", (name,))
+
+        # Delete all related data (including archived versions)
+        c.execute("DELETE FROM tasks WHERE project=? OR project=?", (name, f"archived_{name}"))
+        c.execute("DELETE FROM timeline WHERE project=? OR project=?", (name, f"archived_{name}"))
+        c.execute("DELETE FROM chat WHERE project=? OR project=?", (name, f"archived_{name}"))
+
+    log_event("General", "Project deleted", f"Project '{name}' and all its data permanently deleted")
+    return jsonify(ok=True, name=name)
+
+# Enhanced timeline API with filters
+@app.get("/api/timeline")
+def timeline():
+    project = request.args.get("project")
+    limit = min(int(request.args.get("limit", 100)), 500)  # Cap at 500
+    offset = max(int(request.args.get("offset", 0)), 0)
+    timeframe = request.args.get("timeframe")
+    event_type = request.args.get("type")  # Filter by event type/title
+
+    # Validate project access if specified
+    if project and project != "all":
+        valid, msg = validate_project_access(project)
+        if not valid:
+            return jsonify(error=msg), 400
+
+    query = "SELECT * FROM timeline"
+    params = []
+    conditions = []
+
+    if project and project != "all":
+        conditions.append("project = ?")
+        params.append(project)
+
+    if event_type:
+        conditions.append("title = ?")
+        params.append(event_type)
+
+    if timeframe:
+        # Timeframe filtering (simple string matching for now)
+        # In production would use proper date parsing
+        pass
+
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+
+    query += " ORDER BY id DESC LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
+
+    with db() as c:
+        events = [dict(x) for x in c.execute(query, params)]
+
+        # Get total count for pagination
+        count_query = "SELECT COUNT(*) FROM timeline"
+        if conditions:
+            count_query += " WHERE " + " AND ".join(conditions)
+        total = c.execute(count_query, params[:-2]).fetchone()[0]
+
+    return jsonify({
+        "events": events,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + limit < total
+    })
+
+# Valid settings keys with types
+VALID_SETTINGS = {
+    "theme": {"type": "str", "allowed": ["default", "dark", "high-contrast", "auto"]},
+    "compactMode": {"type": "bool"},
+    "showAvatars": {"type": "bool"},
+    "animationsEnabled": {"type": "bool"},
+    "autoRefresh": {"type": "bool"},
+    "fontScale": {"type": "str", "allowed": ["0.875", "1", "1.125", "1.25"]},
+    "monoFont": {"type": "str"},
+    "codeTheme": {"type": "str"},
+    "apiTimeout": {"type": "int", "min": 5000, "max": 120000},
+    "refreshInterval": {"type": "int", "min": 5000, "max": 300000},
+    "maxTimelineEvents": {"type": "int", "min": 100, "max": 10000},
+    "logLevel": {"type": "str", "allowed": ["error", "warn", "info", "debug"]},
+}
+
+def validate_setting(key: str, value) -> tuple[bool, any]:
+    """Validate and coerce setting value"""
+    if key not in VALID_SETTINGS:
+        return False, f"Unknown setting: {key}"
+
+    spec = VALID_SETTINGS[key]
+
+    if spec["type"] == "bool":
+        if isinstance(value, bool):
+            return True, value
+        if isinstance(value, str):
+            return True, value.lower() in ("true", "1", "yes", "on")
+        return True, bool(value)
+
+    if spec["type"] == "int":
+        try:
+            ival = int(value)
+            if "min" in spec and ival < spec["min"]:
+                return False, f"{key} must be >= {spec['min']}"
+            if "max" in spec and ival > spec["max"]:
+                return False, f"{key} must be <= {spec['max']}"
+            return True, ival
+        except (ValueError, TypeError):
+            return False, f"{key} must be an integer"
+
+    if spec["type"] == "str":
+        sval = str(value)
+        if "allowed" in spec and sval not in spec["allowed"]:
+            return False, f"{key} must be one of: {', '.join(spec['allowed'])}"
+        return True, sval
+
+    return True, value
+
+
+# Settings API endpoints
+@app.get("/api/settings")
+def get_settings():
+    with db() as c:
+        rows = c.execute("SELECT key, value FROM settings").fetchall()
+        result = {}
+        for r in rows:
+            key = r["key"]
+            val = r["value"]
+            # Coerce types
+            if key in VALID_SETTINGS:
+                spec = VALID_SETTINGS[key]
+                if spec["type"] == "bool":
+                    result[key] = val.lower() in ("true", "1", "yes", "on")
+                elif spec["type"] == "int":
+                    try:
+                        result[key] = int(val)
+                    except:
+                        result[key] = val
+                else:
+                    result[key] = val
+            else:
+                result[key] = val
+        return jsonify(result)
+
+@app.post("/api/settings")
+def save_settings():
+    data = request.json or {}
+    errors = []
+    validated = {}
+
+    for key, value in data.items():
+        ok, result = validate_setting(key, value)
+        if not ok:
+            errors.append(result)
+        else:
+            validated[key] = result
+
+    if errors:
+        return jsonify(error="Validation failed", details=errors), 400
+
+    with db() as c:
+        for key, value in validated.items():
+            c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES(?,?)",
+                      (key, str(value)))
+
+    return jsonify(ok=True, saved=validated)
+
+@app.post("/api/settings/reset")
+def reset_settings():
+    with db() as c:
+        c.execute("DELETE FROM settings")
+    return jsonify(ok=True)
+
+@app.post("/api/agents/update-model")
+def update_agent_model():
+    data = request.json or {}
+    agent_id = data.get("id", "")
+    model = data.get("model", "")
+    temperature = data.get("temperature")
+    max_tokens = data.get("max_tokens")
+
+    with db() as c:
+        agent = c.execute("SELECT id FROM agents WHERE id=?", (agent_id,)).fetchone()
+        if not agent:
+            return jsonify(error="Unknown agent"), 404
+
+        updates = []
+        params = []
+        if model is not None:
+            updates.append("model = ?")
+            params.append(model if model else None)
+        if temperature is not None:
+            try:
+                temp_val = float(temperature)
+                if not 0 <= temp_val <= 2:
+                    return jsonify(error="Temperature must be between 0 and 2"), 400
+                updates.append("temperature = ?")
+                params.append(temp_val)
+            except (ValueError, TypeError):
+                return jsonify(error="Invalid temperature value"), 400
+        if max_tokens is not None:
+            try:
+                tokens_val = int(max_tokens)
+                if not 1 <= tokens_val <= 100000:
+                    return jsonify(error="Max tokens must be between 1 and 100000"), 400
+                updates.append("max_tokens = ?")
+                params.append(tokens_val)
+            except (ValueError, TypeError):
+                return jsonify(error="Invalid max_tokens value"), 400
+
+        if updates:
+            params.append(agent_id)
+            c.execute(f"UPDATE agents SET {', '.join(updates)} WHERE id=?", params)
+
+    return jsonify(ok=True)
+
+@app.get("/api/system/info")
+def system_info():
+    import sys
+    import flask
+    import sqlite3 as sql
+
+    with db() as c:
+        # Get database size
+        db_size = DB.stat().st_size if DB.exists() else 0
+        db_size_str = f"{db_size / 1024:.1f} KB" if db_size < 1024*1024 else f"{db_size / (1024*1024):.1f} MB"
+
+        # Get total records
+        total = 0
+        for table in ["agents", "tasks", "chat", "timeline"]:
+            try:
+                total += c.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            except:
+                pass
+
+        return jsonify({
+            "version": "v2.4.0",
+            "python_version": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
+            "flask_version": flask.__version__,
+            "sqlite_version": sql.sqlite_version,
+            "db_path": str(DB),
+            "db_size": db_size_str,
+            "total_records": total
+        })
+
+@app.post("/api/system/vacuum")
+def vacuum_db():
+    with db() as c:
+        c.execute("VACUUM")
+    return jsonify(ok=True)
+
+@app.post("/api/timeline/clear")
+def clear_timeline():
+    data = request.json or {}
+    confirm = data.get("confirm", False)
+    backup = data.get("backup", True)
+
+    if not confirm:
+        count = 0
+        with db() as c:
+            count = c.execute("SELECT COUNT(*) FROM timeline").fetchone()[0]
+        return jsonify(
+            error="Confirmation required",
+            requires_confirmation=True,
+            message=f"This will permanently delete {count} timeline events. This cannot be undone.",
+            count=count
+        ), 400
+
+    # Optional backup before delete
+    backup_file = None
+    if backup:
+        import shutil
+        from datetime import datetime as dt
+        backup_name = f"database.sqlite.timeline_backup_{dt.now().strftime('%Y%m%d_%H%M%S')}"
+        backup_path = ROOT / backup_name
+        shutil.copy2(DB, backup_path)
+        backup_file = backup_name
+
+    with db() as c:
+        count = c.execute("SELECT COUNT(*) FROM timeline").fetchone()[0]
+        c.execute("DELETE FROM timeline")
+
+    log_event("General", "Timeline cleared", f"Deleted {count} events" + (f", backup: {backup_file}" if backup_file else ""))
+    return jsonify(ok=True, deleted=count, backup=backup_file)
+
+@app.get("/health")
+def health_check():
+    """Health check endpoint"""
+    try:
+        with db() as c:
+            c.execute("SELECT 1").fetchone()
+        return jsonify(status="healthy", database="connected")
+    except Exception as e:
+        return jsonify(status="unhealthy", error=str(e)), 503
+
+
+if __name__ == "__main__":
+    if not acquire_lock():
+        exit(1)
+
+    init()
+    print("AI TEAM COMMAND CENTER")
+    print("Local panel: http://127.0.0.1:8765")
+    app.run(host="127.0.0.1", port=8765, debug=False, use_reloader=False)

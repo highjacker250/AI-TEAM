@@ -1,0 +1,135 @@
+import json, sqlite3
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).parent
+DB = ROOT / "database.sqlite"
+
+AGENTS = [
+    ("atlas", "Atlas", "Architect"),
+    ("pixel", "Pixel", "Frontend Developer"),
+    ("forge", "Forge", "Backend Developer"),
+    ("vault", "Vault", "Database Engineer"),
+    ("pulse", "Pulse", "QA Tester"),
+    ("sentinel", "Sentinel", "Code Reviewer"),
+    ("deploy", "Deploy", "Build & DevOps"),
+    ("scout", "Scout", "Researcher"),
+]
+
+def db():
+    con = sqlite3.connect(DB)
+    con.row_factory = sqlite3.Row
+    return con
+
+def init():
+    with db() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS agents(
+            id TEXT PRIMARY KEY, name TEXT, role TEXT, enabled INTEGER DEFAULT 1)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS tasks(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, task TEXT,
+            status TEXT DEFAULT 'pending', created TEXT)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS chat(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT,
+            sender TEXT, message TEXT, created TEXT)""")
+        c.execute("""CREATE TABLE IF NOT EXISTS timeline(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT,
+            title TEXT, detail TEXT, created TEXT)""")
+        for a in AGENTS:
+            c.execute("INSERT OR IGNORE INTO agents VALUES(?,?,?,1)", a)
+
+def now():
+    return datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+
+def log_event(project, title, detail):
+    with db() as c:
+        c.execute("INSERT INTO timeline(project,title,detail,created) VALUES(?,?,?,?)",
+                  (project, title, detail, now()))
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, data, status=200):
+        raw = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        if self.path == "/":
+            html = (ROOT / "dashboard.html").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(html)))
+            self.end_headers()
+            self.wfile.write(html)
+            return
+
+        with db() as c:
+            if self.path == "/api/agents":
+                return self.send_json([dict(x) for x in c.execute(
+                    "SELECT * FROM agents ORDER BY id")])
+            if self.path == "/api/tasks":
+                return self.send_json([dict(x) for x in c.execute(
+                    "SELECT * FROM tasks ORDER BY id DESC LIMIT 100")])
+            if self.path == "/api/chat":
+                return self.send_json([dict(x) for x in c.execute(
+                    "SELECT * FROM chat ORDER BY id DESC LIMIT 100")])
+            if self.path == "/api/timeline":
+                return self.send_json([dict(x) for x in c.execute(
+                    "SELECT * FROM timeline ORDER BY id DESC LIMIT 100")])
+        self.send_json({"error": "not found"}, 404)
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", 0))
+        data = json.loads(self.rfile.read(length) or b"{}")
+
+        if self.path == "/api/agent/toggle":
+            agent_id = data.get("id", "")
+            with db() as c:
+                row = c.execute("SELECT enabled,name FROM agents WHERE id=?",
+                               (agent_id,)).fetchone()
+                if not row:
+                    return self.send_json({"error":"unknown agent"}, 404)
+                new_state = 0 if row["enabled"] else 1
+                c.execute("UPDATE agents SET enabled=? WHERE id=?",
+                          (new_state, agent_id))
+            log_event("General", "Agent status changed",
+                      f"{row['name']} set to {'ON' if new_state else 'OFF'}")
+            return self.send_json({"ok": True, "enabled": new_state})
+
+        if self.path == "/api/task":
+            task = data.get("task", "").strip()
+            project = data.get("project", "MyProject").strip() or "MyProject"
+            if not task:
+                return self.send_json({"error":"empty task"}, 400)
+            with db() as c:
+                c.execute("INSERT INTO tasks(project,task,status,created) VALUES(?,?,?,?)",
+                          (project, task, "pending", now()))
+                c.execute("INSERT INTO chat(project,sender,message,created) VALUES(?,?,?,?)",
+                          (project, "Owner", task, now()))
+            log_event(project, "Task received", task)
+            return self.send_json({"ok": True, "message":
+                "Task saved. AI workers are not connected yet."})
+
+        if self.path == "/api/chat":
+            msg = data.get("message", "").strip()
+            project = data.get("project", "MyProject")
+            if not msg:
+                return self.send_json({"error":"empty message"}, 400)
+            with db() as c:
+                c.execute("INSERT INTO chat(project,sender,message,created) VALUES(?,?,?,?)",
+                          (project, "Owner", msg, now()))
+            return self.send_json({"ok":True,
+                "message":"Message saved. AI provider connection is the next module."})
+
+        self.send_json({"error":"not found"}, 404)
+
+    def log_message(self, *_):
+        pass
+
+if __name__ == "__main__":
+    init()
+    print("AI TEAM COMMAND CENTER")
+    print("Local panel: http://127.0.0.1:8765")
+    HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()

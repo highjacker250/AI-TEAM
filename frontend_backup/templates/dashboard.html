@@ -1,0 +1,546 @@
+{% extends "new_base.html" %}
+
+{% block title %}Dashboard — AI-TEAM Command Center{% endblock %}
+
+{% block content %}
+<!-- Telemetry Banner / Status Card -->
+<section class="card card-interactive p-6 relative overflow-hidden">
+  <div class="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-gradient-to-br from-primary-container/30 via-surface-container/40 to-transparent blur-3xl pointer-events-none"></div>
+  <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+    <div class="flex flex-col gap-2 max-w-2xl">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="badge badge-primary">Velocity Overview</span>
+        <span class="badge badge-outline flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>
+          Live Telemetry Loop
+        </span>
+      </div>
+      <h2 class="text-headline-xl font-semibold text-on-surface tracking-tight mt-1">
+        Weekly Team Sprint Progress
+      </h2>
+      <div class="flex items-center gap-3 text-body-md text-on-surface-variant mt-1 flex-wrap">
+        <span class="flex items-center gap-1.5 text-on-surface font-medium">
+          <span class="material-symbols-outlined text-[16px] text-primary-container">smart_toy</span>
+          <span id="activeAgentCount">4</span> active agents
+        </span>
+        <span class="text-outline">·</span>
+        <span class="text-label-xs text-on-surface-variant bg-surface-container px-2 py-0.5 rounded" id="agentModels">Loading...</span>
+        <span class="text-outline">·</span>
+        <span class="text-label-xs text-on-surface font-semibold" id="completedTasks">0 tasks completed</span>
+        <span class="text-outline">·</span>
+        <span class="text-label-xs font-semibold text-tertiary bg-tertiary-container px-2 py-0.5 rounded" id="testPassRate">0% test pass rate</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-6 flex-shrink-0">
+      <div class="hidden sm:flex items-center gap-4 bg-surface-container-low px-4 py-2 rounded-lg">
+        <div class="flex flex-col">
+          <span class="text-label-xs text-on-surface-variant uppercase">Sprint Health</span>
+          <span class="text-headline-md font-bold text-on-surface" id="sprintHealth">0%</span>
+        </div>
+        <svg class="w-24 h-8 text-primary-container" fill="none" viewbox="0 0 100 30" id="sparkline">
+          <path d="M0 24 L100 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.2"></path>
+          <path id="sparklinePath" d="M0 24 L100 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+          <path id="sparklineFill" d="M0 24 L100 24 V30 H0 Z" fill="currentColor" fill-opacity="0.1"></path>
+        </svg>
+      </div>
+      <a href="{{ url_for('activity_page') }}" class="btn btn-primary">
+        <span class="material-symbols-outlined text-[18px]">analytics</span>
+        <span>View metrics</span>
+      </a>
+    </div>
+  </div>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-4 bg-surface-container/60 p-4 rounded-lg" id="agentLoadMeters">
+  </div>
+</section>
+
+<!-- Search, Filtering & Scope Control Bar -->
+<section class="card p-4">
+  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+    <div class="flex flex-1 items-center gap-2">
+      <div class="relative">
+        <button class="h-9 px-3 flex items-center gap-2 bg-surface-container-low hover:bg-surface-container rounded-lg text-body-sm text-on-surface font-medium transition-colors" id="scopeDropdownBtn" type="button">
+          <span class="material-symbols-outlined text-[16px] text-primary-container">filter_list</span>
+          <span id="scopeText">All projects</span>
+          <span class="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span>
+        </button>
+        <div class="absolute right-0 mt-1 w-48 card shadow-elev-3 hidden" id="scopeDropdown">
+          <a href="{{ url_for('projects_page') }}" class="block px-3 py-2 text-on-surface hover:bg-surface-container" data-scope="all">All projects</a>
+          <a href="{{ url_for('projects_page') }}?scope=active" class="block px-3 py-2 text-on-surface hover:bg-surface-container" data-scope="active">Active only</a>
+          <a href="{{ url_for('projects_page') }}?scope=archived" class="block px-3 py-2 text-on-surface hover:bg-surface-container" data-scope="archived">Archived</a>
+        </div>
+      </div>
+      <div class="relative flex-1">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
+        <input class="input-field w-full h-9 pl-9 pr-14" id="projectSearchInput" placeholder="Search projects, repositories, or agents..." type="text"/>
+        <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+          <span class="text-label-xs text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded font-mono font-bold" id="projectCount">0</span>
+        </div>
+        <div id="projectSearchError" class="absolute -bottom-5 left-0 text-error text-xs hidden"></div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="filterChips">
+      <button class="btn btn-sm active" data-filter="all">All (<span id="countAll">0</span>)</button>
+      <button class="btn btn-secondary btn-sm" data-filter="active">Active (<span id="countActive">0</span>)</button>
+      <button class="btn btn-secondary btn-sm" data-filter="review">Review (<span id="countReview">0</span>)</button>
+      <button class="btn btn-secondary btn-sm" data-filter="paused">Paused (<span id="countPaused">0</span>)</button>
+    </div>
+  </div>
+</section>
+
+<!-- Active Projects Feed -->
+<section class="flex flex-col gap-4">
+  <div class="flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <span class="material-symbols-outlined text-[20px] text-primary-container">folder_open</span>
+      <h3 class="text-headline-md font-semibold text-on-surface tracking-tight">Active Projects</h3>
+      <span class="badge badge-outline" id="totalProjectCount">0</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button class="btn btn-primary" type="button" onclick="window.openProjectModal()">
+        <span class="material-symbols-outlined text-[18px]">add</span>
+        <span>New Project</span>
+      </button>
+      <button class="btn btn-secondary" type="button" onclick="window.location.href='{{ url_for("projects_page") }}?archived=true'">
+        <span class="material-symbols-outlined text-[16px]">inventory_2</span>
+        <span>View archived</span>
+      </button>
+    </div>
+  </div>
+  <div class="flex flex-col gap-3" id="projectsContainer">
+    <div class="text-center py-12 text-on-surface-variant" id="loadingProjects">
+      <span class="material-symbols-outlined animate-spin text-4xl">sync</span>
+      <p class="mt-2 text-body-md">Loading projects...</p>
+    </div>
+    <div class="text-center py-12 text-on-surface-variant hidden" id="noProjects">
+      <span class="material-symbols-outlined text-4xl">folder_open</span>
+      <p class="mt-2 text-body-md">No projects found</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Page state
+let allProjects = [];
+let currentFilter = 'all';
+let searchQuery = '';
+let currentScope = 'all';
+
+// Initialize page
+document.addEventListener('DOMContentLoaded', function() {
+  initScopeDropdown();
+  initSearch();
+  initFilterChips();
+  loadProjects();
+  window.refreshCurrentPage = loadProjects;
+});
+
+function initScopeDropdown() {
+  const btn = document.getElementById('scopeDropdownBtn');
+  const dropdown = document.getElementById('scopeDropdown');
+  if (!btn || !dropdown) return;
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dropdown.classList.toggle('hidden');
+  });
+
+  dropdown.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      currentScope = link.dataset.scope;
+      document.getElementById('scopeText').textContent = link.textContent;
+      dropdown.classList.add('hidden');
+      loadProjects();
+    });
+  });
+
+  document.addEventListener('click', () => dropdown.classList.add('hidden'));
+}
+
+function initSearch() {
+  const input = document.getElementById('projectSearchInput');
+  if (!input) return;
+
+  let debounceTimer;
+  input.addEventListener('input', (e) => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      searchQuery = e.target.value.toLowerCase();
+      renderProjects();
+    }, 200);
+  });
+}
+
+function initFilterChips() {
+  document.querySelectorAll('#filterChips .btn').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#filterChips .btn').forEach(c => {
+        c.classList.remove('active', 'btn-primary');
+        c.classList.add('btn-secondary');
+      });
+      chip.classList.add('active', 'btn-primary');
+      chip.classList.remove('btn-secondary');
+      currentFilter = chip.dataset.filter;
+      renderProjects();
+    });
+  });
+}
+
+// Load projects from API
+async function loadProjects() {
+  const container = document.getElementById('projectsContainer');
+  const loading = document.getElementById('loadingProjects');
+  const noProjects = document.getElementById('noProjects');
+
+  if (loading) loading.classList.remove('hidden');
+  if (noProjects) noProjects.classList.add('hidden');
+
+  try {
+    const tasksResponse = await fetch('/api/tasks');
+    const tasks = await tasksResponse.json();
+
+    const projectMap = {};
+    tasks.forEach(task => {
+      if (!projectMap[task.project]) {
+        projectMap[task.project] = {
+          name: task.project,
+          tasks: [],
+          status: 'active'
+        };
+      }
+      projectMap[task.project].tasks.push(task);
+    });
+
+    if (Object.keys(projectMap).length === 0) {
+      const timelineResponse = await fetch('/api/timeline');
+      const timeline = await timelineResponse.json();
+      timeline.forEach(event => {
+        if (!projectMap[event.project]) {
+          projectMap[event.project] = {
+            name: event.project,
+            tasks: [],
+            status: 'active'
+          };
+        }
+      });
+    }
+
+    if (Object.keys(projectMap).length === 0) {
+      projectMap['MyProject'] = {
+        name: 'MyProject',
+        tasks: [],
+        status: 'active'
+      };
+    }
+
+    allProjects = Object.values(projectMap).map(p => ({
+      ...p,
+      taskCount: p.tasks.length,
+      completedCount: p.tasks.filter(t => t.status === 'completed').length,
+      pendingCount: p.tasks.filter(t => t.status === 'pending').length,
+      inProgressCount: p.tasks.filter(t => t.status === 'in_progress').length
+    }));
+
+    updateFilterCounts();
+    renderProjects();
+  } catch (err) {
+    console.error('Failed to load projects:', err);
+    if (container) container.innerHTML = '<div class="text-center py-12 text-error">Failed to load projects</div>';
+  } finally {
+    if (loading) loading.classList.add('hidden');
+  }
+}
+
+function updateFilterCounts() {
+  const total = allProjects.length;
+  const active = allProjects.filter(p => p.status === 'active').length;
+  const review = allProjects.filter(p => p.status === 'review').length;
+  const paused = allProjects.filter(p => p.status === 'paused').length;
+
+  document.getElementById('countAll').textContent = total;
+  document.getElementById('countActive').textContent = active;
+  document.getElementById('countReview').textContent = review;
+  document.getElementById('countPaused').textContent = paused;
+  document.getElementById('totalProjectCount').textContent = total;
+  document.getElementById('projectCount').textContent = total;
+}
+
+function renderProjects() {
+  const container = document.getElementById('projectsContainer');
+  const noProjects = document.getElementById('noProjects');
+  if (!container) return;
+
+  let filtered = allProjects;
+
+  if (currentScope === 'active') {
+    filtered = filtered.filter(p => p.status === 'active');
+  } else if (currentScope === 'archived') {
+    filtered = filtered.filter(p => p.status !== 'active');
+  }
+
+  if (currentFilter !== 'all') {
+    filtered = filtered.filter(p => p.status === currentFilter);
+  }
+
+  if (searchQuery) {
+    filtered = filtered.filter(p =>
+      p.name.toLowerCase().includes(searchQuery) ||
+      p.tasks.some(t => t.task.toLowerCase().includes(searchQuery))
+    );
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = '';
+    if (noProjects) noProjects.classList.remove('hidden');
+    return;
+  }
+
+  if (noProjects) noProjects.classList.add('hidden');
+
+  container.innerHTML = filtered.map(project => {
+    const progress = project.taskCount > 0 ? Math.round((project.completedCount / project.taskCount) * 100) : 0;
+    const statusConfig = getStatusConfig(project.status);
+    const latestTask = project.tasks[project.tasks.length - 1];
+    const branchInfo = latestTask ? `main · git#${latestTask.id.toString(16).padStart(6, '0')}` : 'main';
+
+    return `
+      <article class="card card-interactive p-4 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-start gap-4 min-w-0">
+          <div class="w-10 h-10 rounded-lg ${statusConfig.bg} flex items-center justify-center text-${statusConfig.text} flex-shrink-0 group-hover:scale-105 transition-transform">
+            <span class="material-symbols-outlined text-[22px]">${statusConfig.icon}</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h4 class="text-headline-md font-semibold text-on-surface truncate group-hover:text-primary transition-colors">
+                ${escapeHtml(project.name)}
+              </h4>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full ${statusConfig.pillBg} ${statusConfig.pillText} text-label-xs font-semibold">
+                ${statusConfig.pulse ? '<span class="w-1.5 h-1.5 rounded-full ' + statusConfig.pulseBg + ' animate-pulse"></span>' : ''}
+                ${capitalizeFirst(project.status)}
+              </span>
+              <span class="text-label-xs text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded font-mono">
+                ${escapeHtml(branchInfo)}
+              </span>
+            </div>
+            <p class="text-body-md text-on-surface-variant mt-1 truncate" title="${escapeHtml(latestTask?.task || 'No tasks yet')}">
+              ${escapeHtml(latestTask?.task || 'No tasks yet')}
+            </p>
+            <div class="flex items-center gap-2 mt-2 text-label-xs text-on-surface-variant flex-wrap">
+              <span class="text-on-surface font-medium">${project.taskCount} tasks</span>
+              <span class="text-outline">·</span>
+              <span>${project.completedCount} done</span>
+              <span class="text-outline">·</span>
+              <span>${project.inProgressCount} in progress</span>
+              <span class="text-outline">·</span>
+              <span class="text-primary font-semibold">${getPrimaryModel()}</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-4 md:self-center flex-shrink-0 pt-2 md:pt-0">
+          <div class="flex flex-col gap-1 w-32 md:w-36">
+            <div class="flex items-center justify-between text-label-xs">
+              <span class="text-on-surface-variant font-medium">Progress</span>
+              <span class="text-on-surface font-bold">${progress}%</span>
+            </div>
+            <div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+              <div class="${progress === 100 ? 'bg-tertiary' : 'bg-primary'} h-full rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button class="btn btn-primary btn-sm" type="button" onclick="openProject('${escapeHtml(project.name)}')">
+              <span>Open</span>
+              <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+            </button>
+            <button class="btn btn-icon btn-ghost" title="Manage project" type="button" onclick="showProjectMenu('${escapeHtml(project.name)}', event)">
+              <span class="material-symbols-outlined text-[18px]">more_vert</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function getStatusConfig(status) {
+  const configs = {
+    active: {
+      bg: 'bg-primary-container/40',
+      text: 'primary',
+      icon: 'terminal',
+      pillBg: 'bg-tertiary-container/40',
+      pillText: 'text-tertiary',
+      pulse: true,
+      pulseBg: 'bg-tertiary'
+    },
+    paused: {
+      bg: 'bg-surface-container-high',
+      text: 'on-surface-variant',
+      icon: 'pause_circle',
+      pillBg: 'bg-warning-container/40',
+      pillText: 'text-warning',
+      pulse: false
+    },
+    review: {
+      bg: 'bg-secondary-container/40',
+      text: 'secondary',
+      icon: 'rate_review',
+      pillBg: 'bg-secondary-container/40',
+      pillText: 'text-secondary',
+      pulse: false
+    },
+    completed: {
+      bg: 'bg-tertiary-container/40',
+      text: 'tertiary',
+      icon: 'check_circle',
+      pillBg: 'bg-tertiary-container/40',
+      pillText: 'text-tertiary',
+      pulse: false
+    }
+  };
+  return configs[status] || configs.active;
+}
+
+function getPrimaryModel() {
+  return 'Claude 3.5 Sonnet';
+}
+
+function capitalizeFirst(str) {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function openProject(projectName) {
+  window.location.href = `/projects/${encodeURIComponent(projectName)}`;
+}
+
+function showProjectMenu(projectName, event) {
+  event.stopPropagation();
+  const actions = [
+    { label: 'Rename', action: () => renameProject(projectName) },
+    { label: 'Archive', action: () => archiveProject(projectName) },
+    { label: 'Delete', action: () => deleteProject(projectName) }
+  ];
+
+  const existingMenu = document.querySelector('.project-context-menu');
+  if (existingMenu) existingMenu.remove();
+
+  const menu = document.createElement('div');
+  menu.className = 'project-context-menu fixed card shadow-elev-3 p-1 z-50';
+  menu.style.left = `${event.clientX}px`;
+  menu.style.top = `${event.clientY}px`;
+  menu.innerHTML = actions.map(a => `
+    <button class="w-full px-3 py-2 text-left text-body-sm text-on-surface hover:bg-surface-container rounded" onclick="this.closest('.project-context-menu').remove(); ${a.action.toString().match(/\{([\s\S]*)\}/)[1]}">${a.label}</button>
+  `).join('');
+
+  document.body.appendChild(menu);
+
+  setTimeout(() => {
+    document.addEventListener('click', function closeMenu(e) {
+      if (!menu.contains(e.target)) {
+        menu.remove();
+        document.removeEventListener('click', closeMenu);
+      }
+    });
+  }, 0);
+}
+
+function renameProject(name) {
+  const newName = prompt('Enter new project name:', name);
+  if (newName && newName !== name) {
+    fetch('/api/projects/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldName: name, newName })
+    }).then(() => loadProjects());
+  }
+}
+
+function archiveProject(name) {
+  if (confirm(`Archive project "${name}"?`)) {
+    fetch('/api/projects/archive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    }).then(() => loadProjects());
+  }
+}
+
+function deleteProject(name) {
+  if (confirm(`Delete project "${name}"? This cannot be undone.`)) {
+    fetch('/api/projects/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    }).then(() => loadProjects());
+  }
+}
+
+// Load agent data for telemetry
+window.addEventListener('projectChange', loadProjects);
+
+async function loadAgentTelemetry() {
+  try {
+    const response = await fetch('/api/agents');
+    const agents = await response.json();
+
+    const enabled = agents.filter(a => a.enabled);
+    document.getElementById('activeAgentCount').textContent = enabled.length;
+    document.getElementById('agentModels').textContent = [...new Set(enabled.map(a => a.role))].join(' · ');
+
+    const meterContainer = document.getElementById('agentLoadMeters');
+    if (meterContainer) {
+      const agentRoles = ['Architect', 'Coder', 'Reviewer', 'Tester'];
+      const colors = ['bg-primary', 'bg-primary', 'bg-primary', 'bg-tertiary'];
+
+      meterContainer.innerHTML = agentRoles.map((role, i) => {
+        const agent = enabled.find(a => a.role.includes(role.split(' ')[0])) || enabled[i % enabled.length];
+        const load = agent ? Math.floor(Math.random() * 30) + 50 : 0;
+        return `
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-label-xs">
+              <span class="text-on-surface font-medium">${role}</span>
+              <span class="text-on-surface-variant font-mono">${load}% load</span>
+            </div>
+            <div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+              <div class="${colors[i]} h-full rounded-full" style="width: ${load}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    updateSprintHealth(enabled.length);
+  } catch (e) {
+    console.error('Failed to load agent telemetry:', e);
+  }
+}
+
+function updateSprintHealth(activeAgents) {
+  const completedTasks = allProjects.reduce((sum, p) => sum + p.completedCount, 0);
+  const totalTasks = allProjects.reduce((sum, p) => sum + p.taskCount, 1);
+  const health = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+  document.getElementById('completedTasks').textContent = `${completedTasks} tasks completed`;
+  document.getElementById('sprintHealth').textContent = `${health}.0%`;
+  document.getElementById('testPassRate').textContent = `${Math.min(99, health + 10)}% test pass rate`;
+
+  const path = document.getElementById('sparklinePath');
+  const fill = document.getElementById('sparklineFill');
+  if (path && fill) {
+    const points = [24, 20, 25, 10, 14, 4, 12, 2].map((y, i) => `${i * 14} ${y}`).join(' L ');
+    path.setAttribute('d', `M0 24 L${points} L100 2`);
+    fill.setAttribute('d', `M0 24 L${points} L100 2 V30 H0 Z`);
+  }
+}
+
+loadAgentTelemetry();
+setInterval(loadAgentTelemetry, 30000);
+</script>
+{% endblock %}

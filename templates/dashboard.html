@@ -1,0 +1,414 @@
+{% extends "base.html" %}
+
+{% block title %}AI-TEAM — Workspace Home{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-8">
+  <!-- Hero & Central Prompt Builder -->
+  <section class="pt-4 sm:pt-8" aria-labelledby="hero-title">
+    <div class="max-w-4xl mx-auto">
+      <div class="flex justify-center mb-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-subtle border border-primary-border text-primary text-xs font-mono">
+          <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
+          <span>AI-TEAM Command Center</span>
+        </div>
+      </div>
+
+      <header class="text-center mb-6 sm:mb-8">
+        <h1 id="hero-title" class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl tracking-tight text-fg mb-3">
+          Build software with <span class="gradient-text">an AI team</span>
+        </h1>
+        <p class="text-sm sm:text-base text-fg-muted max-w-2xl mx-auto">
+          Initialize a project workspace, assign your agent crew, and queue tasks directly to the local orchestrator.
+        </p>
+      </header>
+
+      <!-- Prompt Builder Card -->
+      <div class="card overflow-hidden">
+        <div class="card-body p-4 sm:p-6">
+          <form id="promptBuilderForm" class="space-y-4" novalidate>
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <label for="projectPrompt" class="form-label mb-0">What do you want to build?</label>
+                <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-fg-subtle">
+                  <kbd class="px-1.5 py-0.5 bg-bg-tertiary border border-border rounded">⌘</kbd>+<kbd class="px-1.5 py-0.5 bg-bg-tertiary border border-border rounded">Enter</kbd> to launch
+                </span>
+              </div>
+              <textarea
+                id="projectPrompt"
+                class="form-input form-textarea"
+                rows="4"
+                placeholder="Describe the application, architecture, tech stack, and acceptance criteria..."
+                required
+              ></textarea>
+            </div>
+
+            <!-- Quick Template Chips -->
+            <div>
+              <span class="block text-xs font-mono uppercase tracking-wider text-fg-subtle mb-2">Starter Specs</span>
+              <div class="flex flex-wrap gap-2" id="templateChips">
+                <button type="button" class="btn btn-secondary btn-sm" data-template="saas">SaaS Starter</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-template="dashboard">Admin Dashboard</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-template="api">REST API</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-template="cli">CLI Tool</button>
+              </div>
+            </div>
+
+            <!-- Project & Options -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+              <div>
+                <label for="projectName" class="form-label">Project Name</label>
+                <input type="text" id="projectName" class="form-input" placeholder="my-workspace-app" maxlength="64">
+              </div>
+              <div>
+                <label for="techStack" class="form-label">Stack Hint</label>
+                <select id="techStack" class="form-select">
+                  <option value="">Auto-detect</option>
+                  <option value="Python + FastAPI">Python + FastAPI</option>
+                  <option value="Python + Flask">Python + Flask</option>
+                  <option value="React + TypeScript">React + TypeScript</option>
+                  <option value="Next.js">Next.js</option>
+                  <option value="Node.js + Express">Node.js + Express</option>
+                </select>
+              </div>
+              <div>
+                <label for="providerSelect" class="form-label">Provider</label>
+                <select id="providerSelect" class="form-select">
+                  <option value="">Default / Unset</option>
+                </select>
+              </div>
+              <div>
+                <label for="modelSelect" class="form-label">Model</label>
+                <select id="modelSelect" class="form-select">
+                  <option value="">Default</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-3 border-t border-border">
+              <button type="submit" class="btn btn-primary btn-lg sm:flex-initial" id="createProjectBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+                <span>Create Project &amp; Queue Task</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-lg sm:flex-initial" id="previewPlanBtn">
+                <span>Preview Brief</span>
+              </button>
+              <a href="/projects" class="btn btn-outline btn-lg sm:ml-auto">
+                <span>Browse Projects</span>
+              </a>
+            </div>
+          </form>
+
+          <!-- Creating Progress -->
+          <div id="creatingState" class="hidden space-y-3 pt-4 border-t border-border">
+            <div class="flex items-center gap-3">
+              <div class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin flex-shrink-0"></div>
+              <div class="min-w-0">
+                <p class="font-medium text-sm text-fg" id="creatingStatus">Creating project...</p>
+                <p class="text-xs text-fg-muted" id="creatingDetail">Saving project and initial task to SQLite</p>
+              </div>
+            </div>
+            <div class="progress"><div class="progress-bar" id="creatingProgress" style="width: 30%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live System Summary Strip -->
+  <section aria-label="Workspace overview" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <a href="/projects" class="card card-interactive p-4">
+      <span class="text-xs font-mono uppercase text-fg-muted">Projects</span>
+      <div class="text-2xl font-display font-bold text-fg mt-1" id="statProjects">—</div>
+      <span class="text-xs text-primary mt-1 inline-block">Open library &rarr;</span>
+    </a>
+    <a href="/task-execution" class="card card-interactive p-4">
+      <span class="text-xs font-mono uppercase text-fg-muted">Tasks</span>
+      <div class="text-2xl font-display font-bold text-fg mt-1" id="statTasks">—</div>
+      <span class="text-xs text-primary mt-1 inline-block">View execution &rarr;</span>
+    </a>
+    <a href="/agent-config" class="card card-interactive p-4">
+      <span class="text-xs font-mono uppercase text-fg-muted">Active Agents</span>
+      <div class="text-2xl font-display font-bold text-fg mt-1" id="statAgents">—</div>
+      <span class="text-xs text-primary mt-1 inline-block">Configure fleet &rarr;</span>
+    </a>
+    <a href="/settings" class="card card-interactive p-4">
+      <span class="text-xs font-mono uppercase text-fg-muted">Providers</span>
+      <div class="text-2xl font-display font-bold text-fg mt-1" id="statProviders">—</div>
+      <span class="text-xs text-primary mt-1 inline-block">Manage keys &rarr;</span>
+    </a>
+  </section>
+
+  <!-- Live Agent Fleet Snapshot -->
+  <section aria-labelledby="agents-title">
+    <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+      <div>
+        <h2 id="agents-title" class="text-xl font-display font-semibold text-fg">AI Team Roster</h2>
+        <p class="text-sm text-fg-muted">Live status from your configured agent fleet.</p>
+      </div>
+      <a href="/agent-config" class="btn btn-secondary btn-sm">Configure Agents</a>
+    </div>
+    <div id="homeAgentsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="col-span-full card p-6 text-center text-sm text-fg-muted">Loading agents...</div>
+    </div>
+  </section>
+</div>
+
+<!-- Brief Modal -->
+<div class="modal-overlay" id="briefModal" role="dialog" aria-modal="true" aria-labelledby="briefModalTitle">
+  <div class="modal" style="max-width: 680px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="briefModalTitle">Project Specification Brief</h2>
+      <button class="modal-close" type="button" onclick="closeBriefModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="briefModalBody"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeBriefModal()">Close</button>
+      <button type="button" class="btn btn-primary" onclick="closeBriefModal(); document.getElementById('promptBuilderForm').requestSubmit();">Create Project</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const starterTemplates = {
+  saas: "Build a multi-tenant SaaS starter with email/OAuth authentication, role-based access control, billing webhooks, and automated tests.",
+  dashboard: "Build a responsive dark-mode analytics dashboard with real-time filtering, CSV export, and clean REST API endpoints.",
+  api: "Build a documented REST API service with schema validation, structured logging, health checks, and unit tests.",
+  cli: "Build a cross-platform developer CLI tool with subcommands, configuration file support, and automated tests."
+};
+
+const form = document.getElementById('promptBuilderForm');
+const promptInput = document.getElementById('projectPrompt');
+const providerSelect = document.getElementById('providerSelect');
+const modelSelect = document.getElementById('modelSelect');
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadDashboardData();
+  setupHomeListeners();
+});
+
+async function loadDashboardData() {
+  try {
+    const [projectsRes, tasksRes, agentsRes, providersRes] = await Promise.all([
+      fetch('/api/projects'),
+      fetch('/api/tasks'),
+      fetch('/api/agents'),
+      fetch('/api/providers')
+    ]);
+    const projects = await projectsRes.json();
+    const tasks = await tasksRes.json();
+    const agents = await agentsRes.json();
+    const providers = await providersRes.json();
+
+    const pArr = Array.isArray(projects) ? projects : [];
+    const tArr = Array.isArray(tasks) ? tasks : [];
+    const aArr = Array.isArray(agents) ? agents : [];
+    const provArr = Array.isArray(providers) ? providers : [];
+
+    document.getElementById('statProjects').textContent = pArr.length;
+    document.getElementById('statTasks').textContent = tArr.length;
+    document.getElementById('statAgents').textContent = `${aArr.filter(a => Number(a.enabled) === 1).length}/${aArr.length}`;
+    document.getElementById('statProviders').textContent = provArr.length;
+
+    populateProviders(provArr);
+    renderHomeAgents(aArr);
+  } catch (e) {
+    console.error('Failed to load dashboard data:', e);
+  }
+}
+
+function populateProviders(providers) {
+  providerSelect.innerHTML = '<option value="">Default / Unset</option>';
+  providers.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.name || p.id;
+    providerSelect.appendChild(opt);
+  });
+  if (providers.length > 0) {
+    loadModels(providers[0].id);
+  }
+}
+
+async function loadModels(providerId) {
+  modelSelect.innerHTML = '<option value="">Default</option>';
+  if (!providerId) return;
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(providerId)}/models`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const models = Array.isArray(data) ? data : (data.models || []);
+    models.forEach(m => {
+      const id = typeof m === 'string' ? m : (m.id || m.name);
+      if (!id) return;
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = typeof m === 'string' ? m : (m.name || m.id);
+      modelSelect.appendChild(opt);
+    });
+  } catch {}
+}
+
+function renderHomeAgents(agents) {
+  const grid = document.getElementById('homeAgentsGrid');
+  if (!agents.length) {
+    grid.innerHTML = '<div class="col-span-full card p-6 text-center text-sm text-fg-muted">No agents registered.</div>';
+    return;
+  }
+  grid.innerHTML = agents.map(a => {
+    const enabled = Number(a.enabled) === 1;
+    return `
+      <a href="/agent-config" class="card card-interactive p-4 flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-display font-semibold text-fg">${escapeHtml(a.name)}</span>
+          <span class="badge ${enabled ? 'badge-success' : 'badge-neutral'}">${enabled ? 'Active' : 'Off'}</span>
+        </div>
+        <p class="text-xs text-fg-muted">${escapeHtml(a.role)}</p>
+        <p class="text-[11px] font-mono text-primary truncate mt-auto pt-1">${escapeHtml(a.model || 'Model unset')}</p>
+      </a>
+    `;
+  }).join('');
+}
+
+function setupHomeListeners() {
+  providerSelect.addEventListener('change', (e) => loadModels(e.target.value));
+
+  document.querySelectorAll('[data-template]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const key = chip.dataset.template;
+      if (starterTemplates[key]) {
+        promptInput.value = starterTemplates[key];
+        const nameInput = document.getElementById('projectName');
+        if (!nameInput.value.trim()) nameInput.value = `${key}-app`;
+        promptInput.focus();
+      }
+    });
+  });
+
+  promptInput.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  document.getElementById('previewPlanBtn').addEventListener('click', () => {
+    const prompt = promptInput.value.trim();
+    if (!prompt) {
+      window.AI_TEAM.showToast('Enter a project description first', 'warning');
+      promptInput.focus();
+      return;
+    }
+    const name = deriveProjectName(document.getElementById('projectName').value, prompt);
+    const stack = document.getElementById('techStack').value || 'Auto-detect';
+    const provider = providerSelect.value || 'Default';
+    const model = modelSelect.value || 'Default';
+
+    document.getElementById('briefModalBody').innerHTML = `
+      <div class="space-y-4 text-sm">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+            <div class="text-xs text-fg-muted">Project Name</div>
+            <div class="font-mono font-semibold text-fg mt-0.5">${escapeHtml(name)}</div>
+          </div>
+          <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+            <div class="text-xs text-fg-muted">Stack / Provider</div>
+            <div class="font-mono text-fg mt-0.5">${escapeHtml(stack)} · ${escapeHtml(provider)}</div>
+          </div>
+        </div>
+        <div>
+          <div class="text-xs font-mono uppercase text-fg-subtle mb-1">Initial Task Specification</div>
+          <div class="p-3 rounded-lg bg-bg-tertiary border border-border whitespace-pre-wrap text-fg">${escapeHtml(prompt)}</div>
+        </div>
+        <p class="text-xs text-fg-muted">Submitting creates the project via <code>POST /api/projects</code> and queues the task via <code>POST /api/task</code> (Model: <code>${escapeHtml(model)}</code>).</p>
+      </div>
+    `;
+    document.getElementById('briefModal').classList.add('open');
+  });
+
+  document.getElementById('briefModal').addEventListener('click', (e) => {
+    if (e.target.id === 'briefModal') closeBriefModal();
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await submitNewProject();
+  });
+}
+
+function closeBriefModal() {
+  document.getElementById('briefModal').classList.remove('open');
+}
+
+function deriveProjectName(rawName, prompt) {
+  const cleaned = (rawName || '').trim().replace(/[^a-zA-Z0-9 _-]/g, '').trim();
+  if (cleaned && !['general', 'all', 'archive', 'archived'].includes(cleaned.toLowerCase())) {
+    return cleaned.slice(0, 64);
+  }
+  const words = prompt.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 3);
+  return (words.join('-') || `project-${Date.now().toString().slice(-4)}`).slice(0, 64);
+}
+
+async function submitNewProject() {
+  const prompt = promptInput.value.trim();
+  if (!prompt) {
+    window.AI_TEAM.showToast('Describe what you want to build', 'warning');
+    promptInput.focus();
+    return;
+  }
+
+  const projectName = deriveProjectName(document.getElementById('projectName').value, prompt);
+  const stack = document.getElementById('techStack').value;
+  const fullTask = stack ? `[Stack: ${stack}] ${prompt}` : prompt;
+
+  const creatingState = document.getElementById('creatingState');
+  const progress = document.getElementById('creatingProgress');
+  creatingState.classList.remove('hidden');
+  document.getElementById('createProjectBtn').disabled = true;
+
+  try {
+    progress.style.width = '40%';
+    const projRes = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: projectName, description: prompt.slice(0, 180) })
+    });
+    const projData = await projRes.json();
+    if (!projRes.ok && projRes.status !== 409) {
+      throw new Error(projData.error || 'Failed to create project');
+    }
+
+    progress.style.width = '80%';
+    document.getElementById('creatingStatus').textContent = 'Queueing initial task...';
+    const taskRes = await fetch('/api/task', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: projectName, task: fullTask })
+    });
+    const taskData = await taskRes.json();
+    if (!taskRes.ok) throw new Error(taskData.error || 'Failed to save task');
+
+    progress.style.width = '100%';
+    window.AI_TEAM.showToast(`Project "${projectName}" ready`, 'success');
+    window.location.href = `/live-workspace/${encodeURIComponent(projectName)}`;
+  } catch (err) {
+    creatingState.classList.add('hidden');
+    document.getElementById('createProjectBtn').disabled = false;
+    window.AI_TEAM.showToast(err.message || 'Project creation failed', 'error');
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

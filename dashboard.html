@@ -1,0 +1,153 @@
+<!doctype html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Team Command Center</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10131a;color:#e9edf5;font:15px system-ui}
+header{padding:18px;background:#191f2a;position:sticky;top:0;z-index:2}
+h1{font-size:21px;margin:0}
+small{color:#9ca9bd}
+main{padding:14px;max-width:950px;margin:auto}
+.card{background:#1a202b;border:1px solid #303949;border-radius:15px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.agent{background:#222a36;padding:12px;border-radius:12px}
+.agent strong{display:block}
+button{background:#526dff;color:white;border:0;border-radius:9px;padding:10px;cursor:pointer;margin:4px 0}
+button.off{background:#555d6c}
+input,textarea{width:100%;padding:12px;margin:7px 0;background:#10151d;color:white;border:1px solid #394456;border-radius:10px}
+textarea{min-height:95px}
+.item{border-bottom:1px solid #303949;padding:10px 0;overflow-wrap:anywhere}
+.tag{color:#91a9ff;font-size:12px}
+.file{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.file button{background:#a33d4b}
+#notice{color:#91a9ff;min-height:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>⚡ AI Team Command Center</h1>
+<small>LOCAL CONTROL PANEL · Termux</small>
+</header>
+<main>
+<div class="card">
+<strong>Project</strong>
+<input id="project" value="MyProject" placeholder="Project name" onchange="refreshLibrary()">
+<div id="notice"></div>
+</div>
+
+<div class="card">
+<h3>Team Members</h3>
+<div class="grid" id="agents"></div>
+</div>
+
+<div class="card">
+<h3>📚 Reference Library</h3>
+<small>PDF, ZIP, source files, images, docs & project examples</small>
+<p><input type="file" id="files" multiple></p>
+<button onclick="uploadFiles()">Upload selected files</button>
+<p><input type="file" id="folder" webkitdirectory multiple></p>
+<button onclick="uploadFolder()">Upload folder</button>
+<div id="library"></div>
+</div>
+
+<div class="card">
+<h3>Send Task to Team</h3>
+<textarea id="task" placeholder="Project requirements / task..."></textarea>
+<button onclick="sendTask()">Save task</button>
+</div>
+
+<div class="card">
+<h3>Owner Chat</h3>
+<textarea id="message" placeholder="Message / instructions..."></textarea>
+<button onclick="sendMessage()">Send message</button>
+<div id="chat"></div>
+</div>
+
+<div class="card">
+<h3>Tasks</h3>
+<div id="tasks"></div>
+</div>
+
+<div class="card">
+<h3>Project Timeline</h3>
+<div id="timeline"></div>
+</div>
+</main>
+<script>
+async function get(url){const r=await fetch(url);return r.json();}
+async function post(url,obj){
+ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj)});
+ return r.json();
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function project(){return document.getElementById('project').value.trim()||'MyProject';}
+async function refresh(){
+ const agents=await get('/api/agents');
+ document.getElementById('agents').innerHTML=agents.map(a=>`
+ <div class="agent"><strong>${esc(a.name)}</strong><small>${esc(a.role)}</small><br><br>
+ <button class="${a.enabled?'':'off'}" onclick="toggleAgent('${esc(a.id)}')">${a.enabled?'ON':'OFF'}</button></div>`).join('');
+
+ const tasks=await get('/api/tasks');
+ document.getElementById('tasks').innerHTML=tasks.map(t=>`
+ <div class="item"><strong>${esc(t.project)}</strong><div>${esc(t.task)}</div>
+ <span class="tag">${esc(t.status)} · ${esc(t.created)}</span></div>`).join('')||'<small>No tasks yet</small>';
+
+ const chat=await get('/api/chat');
+ document.getElementById('chat').innerHTML=chat.map(m=>`
+ <div class="item"><strong>${esc(m.sender)}</strong><div>${esc(m.message)}</div><small>${esc(m.created)}</small></div>`).join('');
+
+ const timeline=await get('/api/timeline');
+ document.getElementById('timeline').innerHTML=timeline.map(e=>`
+ <div class="item"><strong>${esc(e.title)}</strong><div>${esc(e.detail)}</div><small>${esc(e.created)}</small></div>`).join('')||'<small>Timeline empty</small>';
+ await refreshLibrary();
+}
+async function refreshLibrary(){
+ const list=await get('/api/library?project='+encodeURIComponent(project()));
+ document.getElementById('library').innerHTML=list.map(f=>`
+ <div class="item file"><div><strong>${esc(f.name)}</strong><br><small>${(f.size/1024).toFixed(1)} KB</small></div>
+ <button onclick="deleteFile('${esc(f.name)}')">Delete</button></div>`).join('')||'<small>No reference files uploaded yet</small>';
+}
+async function toggleAgent(id){await post('/api/agent/toggle',{id});refresh();}
+async function sendTask(){
+ const task=document.getElementById('task').value.trim();if(!task)return;
+ const r=await post('/api/task',{task,project:project()});
+ document.getElementById('notice').textContent=r.message||r.error;
+ document.getElementById('task').value='';refresh();
+}
+async function sendMessage(){
+ const message=document.getElementById('message').value.trim();if(!message)return;
+ const r=await post('/api/chat',{message,project:project()});
+ document.getElementById('notice').textContent=r.message||r.error;
+ document.getElementById('message').value='';refresh();
+}
+async function uploadFiles(){
+ const files=document.getElementById('files').files;
+ await upload(files);document.getElementById('files').value='';
+}
+async function uploadFolder(){
+ const files=document.getElementById('folder').files;
+ await upload(files);document.getElementById('folder').value='';
+}
+async function upload(files){
+ if(!files.length){alert('Files select kar pehle');return;}
+ const form=new FormData();form.append('project',project());
+ for(const f of files)form.append('files',f,f.webkitRelativePath||f.name);
+ document.getElementById('notice').textContent='Uploading...';
+ const r=await fetch('/api/upload',{method:'POST',body:form});
+ const data=await r.json();
+ document.getElementById('notice').textContent=data.error||'Upload complete';
+ if(data.results)document.getElementById('notice').textContent=data.results.map(x=>x.name+': '+(x.status||x.error)).join(' | ');
+ refreshLibrary();
+}
+async function deleteFile(name){
+ if(!confirm('Delete '+name+'?'))return;
+ const r=await fetch('/api/library/'+encodeURIComponent(name)+'?project='+encodeURIComponent(project()),{method:'DELETE'});
+ const d=await r.json();document.getElementById('notice').textContent=d.ok?'Deleted':d.error;refreshLibrary();
+}
+refresh();
+setInterval(refresh,7000);
+</script>
+</body>
+</html>

@@ -1,0 +1,482 @@
+{% extends "base.html" %}
+
+{% block title %}Activity Feed — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-5">
+  <!-- Header -->
+  <div class="page-header mb-0">
+    <div class="page-header-row">
+      <div class="min-w-0">
+        <h1 class="page-title">Activity Feed</h1>
+        <p class="page-description">Real-time timeline events, agent states, and task updates.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <select class="form-select w-auto min-w-[130px] flex-1 sm:flex-none" id="eventFilter" aria-label="Filter event type">
+          <option value="all">All Events</option>
+          <option value="timeline">Timeline</option>
+          <option value="agent">Agents</option>
+          <option value="task">Tasks</option>
+          <option value="error">Errors</option>
+        </select>
+        <select class="form-select w-auto min-w-[130px] flex-1 sm:flex-none" id="timeRange" aria-label="Filter time range">
+          <option value="1h">Last Hour</option>
+          <option value="6h">Last 6 Hours</option>
+          <option value="24h">Last 24 Hours</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="all" selected>All Time</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" type="button" id="refreshBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span>Refresh</span>
+        </button>
+        <button class="btn btn-outline btn-sm" type="button" id="exportBtn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Export</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Honest KPI Strip -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Total Events</span>
+        <span class="badge badge-primary" id="kpiTotalBadge">0</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="kpiTotalValue">0</div>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Last 1h</span>
+        <span class="badge badge-neutral" id="kpi1hBadge">0</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="kpi1hValue">0</div>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Active Agents</span>
+        <span class="badge badge-success" id="kpiActiveAgentsBadge">0</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="kpiActiveAgentsValue">0</div>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Pending Tasks</span>
+        <span class="badge badge-warning" id="kpiPendingBadge">0</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="kpiPendingValue">0</div>
+    </div>
+    <div class="card p-4 col-span-2 lg:col-span-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Errors</span>
+        <span class="badge badge-error" id="kpiErrorsBadge">0</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="kpiErrorsValue">0</div>
+    </div>
+  </div>
+
+  <!-- Stream + Inspector -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Event Stream -->
+    <section class="card lg:col-span-7 xl:col-span-8 overflow-hidden flex flex-col">
+      <div class="card-header flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-success animate-pulse flex-shrink-0" id="liveDot"></span>
+          <span class="text-xs font-mono font-semibold text-fg" id="liveLabel">LIVE POLL (5s)</span>
+          <span class="text-xs text-fg-subtle truncate" id="lastUpdate">Updating...</span>
+        </div>
+        <button class="btn btn-secondary btn-sm" type="button" id="pauseLive">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+          </svg>
+          <span>Pause</span>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-2.5 max-h-[65vh] overflow-y-auto" id="eventStream">
+        <div class="empty-state">
+          <div class="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
+          <p class="text-sm text-fg-muted">Loading activity stream...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Desktop Inspector -->
+    <aside class="card lg:col-span-5 xl:col-span-4 hidden lg:flex flex-col overflow-hidden" id="inspectorDrawer">
+      <div class="card-header flex items-center justify-between">
+        <h2 class="text-base font-semibold text-fg">Event Inspector</h2>
+      </div>
+      <div class="card-body" id="inspectorContent">
+        <div class="empty-state py-8">
+          <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+          <p class="text-sm text-fg-muted">Select an event to inspect details</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Mobile Inspector Modal -->
+<div class="modal-overlay" id="inspectorModal" role="dialog" aria-modal="true" aria-labelledby="inspectorModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="inspectorModalTitle">Event Inspector</h2>
+      <button class="modal-close" type="button" onclick="closeInspector()" aria-label="Close inspector">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="inspectorModalContent"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const activityState = {
+  events: [],
+  filteredEvents: [],
+  agents: [],
+  tasks: [],
+  selectedEvent: null,
+  autoRefresh: true,
+  refreshInterval: null,
+  currentFilter: 'all',
+  currentTimeRange: 'all'
+};
+
+const eventStream = document.getElementById('eventStream');
+const eventFilter = document.getElementById('eventFilter');
+const timeRange = document.getElementById('timeRange');
+const refreshBtn = document.getElementById('refreshBtn');
+const exportBtn = document.getElementById('exportBtn');
+const pauseLive = document.getElementById('pauseLive');
+const lastUpdate = document.getElementById('lastUpdate');
+const inspectorContent = document.getElementById('inspectorContent');
+const inspectorModalContent = document.getElementById('inspectorModalContent');
+const inspectorModal = document.getElementById('inspectorModal');
+
+function getEventIcon(type, size = 18) {
+  const icons = {
+    agent: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>`,
+    task: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+    error: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+    timeline: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`
+  };
+  return icons[type] || icons.timeline;
+}
+
+function parseTimestamp(str) {
+  if (!str) return null;
+  // Handle backend format like "2026-11-28 06:07:10 IST"
+  const cleaned = String(str).replace(/\s+[A-Z]{2,5}$/, '').replace(' ', 'T');
+  const d = new Date(cleaned);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  setupEventListeners();
+  await loadEvents();
+  startAutoRefresh();
+});
+
+function setupEventListeners() {
+  eventFilter.addEventListener('change', (e) => {
+    activityState.currentFilter = e.target.value;
+    filterEvents();
+  });
+  timeRange.addEventListener('change', (e) => {
+    activityState.currentTimeRange = e.target.value;
+    filterEvents();
+  });
+  refreshBtn.addEventListener('click', loadEvents);
+  exportBtn.addEventListener('click', exportEvents);
+  pauseLive.addEventListener('click', toggleAutoRefresh);
+  inspectorModal.addEventListener('click', (e) => {
+    if (e.target === inspectorModal) closeInspector();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && inspectorModal.classList.contains('open')) closeInspector();
+  });
+}
+
+async function loadEvents() {
+  try {
+    const [tasksRes, agentsRes, timelineRes] = await Promise.all([
+      fetch('/api/tasks'),
+      fetch('/api/agents'),
+      fetch('/api/timeline?limit=200')
+    ]);
+
+    const tasks = await tasksRes.json();
+    const agents = await agentsRes.json();
+    const timelineData = await timelineRes.json();
+    const timelineEvents = Array.isArray(timelineData) ? timelineData : (timelineData.events || []);
+
+    activityState.tasks = Array.isArray(tasks) ? tasks : [];
+    activityState.agents = Array.isArray(agents) ? agents : [];
+
+    const combined = [];
+
+    timelineEvents.forEach((ev, idx) => {
+      const title = ev.title || 'Timeline Event';
+      const isErr = /error|fail/i.test(title) || /error|fail/i.test(ev.detail || '');
+      combined.push({
+        id: `tl-${ev.id ?? idx}`,
+        category: isErr ? 'error' : 'timeline',
+        badgeLabel: isErr ? 'Error' : 'Timeline',
+        title,
+        description: ev.detail || 'No detail provided',
+        project: ev.project || 'General',
+        timestamp: ev.created,
+        parsedDate: parseTimestamp(ev.created),
+        level: isErr ? 'error' : 'info',
+        raw: ev
+      });
+    });
+
+    activityState.tasks.forEach((task) => {
+      const isErr = task.status === 'failed';
+      combined.push({
+        id: `task-${task.id}`,
+        category: isErr ? 'error' : 'task',
+        badgeLabel: `Task · ${task.status || 'pending'}`,
+        title: `Task #${task.id}: ${task.status || 'pending'}`,
+        description: task.task || 'Untitled task',
+        project: task.project || 'General',
+        timestamp: task.created,
+        parsedDate: parseTimestamp(task.created),
+        level: isErr ? 'error' : 'info',
+        taskId: task.id,
+        raw: task
+      });
+    });
+
+    activityState.agents.forEach((agent) => {
+      combined.push({
+        id: `agent-${agent.id}`,
+        category: 'agent',
+        badgeLabel: agent.enabled ? 'Agent Active' : 'Agent Disabled',
+        title: `${agent.name} (${agent.role})`,
+        description: `Model: ${agent.model || 'Default'} · Temp: ${agent.temperature ?? 0.7}`,
+        project: 'Fleet',
+        timestamp: null,
+        parsedDate: null,
+        level: agent.enabled ? 'info' : 'warning',
+        agentId: agent.id,
+        raw: agent
+      });
+    });
+
+    combined.sort((a, b) => {
+      const ta = a.parsedDate ? a.parsedDate.getTime() : 0;
+      const tb = b.parsedDate ? b.parsedDate.getTime() : 0;
+      return tb - ta;
+    });
+
+    activityState.events = combined;
+    filterEvents();
+    updateKPIs();
+    lastUpdate.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+  } catch (e) {
+    console.error('Failed to load events:', e);
+    renderEmptyState('Unable to load activity events');
+  }
+}
+
+function filterEvents() {
+  const nowMs = Date.now();
+  const rangeMs = { '1h': 3600e3, '6h': 21600e3, '24h': 86400e3, '7d': 604800e3 }[activityState.currentTimeRange];
+
+  let filtered = activityState.events;
+  if (rangeMs) {
+    filtered = filtered.filter(ev => !ev.parsedDate || (nowMs - ev.parsedDate.getTime()) <= rangeMs);
+  }
+  if (activityState.currentFilter !== 'all') {
+    filtered = filtered.filter(ev => ev.category === activityState.currentFilter);
+  }
+
+  activityState.filteredEvents = filtered.slice(0, 300);
+  renderEvents();
+}
+
+function renderEvents() {
+  if (activityState.filteredEvents.length === 0) {
+    renderEmptyState('No events match the selected filters');
+    return;
+  }
+
+  eventStream.innerHTML = activityState.filteredEvents.map(ev => {
+    const badgeClass = ev.level === 'error' ? 'badge-error' : ev.category === 'task' ? 'badge-warning' : ev.category === 'agent' ? 'badge-success' : 'badge-primary';
+    const iconColor = ev.level === 'error' ? 'text-error bg-error-subtle' : 'text-primary bg-primary-subtle';
+    const isSelected = activityState.selectedEvent && activityState.selectedEvent.id === ev.id;
+
+    return `
+      <button type="button"
+        class="event-item w-full text-left flex items-start gap-3 p-3.5 rounded-xl bg-bg-tertiary border ${isSelected ? 'border-primary-border bg-bg-hover' : 'border-border'} hover:border-primary-border transition-colors cursor-pointer"
+        data-event-id="${escapeHtml(ev.id)}">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${iconColor}">
+          ${getEventIcon(ev.category, 18)}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="font-medium text-sm text-fg truncate">${escapeHtml(ev.title)}</span>
+            <span class="text-[11px] font-mono text-fg-subtle flex-shrink-0">${escapeHtml(ev.timestamp ? formatTimeAgo(ev.parsedDate) : 'Config')}</span>
+          </div>
+          <p class="text-xs text-fg-muted mt-1 line-clamp-2 break-words">${escapeHtml(ev.description)}</p>
+          <div class="flex items-center gap-1.5 flex-wrap mt-2">
+            <span class="badge ${badgeClass} text-[10px]">${escapeHtml(ev.badgeLabel)}</span>
+            <span class="badge badge-neutral text-[10px] font-mono">${escapeHtml(ev.project)}</span>
+          </div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  eventStream.querySelectorAll('.event-item').forEach(el => {
+    el.addEventListener('click', () => openInspector(el.dataset.eventId));
+  });
+}
+
+function renderEmptyState(message) {
+  eventStream.innerHTML = `
+    <div class="empty-state">
+      <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+      </svg>
+      <p class="empty-state-title">No Events</p>
+      <p class="empty-state-description mb-0">${escapeHtml(message)}</p>
+    </div>
+  `;
+}
+
+function openInspector(eventId) {
+  const ev = activityState.events.find(e => e.id === eventId);
+  if (!ev) return;
+  activityState.selectedEvent = ev;
+  renderEvents();
+
+  const html = `
+    <div class="space-y-4">
+      <div class="p-3.5 rounded-xl bg-bg-tertiary border border-border">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="badge ${ev.level === 'error' ? 'badge-error' : 'badge-primary'}">${escapeHtml(ev.badgeLabel)}</span>
+          <span class="text-xs font-mono text-fg-subtle">${escapeHtml(ev.timestamp || 'Current State')}</span>
+        </div>
+        <h3 class="text-base font-semibold text-fg mt-2 break-words">${escapeHtml(ev.title)}</h3>
+        <p class="text-xs font-mono text-fg-muted mt-1">Project: ${escapeHtml(ev.project)}</p>
+      </div>
+      <div>
+        <h4 class="text-xs font-mono uppercase text-fg-subtle mb-1.5">Detail</h4>
+        <p class="text-sm text-fg whitespace-pre-wrap break-words">${escapeHtml(ev.description)}</p>
+      </div>
+      <div>
+        <h4 class="text-xs font-mono uppercase text-fg-subtle mb-1.5">Payload</h4>
+        <pre class="p-3 rounded-lg bg-bg text-xs text-fg-muted overflow-x-auto border border-border">${escapeHtml(JSON.stringify(ev.raw, null, 2))}</pre>
+      </div>
+      <div class="flex flex-wrap gap-2 pt-2">
+        ${ev.agentId ? `<a href="/agent-config" class="btn btn-secondary btn-sm">Open Agent Config</a>` : ''}
+        ${ev.taskId ? `<a href="/task-execution" class="btn btn-primary btn-sm">Open Task Execution</a>` : ''}
+      </div>
+    </div>
+  `;
+
+  inspectorContent.innerHTML = html;
+  inspectorModalContent.innerHTML = html;
+  if (window.innerWidth < 1024) {
+    inspectorModal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function closeInspector() {
+  inspectorModal.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function updateKPIs() {
+  const oneHourAgo = Date.now() - 3600e3;
+  const recent = activityState.events.filter(e => e.parsedDate && e.parsedDate.getTime() >= oneHourAgo);
+  const errors = activityState.events.filter(e => e.level === 'error');
+  const activeAgents = activityState.agents.filter(a => a.enabled).length;
+  const pendingTasks = activityState.tasks.filter(t => t.status === 'pending' || t.status === 'running').length;
+
+  document.getElementById('kpiTotalValue').textContent = activityState.events.length;
+  document.getElementById('kpiTotalBadge').textContent = activityState.events.length;
+  document.getElementById('kpi1hValue').textContent = recent.length;
+  document.getElementById('kpi1hBadge').textContent = recent.length;
+  document.getElementById('kpiActiveAgentsValue').textContent = activeAgents;
+  document.getElementById('kpiActiveAgentsBadge').textContent = `${activeAgents}/${activityState.agents.length}`;
+  document.getElementById('kpiPendingValue').textContent = pendingTasks;
+  document.getElementById('kpiPendingBadge').textContent = pendingTasks;
+  document.getElementById('kpiErrorsValue').textContent = errors.length;
+  document.getElementById('kpiErrorsBadge').textContent = errors.length;
+}
+
+function toggleAutoRefresh() {
+  activityState.autoRefresh = !activityState.autoRefresh;
+  const dot = document.getElementById('liveDot');
+  const label = document.getElementById('liveLabel');
+  if (activityState.autoRefresh) {
+    pauseLive.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg><span>Pause</span>';
+    dot.className = 'w-2 h-2 rounded-full bg-success animate-pulse flex-shrink-0';
+    label.textContent = 'LIVE POLL (5s)';
+    startAutoRefresh();
+  } else {
+    pauseLive.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Resume</span>';
+    dot.className = 'w-2 h-2 rounded-full bg-fg-subtle flex-shrink-0';
+    label.textContent = 'PAUSED';
+    stopAutoRefresh();
+  }
+}
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  activityState.refreshInterval = setInterval(() => {
+    if (activityState.autoRefresh) loadEvents();
+  }, 5000);
+}
+
+function stopAutoRefresh() {
+  if (activityState.refreshInterval) clearInterval(activityState.refreshInterval);
+}
+
+function exportEvents() {
+  const blob = new Blob([JSON.stringify(activityState.filteredEvents, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `ai-team-activity-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function formatTimeAgo(date) {
+  if (!date) return 'Unknown';
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (diffSec < 60) return `${Math.max(0, diffSec)}s ago`;
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return date.toLocaleDateString();
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+
+window.addEventListener('beforeunload', stopAutoRefresh);
+</script>
+{% endblock %}

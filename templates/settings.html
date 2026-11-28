@@ -1,0 +1,556 @@
+{% extends "base.html" %}
+
+{% block title %}Settings &amp; Providers — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-6">
+  <!-- Header -->
+  <div class="page-header mb-0">
+    <div class="page-header-row">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-primary mb-1">
+          <span>Configuration</span>
+          <span class="text-fg-subtle">/</span>
+          <span class="text-fg-muted">Providers &amp; System</span>
+        </div>
+        <h1 class="page-title">Settings</h1>
+        <p class="page-description">Configure AI inference providers, workspace preferences, and SQLite persistence.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="btn btn-secondary btn-sm" type="button" id="resetSettingsBtn">Reset Defaults</button>
+        <button class="btn btn-primary btn-sm" type="button" id="saveSettingsBtn">Save Preferences</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Honest System Status Strip -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Providers</span>
+        <span class="badge badge-primary" id="telemetryProvidersBadge">0</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryProvidersCount">0</div>
+      <p class="text-xs text-fg-muted mt-1">Configured endpoints</p>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Active Agents</span>
+        <span class="badge badge-success" id="telemetryAgentsBadge">0</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryAgentsCount">0/0</div>
+      <p class="text-xs text-fg-muted mt-1">Enabled in fleet</p>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">SQLite Store</span>
+        <span class="badge badge-neutral" id="telemetryRecordsBadge">0 rows</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryDbSize">—</div>
+      <p class="text-xs text-fg-muted mt-1">Local database size</p>
+    </div>
+    <div class="card p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-mono uppercase text-fg-muted">Runtime</span>
+        <span class="badge badge-neutral" id="telemetryVersion">—</span>
+      </div>
+      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryPython">—</div>
+      <p class="text-xs text-fg-muted mt-1">Python &amp; Flask local</p>
+    </div>
+  </div>
+
+  <!-- Configured AI Providers -->
+  <section class="card overflow-hidden">
+    <div class="card-header flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-2.5">
+        <svg width="18" height="18" class="text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+        </svg>
+        <h2 class="text-base font-semibold text-fg">AI Providers</h2>
+        <span class="badge badge-primary" id="providerCountBadge">0</span>
+      </div>
+      <button class="btn btn-primary btn-sm" type="button" onclick="openProviderModal()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        <span>Add Provider</span>
+      </button>
+    </div>
+    <div class="divide-y divide-border" id="providersTable">
+      <div class="empty-state">
+        <p class="text-sm text-fg-muted">Loading providers...</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Workspace Preferences (Persisted via /api/settings) -->
+  <section class="card overflow-hidden">
+    <div class="card-header flex items-center justify-between gap-2">
+      <h2 class="text-base font-semibold text-fg">Workspace Preferences</h2>
+      <span class="text-xs font-mono text-fg-subtle">Persisted to SQLite</span>
+    </div>
+    <div class="card-body space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div>
+          <label class="form-label" for="prefTheme">Theme</label>
+          <select id="prefTheme" class="form-select">
+            <option value="dark">Dark (Graphite)</option>
+            <option value="auto">System Auto</option>
+            <option value="default">Default</option>
+            <option value="high-contrast">High Contrast</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="prefLogLevel">Log Level</label>
+          <select id="prefLogLevel" class="form-select">
+            <option value="error">Error</option>
+            <option value="warn">Warn</option>
+            <option value="info">Info</option>
+            <option value="debug">Debug</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="prefFontScale">Font Scale</label>
+          <select id="prefFontScale" class="form-select">
+            <option value="0.875">Compact (0.875x)</option>
+            <option value="1">Standard (1.0x)</option>
+            <option value="1.125">Comfortable (1.125x)</option>
+            <option value="1.25">Large (1.25x)</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="prefApiTimeout">API Timeout (ms)</label>
+          <input type="number" id="prefApiTimeout" min="5000" max="120000" step="1000" value="30000" class="form-input font-mono">
+        </div>
+        <div>
+          <label class="form-label" for="prefRefreshInterval">Poll Interval (ms)</label>
+          <input type="number" id="prefRefreshInterval" min="5000" max="300000" step="1000" value="30000" class="form-input font-mono">
+        </div>
+        <div>
+          <label class="form-label" for="prefMaxTimeline">Max Timeline Events</label>
+          <input type="number" id="prefMaxTimeline" min="100" max="10000" step="100" value="5000" class="form-input font-mono">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-border">
+        <div class="flex items-center justify-between p-3 rounded-lg bg-bg-tertiary border border-border">
+          <div class="pr-3">
+            <div class="text-sm font-medium text-fg">Compact Mode</div>
+            <div class="text-xs text-fg-muted">Tighter spacing in dense panels</div>
+          </div>
+          <button type="button" role="switch" aria-checked="false" id="prefCompactMode" class="switch" onclick="toggleSwitch(this)">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-lg bg-bg-tertiary border border-border">
+          <div class="pr-3">
+            <div class="text-sm font-medium text-fg">Auto Refresh</div>
+            <div class="text-xs text-fg-muted">Poll live telemetry automatically</div>
+          </div>
+          <button type="button" role="switch" aria-checked="true" id="prefAutoRefresh" class="switch" onclick="toggleSwitch(this)">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-lg bg-bg-tertiary border border-border">
+          <div class="pr-3">
+            <div class="text-sm font-medium text-fg">Animations</div>
+            <div class="text-xs text-fg-muted">Subtle UI transitions</div>
+          </div>
+          <button type="button" role="switch" aria-checked="true" id="prefAnimations" class="switch" onclick="toggleSwitch(this)">
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Database Maintenance -->
+  <section class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="min-w-0">
+      <h2 class="text-base font-semibold text-fg">Database Maintenance</h2>
+      <p class="text-xs text-fg-muted font-mono truncate mt-1" id="dbPathText">database.sqlite</p>
+    </div>
+    <div class="flex items-center gap-2 flex-shrink-0">
+      <button type="button" class="btn btn-secondary btn-sm" id="vacuumDbBtn">Optimize Database (VACUUM)</button>
+    </div>
+  </section>
+</div>
+
+<!-- Add / Update Provider Modal -->
+<div class="modal-overlay" id="providerModal" role="dialog" aria-modal="true" aria-labelledby="providerModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="providerModalTitle">Configure Provider</h2>
+      <button class="modal-close" type="button" onclick="closeProviderModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="providerForm" class="modal-body space-y-4">
+      <div>
+        <label class="form-label" for="providerId">Provider</label>
+        <select id="providerId" name="id" class="form-select" required onchange="updateModelHints()"></select>
+      </div>
+      <div>
+        <label class="form-label" for="providerName">Display Name</label>
+        <input type="text" id="providerName" name="name" class="form-input" placeholder="e.g., Google Gemini" required>
+      </div>
+      <div>
+        <label class="form-label flex items-center justify-between" for="providerApiKey">
+          <span>API Key</span>
+          <span class="text-xs text-fg-subtle">Encrypted / never logged</span>
+        </label>
+        <div class="relative">
+          <input type="password" id="providerApiKey" name="api_key" class="form-input pr-11 font-mono" placeholder="Enter valid API key" autocomplete="new-password" required>
+          <button type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-fg-muted hover:text-fg" onclick="toggleApiKeyVisibility()" aria-label="Toggle API key visibility">
+            <svg width="18" height="18" id="apiKeyEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="form-label" for="providerModel">Default Model</label>
+          <input type="text" id="providerModel" name="default_model" class="form-input font-mono" list="providerModelSuggestions" placeholder="e.g., gemini-2.5-flash">
+          <datalist id="providerModelSuggestions"></datalist>
+        </div>
+        <div>
+          <label class="form-label" for="providerTimeout">Timeout (seconds)</label>
+          <input type="number" id="providerTimeout" name="timeout_sec" min="5" max="300" value="30" class="form-input font-mono" required>
+        </div>
+      </div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary" onclick="closeProviderModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Provider</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const settingsState = {
+  providers: [],
+  availableProviders: [],
+  agents: [],
+  systemInfo: null
+};
+
+const MODEL_SUGGESTIONS = {
+  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+  openrouter: ['anthropic/claude-3.5-sonnet', 'openai/gpt-4o', 'google/gemini-2.5-flash', 'qwen/qwen-2.5-coder-32b-instruct']
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  setupEventListeners();
+  await Promise.all([loadAvailableProviders(), loadProviders(), loadAgents(), loadSettings(), loadSystemInfo()]);
+});
+
+async function loadAvailableProviders() {
+  try {
+    const res = await fetch('/api/providers/available');
+    const data = await res.json();
+    settingsState.availableProviders = Array.isArray(data) ? data : [];
+    const sel = document.getElementById('providerId');
+    sel.innerHTML = settingsState.availableProviders.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+    updateModelHints();
+  } catch (e) {
+    console.error('Failed to load available providers:', e);
+  }
+}
+
+async function loadProviders() {
+  try {
+    const res = await fetch('/api/providers');
+    const data = await res.json();
+    settingsState.providers = Array.isArray(data) ? data : [];
+    renderProvidersTable();
+    document.getElementById('telemetryProvidersCount').textContent = settingsState.providers.length;
+    document.getElementById('telemetryProvidersBadge').textContent = `${settingsState.providers.filter(p => p.status === 'connected').length} Connected`;
+  } catch (e) {
+    console.error('Failed to load providers:', e);
+  }
+}
+
+async function loadAgents() {
+  try {
+    const res = await fetch('/api/agents');
+    const data = await res.json();
+    settingsState.agents = Array.isArray(data) ? data : [];
+    const active = settingsState.agents.filter(a => Number(a.enabled) === 1).length;
+    document.getElementById('telemetryAgentsCount').textContent = `${active}/${settingsState.agents.length}`;
+    document.getElementById('telemetryAgentsBadge').textContent = `${active} Active`;
+  } catch {}
+}
+
+async function loadSystemInfo() {
+  try {
+    const res = await fetch('/api/system/info');
+    const info = await res.json();
+    settingsState.systemInfo = info;
+    document.getElementById('telemetryDbSize').textContent = info.db_size || '—';
+    document.getElementById('telemetryRecordsBadge').textContent = `${info.total_records ?? 0} rows`;
+    document.getElementById('telemetryVersion').textContent = info.version || 'v2.4';
+    document.getElementById('telemetryPython').textContent = `Py ${info.python_version || ''}`;
+    document.getElementById('dbPathText').textContent = info.db_path || 'database.sqlite';
+  } catch {}
+}
+
+async function loadSettings() {
+  try {
+    const res = await fetch('/api/settings');
+    const s = await res.json();
+    if (s.theme) document.getElementById('prefTheme').value = s.theme;
+    if (s.logLevel) document.getElementById('prefLogLevel').value = s.logLevel;
+    if (s.fontScale) document.getElementById('prefFontScale').value = String(s.fontScale);
+    if (s.apiTimeout) document.getElementById('prefApiTimeout').value = s.apiTimeout;
+    if (s.refreshInterval) document.getElementById('prefRefreshInterval').value = s.refreshInterval;
+    if (s.maxTimelineEvents) document.getElementById('prefMaxTimeline').value = s.maxTimelineEvents;
+    setSwitch('prefCompactMode', Boolean(s.compactMode));
+    setSwitch('prefAutoRefresh', s.autoRefresh !== undefined ? Boolean(s.autoRefresh) : true);
+    setSwitch('prefAnimations', s.animationsEnabled !== undefined ? Boolean(s.animationsEnabled) : true);
+  } catch (e) {
+    console.error('Failed to load settings:', e);
+  }
+}
+
+function setSwitch(id, checked) {
+  const btn = document.getElementById(id);
+  if (btn) btn.setAttribute('aria-checked', String(checked));
+}
+
+function toggleSwitch(btn) {
+  const next = btn.getAttribute('aria-checked') !== 'true';
+  btn.setAttribute('aria-checked', String(next));
+}
+
+function renderProvidersTable() {
+  const container = document.getElementById('providersTable');
+  const badge = document.getElementById('providerCountBadge');
+  badge.textContent = settingsState.providers.length;
+
+  if (settingsState.providers.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+        </svg>
+        <p class="empty-state-title">No providers configured</p>
+        <p class="empty-state-description">Add a Google Gemini or OpenRouter API key to enable live agent inference.</p>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openProviderModal()">Add Provider</button>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = settingsState.providers.map(p => {
+    const status = p.status || 'configured';
+    const badgeCls = status === 'connected' ? 'badge-success' : status === 'error' ? 'badge-error' : 'badge-primary';
+    return `
+      <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-semibold text-fg">${escapeHtml(p.name || p.id)}</span>
+            <span class="badge ${badgeCls}">${escapeHtml(status.replace('_', ' '))}</span>
+            <span class="badge badge-neutral font-mono">${escapeHtml(p.id)}</span>
+          </div>
+          <p class="text-xs text-fg-muted font-mono mt-1 truncate">
+            Model: ${escapeHtml(p.default_model || 'Auto')} · Timeout: ${Math.round((p.timeout || 30000) / 1000)}s
+          </p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="testProviderConnection('${escapeHtml(p.id)}', this)">Test</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="editProvider('${escapeHtml(p.id)}')">Edit</button>
+          <button type="button" class="btn btn-error btn-sm" onclick="deleteProvider('${escapeHtml(p.id)}')">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function testProviderConnection(id, btn) {
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Testing...';
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(id)}/test`, { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      window.AI_TEAM.showToast(`${id}: Connected (${data.latency_ms ?? 0}ms)`, 'success');
+    } else {
+      window.AI_TEAM.showToast(`${id}: ${data.message || 'Connection test failed'}`, 'error');
+    }
+    await loadProviders();
+  } catch (e) {
+    window.AI_TEAM.showToast('Provider test failed', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+
+async function deleteProvider(id) {
+  if (!confirm(`Delete provider "${id}"?`)) return;
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('Failed to delete provider');
+    await loadProviders();
+    window.AI_TEAM.showToast(`Deleted provider ${id}`, 'success');
+  } catch (e) {
+    window.AI_TEAM.showToast(e.message, 'error');
+  }
+}
+
+function updateModelHints(prefillModel = null) {
+  const pid = document.getElementById('providerId').value;
+  const datalist = document.getElementById('providerModelSuggestions');
+  const suggestions = MODEL_SUGGESTIONS[pid] || [];
+  datalist.innerHTML = suggestions.map(m => `<option value="${escapeHtml(m)}">`).join('');
+
+  const nameInput = document.getElementById('providerName');
+  const avail = settingsState.availableProviders.find(p => p.id === pid);
+  if (avail && !nameInput.value) nameInput.value = avail.name;
+  if (prefillModel !== null) {
+    document.getElementById('providerModel').value = prefillModel;
+  } else if (suggestions.length && !document.getElementById('providerModel').value) {
+    document.getElementById('providerModel').value = suggestions[0];
+  }
+}
+
+function openProviderModal(provider = null) {
+  const form = document.getElementById('providerForm');
+  form.reset();
+  document.getElementById('providerModalTitle').textContent = provider ? `Update ${provider.name || provider.id}` : 'Add Provider';
+
+  if (provider) {
+    document.getElementById('providerId').value = provider.id;
+    document.getElementById('providerName').value = provider.name || provider.id;
+    document.getElementById('providerModel').value = provider.default_model || '';
+    document.getElementById('providerTimeout').value = Math.max(5, Math.round((provider.timeout || 30000) / 1000));
+    document.getElementById('providerApiKey').placeholder = 'Re-enter API key to update';
+    updateModelHints(provider.default_model || '');
+  } else {
+    document.getElementById('providerTimeout').value = 30;
+    document.getElementById('providerApiKey').placeholder = 'Enter valid API key';
+    updateModelHints();
+  }
+
+  document.getElementById('providerModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function editProvider(id) {
+  const p = settingsState.providers.find(x => x.id === id);
+  if (p) openProviderModal(p);
+}
+
+function closeProviderModal() {
+  document.getElementById('providerModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function toggleApiKeyVisibility() {
+  const input = document.getElementById('providerApiKey');
+  const icon = document.getElementById('apiKeyEyeIcon');
+  if (input.type === 'password') {
+    input.type = 'text';
+    icon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  } else {
+    input.type = 'password';
+    icon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  }
+}
+
+function setupEventListeners() {
+  document.getElementById('providerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = {
+      id: document.getElementById('providerId').value,
+      name: document.getElementById('providerName').value.trim(),
+      api_key: document.getElementById('providerApiKey').value.trim(),
+      default_model: document.getElementById('providerModel').value.trim(),
+      timeout: Math.max(5000, (parseInt(document.getElementById('providerTimeout').value, 10) || 30) * 1000)
+    };
+    try {
+      const res = await fetch('/api/providers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save provider');
+      closeProviderModal();
+      await loadProviders();
+      window.AI_TEAM.showToast('Provider saved', 'success');
+    } catch (err) {
+      window.AI_TEAM.showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+    const payload = {
+      theme: document.getElementById('prefTheme').value,
+      logLevel: document.getElementById('prefLogLevel').value,
+      fontScale: document.getElementById('prefFontScale').value,
+      apiTimeout: parseInt(document.getElementById('prefApiTimeout').value, 10) || 30000,
+      refreshInterval: parseInt(document.getElementById('prefRefreshInterval').value, 10) || 30000,
+      maxTimelineEvents: parseInt(document.getElementById('prefMaxTimeline').value, 10) || 5000,
+      compactMode: document.getElementById('prefCompactMode').getAttribute('aria-checked') === 'true',
+      autoRefresh: document.getElementById('prefAutoRefresh').getAttribute('aria-checked') === 'true',
+      animationsEnabled: document.getElementById('prefAnimations').getAttribute('aria-checked') === 'true'
+    };
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Validation failed');
+      window.AI_TEAM.showToast('Preferences saved', 'success');
+    } catch (err) {
+      window.AI_TEAM.showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('resetSettingsBtn').addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/settings/reset', { method: 'POST' });
+      if (!res.ok) throw new Error('Reset failed');
+      await loadSettings();
+      window.AI_TEAM.showToast('Settings reset to defaults', 'info');
+    } catch (err) {
+      window.AI_TEAM.showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('vacuumDbBtn').addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/system/vacuum', { method: 'POST' });
+      if (!res.ok) throw new Error('Database vacuum failed');
+      await loadSystemInfo();
+      window.AI_TEAM.showToast('Database optimized', 'success');
+    } catch (err) {
+      window.AI_TEAM.showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('providerModal').addEventListener('click', (e) => {
+    if (e.target.id === 'providerModal') closeProviderModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('providerModal').classList.contains('open')) {
+      closeProviderModal();
+    }
+  });
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

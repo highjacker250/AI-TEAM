@@ -1,0 +1,440 @@
+{% extends "base.html" %}
+
+{% block title %}Live Workspace — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-4">
+  <!-- Workspace Header -->
+  <div class="card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
+      <select id="projectSelect" class="form-select w-full sm:w-52" aria-label="Active workspace project">
+        <option value="General">General</option>
+      </select>
+      <span class="badge badge-primary font-mono" id="runnerStatusBadge">Runner: Checking...</span>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="refreshWorkspace()">Refresh</button>
+      <a href="/pipeline-init" class="btn btn-primary btn-sm">New Pipeline</a>
+    </div>
+  </div>
+
+  <!-- Mobile Section Switcher -->
+  <div class="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar" role="tablist">
+    <button type="button" class="btn btn-primary btn-sm flex-1" data-mobile-pane="center" onclick="switchMobilePane('center')">Code &amp; Events</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-1" data-mobile-pane="left" onclick="switchMobilePane('left')">Agents &amp; Files</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-1" data-mobile-pane="right" onclick="switchMobilePane('right')">Preview</button>
+  </div>
+
+  <!-- Workspace Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <!-- LEFT: Invited Agents & Files -->
+    <aside id="paneLeft" class="hidden lg:flex lg:col-span-3 card flex-col overflow-hidden">
+      <div class="flex border-b border-border bg-bg-tertiary">
+        <button id="tabAgentsBtn" type="button" onclick="switchSidebarTab('agents')" class="flex-1 py-2.5 px-3 text-xs font-medium border-b-2 border-primary-solid text-primary">Agents</button>
+        <button id="tabFilesBtn" type="button" onclick="switchSidebarTab('files')" class="flex-1 py-2.5 px-3 text-xs font-medium border-b-2 border-transparent text-fg-muted">Files</button>
+      </div>
+
+      <div id="sidebarAgentsTab" class="p-3 space-y-3 max-h-[65vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-mono uppercase text-fg-subtle">Project Roster</span>
+          <span class="badge badge-primary" id="activeAgentCount">0</span>
+        </div>
+        <div class="flex gap-1.5">
+          <select id="inviteAgentSelect" class="form-select text-xs flex-1" aria-label="Select agent to invite"></select>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="inviteSelectedAgent()">Invite</button>
+        </div>
+        <div id="agentsList" class="space-y-2 text-xs text-fg-muted">Loading...</div>
+      </div>
+
+      <div id="sidebarFilesTab" class="hidden p-3 space-y-3 max-h-[65vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-mono uppercase text-fg-subtle">Agent Changes &amp; Uploads</span>
+          <label class="btn btn-secondary btn-sm cursor-pointer">
+            <span>Upload</span>
+            <input type="file" id="workspaceUploadInput" class="hidden" multiple onchange="uploadWorkspaceFiles(this.files)">
+          </label>
+        </div>
+        <div id="fileTree" class="space-y-1.5 font-mono text-xs">Loading...</div>
+      </div>
+    </aside>
+
+    <!-- CENTER: Code Diff Viewer & Live Events -->
+    <section id="paneCenter" class="lg:col-span-5 card flex flex-col overflow-hidden">
+      <div class="px-3 py-2 border-b border-border bg-bg-tertiary flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button id="tabCode" type="button" onclick="switchCenterTab('code')" class="btn btn-primary btn-sm">Code Changes</button>
+        <button id="tabEvents" type="button" onclick="switchCenterTab('events')" class="btn btn-secondary btn-sm">Live Events</button>
+        <button id="tabExecutions" type="button" onclick="switchCenterTab('executions')" class="btn btn-secondary btn-sm">Executions</button>
+      </div>
+
+      <div id="centerCodeView" class="p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-xs text-primary truncate" id="activeFileLabel">No file selected</span>
+          <span class="badge badge-neutral" id="activeFileChangeType">idle</span>
+        </div>
+        <pre id="codeViewer" class="p-3.5 rounded-lg bg-bg border border-border font-mono text-xs text-fg overflow-x-auto min-h-[260px] max-h-[55vh]">Select a file change from the Files tab, or run an agent task to stream live edits.</pre>
+      </div>
+
+      <div id="centerEventsView" class="hidden p-4 space-y-2 max-h-[62vh] overflow-y-auto">
+        <div id="workspaceActivityStream" class="space-y-2 text-xs text-fg-muted">No agent events yet.</div>
+      </div>
+
+      <div id="centerExecutionsView" class="hidden p-4 space-y-2 max-h-[62vh] overflow-y-auto">
+        <div id="executionsList" class="space-y-2 text-xs text-fg-muted">No task executions recorded.</div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Workspace Preview Server -->
+    <aside id="paneRight" class="hidden lg:flex lg:col-span-4 card flex-col overflow-hidden">
+      <div class="card-header flex items-center justify-between gap-2">
+        <h2 class="text-sm font-semibold text-fg">App Preview</h2>
+        <div class="flex items-center gap-1.5">
+          <button type="button" class="btn btn-primary btn-sm" id="startPreviewBtn" onclick="startPreview()">Start</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="stopPreviewBtn" onclick="stopPreview()">Stop</button>
+        </div>
+      </div>
+      <div class="p-3 border-b border-border bg-bg-tertiary space-y-2">
+        <div class="text-xs text-fg-muted font-mono truncate" id="previewStatusText">Preview not started</div>
+        <div class="flex items-center gap-2">
+          <select id="previewTypeSelect" class="form-select text-xs flex-1">
+            <option value="static">Static (http.server)</option>
+            <option value="python">Python</option>
+            <option value="node">Node.js</option>
+          </select>
+          <button type="button" class="btn btn-outline btn-sm" onclick="configureWorkspace()">Save Config</button>
+        </div>
+      </div>
+      <div class="p-3 bg-bg min-h-[300px] flex items-center justify-center">
+        <iframe id="previewIframe" title="Live Application Preview" class="hidden w-full h-[360px] rounded-lg border border-border bg-white"></iframe>
+        <div id="previewPlaceholder" class="empty-state py-8">
+          <p class="text-sm text-fg-muted">Save workspace config and click Start to launch a preview server.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const wsState = {
+  project: 'General',
+  fileChanges: [],
+  uploads: [],
+  workspaceConfig: null
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const pathParts = window.location.pathname.split('/').filter(Boolean);
+  if (pathParts[0] === 'live-workspace' && pathParts[1]) {
+    wsState.project = decodeURIComponent(pathParts[1]);
+  }
+  await Promise.all([loadProjectSelector(), loadAllAgentsForInvite()]);
+  await refreshWorkspace();
+});
+
+async function loadProjectSelector() {
+  const select = document.getElementById('projectSelect');
+  try {
+    const res = await fetch('/api/projects');
+    const projects = await res.json();
+    const list = Array.isArray(projects) && projects.length ? projects : ['General'];
+    if (!list.includes(wsState.project)) wsState.project = list[0];
+    select.innerHTML = list.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+    select.value = wsState.project;
+    select.addEventListener('change', async (e) => {
+      wsState.project = e.target.value;
+      await refreshWorkspace();
+    });
+  } catch {}
+}
+
+async function loadAllAgentsForInvite() {
+  try {
+    const res = await fetch('/api/agents');
+    const agents = await res.json();
+    const sel = document.getElementById('inviteAgentSelect');
+    sel.innerHTML = (Array.isArray(agents) ? agents : []).map(a =>
+      `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.role)})</option>`
+    ).join('');
+  } catch {}
+}
+
+async function refreshWorkspace() {
+  await Promise.all([
+    fetchRunnerStatus(),
+    fetchWorkspaceAgents(),
+    fetchWorkspaceFiles(),
+    fetchWorkspaceEvents(),
+    fetchExecutions(),
+    fetchWorkspaceConfig()
+  ]);
+}
+
+async function fetchRunnerStatus() {
+  try {
+    const res = await fetch('/api/live-workspace/runner/status');
+    const data = await res.json();
+    const badge = document.getElementById('runnerStatusBadge');
+    badge.textContent = data.running ? `Runner: Active (Queue ${data.queue_size || 0})` : 'Runner: Standby';
+  } catch {}
+}
+
+async function fetchWorkspaceAgents() {
+  const list = document.getElementById('agentsList');
+  try {
+    const res = await fetch(`/api/live-workspace/agents?project=${encodeURIComponent(wsState.project)}`);
+    const data = await res.json();
+    const agents = data.agents || [];
+    document.getElementById('activeAgentCount').textContent = agents.length;
+    if (!agents.length) {
+      list.innerHTML = '<div class="py-4 text-center text-fg-subtle">No agents invited to this project yet.</div>';
+      return;
+    }
+    list.innerHTML = agents.map(a => `
+      <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-fg">${escapeHtml(a.name)}</span>
+          <span class="badge badge-primary text-[10px]">${escapeHtml(a.live_status?.status || 'idle')}</span>
+        </div>
+        <p class="text-[11px] text-fg-muted mt-0.5">${escapeHtml(a.role)} · ${escapeHtml(a.live_status?.detail || '')}</p>
+      </div>
+    `).join('');
+  } catch {
+    list.innerHTML = '<div class="text-error">Unable to load project agents</div>';
+  }
+}
+
+async function inviteSelectedAgent() {
+  const agentId = document.getElementById('inviteAgentSelect').value;
+  if (!agentId) return;
+  try {
+    const res = await fetch('/api/live-workspace/agents/invite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: wsState.project, agent_id: agentId })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Invite failed');
+    await fetchWorkspaceAgents();
+    window.AI_TEAM.showToast(data.message || 'Agent invited', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function fetchWorkspaceFiles() {
+  const tree = document.getElementById('fileTree');
+  try {
+    const [changesRes, libRes] = await Promise.all([
+      fetch(`/api/live-workspace/files?project=${encodeURIComponent(wsState.project)}`),
+      fetch(`/api/library?project=${encodeURIComponent(wsState.project)}`)
+    ]);
+    const changesData = await changesRes.json();
+    const libData = await libRes.json();
+
+    wsState.fileChanges = changesData.changes || [];
+    wsState.uploads = Array.isArray(libData) ? libData : [];
+
+    if (!wsState.fileChanges.length && !wsState.uploads.length) {
+      tree.innerHTML = '<div class="py-4 text-center text-fg-subtle font-sans">No recorded file changes or uploads yet.</div>';
+      return;
+    }
+
+    let html = '';
+    wsState.fileChanges.forEach((fc, idx) => {
+      html += `
+        <button type="button" onclick="viewFileChange(${idx})" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border hover:border-primary-border flex items-center justify-between gap-2">
+          <span class="truncate text-fg">${escapeHtml(fc.file_path)}</span>
+          <span class="badge badge-primary text-[10px]">${escapeHtml(fc.change_type)}</span>
+        </button>
+      `;
+    });
+    wsState.uploads.forEach(up => {
+      html += `
+        <div class="px-2.5 py-1.5 rounded-lg bg-bg border border-border flex items-center justify-between gap-2">
+          <span class="truncate text-fg-muted">${escapeHtml(up.name)}</span>
+          <span class="text-[10px] text-fg-subtle">${up.size}B</span>
+        </div>
+      `;
+    });
+    tree.innerHTML = html;
+  } catch {
+    tree.innerHTML = '<div class="text-error">Unable to load files</div>';
+  }
+}
+
+function viewFileChange(idx) {
+  const fc = wsState.fileChanges[idx];
+  if (!fc) return;
+  document.getElementById('activeFileLabel').textContent = fc.file_path;
+  document.getElementById('activeFileChangeType').textContent = fc.change_type || 'modified';
+  document.getElementById('codeViewer').textContent = fc.content_after || fc.diff || '(empty content)';
+  switchCenterTab('code');
+  switchMobilePane('center');
+}
+
+async function uploadWorkspaceFiles(files) {
+  if (!files || !files.length) return;
+  const fd = new FormData();
+  fd.append('project', wsState.project);
+  Array.from(files).forEach(f => fd.append('files', f));
+  try {
+    const res = await fetch('/api/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    await fetchWorkspaceFiles();
+    window.AI_TEAM.showToast('Files uploaded to project library', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function fetchWorkspaceEvents() {
+  const el = document.getElementById('workspaceActivityStream');
+  try {
+    const res = await fetch(`/api/live-workspace/events?project=${encodeURIComponent(wsState.project)}&limit=50`);
+    const data = await res.json();
+    const events = data.events || [];
+    if (!events.length) {
+      el.innerHTML = '<div class="py-6 text-center text-fg-subtle">No agent execution events for this project.</div>';
+      return;
+    }
+    el.innerHTML = events.map(ev => `
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-primary">${escapeHtml(ev.agent_id)} · ${escapeHtml(ev.event_type)}</span>
+          <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(ev.created || '')}</span>
+        </div>
+        <pre class="text-[11px] text-fg-muted mt-1 overflow-x-auto">${escapeHtml(JSON.stringify(ev.payload || {}))}</pre>
+      </div>
+    `).join('');
+  } catch {}
+}
+
+async function fetchExecutions() {
+  const el = document.getElementById('executionsList');
+  try {
+    const res = await fetch(`/api/live-workspace/task-executions?project=${encodeURIComponent(wsState.project)}`);
+    const data = await res.json();
+    const execs = data.executions || [];
+    if (!execs.length) {
+      el.innerHTML = '<div class="py-6 text-center text-fg-subtle">No task executions for this project.</div>';
+      return;
+    }
+    el.innerHTML = execs.map(ex => `
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-fg">Execution #${ex.id} (Task #${ex.task_id})</span>
+          <span class="badge badge-primary">${escapeHtml(ex.status)}</span>
+        </div>
+        ${ex.error ? `<p class="text-error mt-1">${escapeHtml(ex.error)}</p>` : ''}
+      </div>
+    `).join('');
+  } catch {}
+}
+
+async function fetchWorkspaceConfig() {
+  try {
+    const res = await fetch(`/api/live-workspace/workspace?project=${encodeURIComponent(wsState.project)}`);
+    const cfg = await res.json();
+    wsState.workspaceConfig = cfg;
+    if (cfg.project_type) document.getElementById('previewTypeSelect').value = cfg.project_type;
+    const status = document.getElementById('previewStatusText');
+    const iframe = document.getElementById('previewIframe');
+    const placeholder = document.getElementById('previewPlaceholder');
+    if (cfg.preview_url) {
+      status.textContent = `Running: ${cfg.preview_url}`;
+      iframe.src = cfg.preview_url;
+      iframe.classList.remove('hidden');
+      placeholder.classList.add('hidden');
+    } else {
+      status.textContent = cfg.configured ? `Configured (${cfg.project_type || 'static'})` : 'Workspace not configured';
+      iframe.classList.add('hidden');
+      placeholder.classList.remove('hidden');
+    }
+  } catch {}
+}
+
+async function configureWorkspace() {
+  const workspacePath = wsState.workspaceConfig?.workspace_path || '';
+  const projectType = document.getElementById('previewTypeSelect').value;
+  try {
+    const res = await fetch(`/api/live-workspace/workspace?project=${encodeURIComponent(wsState.project)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspace_path: workspacePath, project_type: projectType })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Configuration failed');
+    await fetchWorkspaceConfig();
+    window.AI_TEAM.showToast('Workspace configuration saved', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function startPreview() {
+  try {
+    const res = await fetch(`/api/live-workspace/preview/start?project=${encodeURIComponent(wsState.project)}`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to start preview');
+    await fetchWorkspaceConfig();
+    window.AI_TEAM.showToast(`Preview running on ${data.preview_url}`, 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function stopPreview() {
+  try {
+    const res = await fetch(`/api/live-workspace/preview/stop?project=${encodeURIComponent(wsState.project)}`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to stop preview');
+    await fetchWorkspaceConfig();
+    window.AI_TEAM.showToast('Preview stopped', 'info');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function switchSidebarTab(tab) {
+  document.getElementById('sidebarAgentsTab').classList.toggle('hidden', tab !== 'agents');
+  document.getElementById('sidebarFilesTab').classList.toggle('hidden', tab !== 'files');
+  document.getElementById('tabAgentsBtn').className = `flex-1 py-2.5 px-3 text-xs font-medium border-b-2 ${tab === 'agents' ? 'border-primary-solid text-primary' : 'border-transparent text-fg-muted'}`;
+  document.getElementById('tabFilesBtn').className = `flex-1 py-2.5 px-3 text-xs font-medium border-b-2 ${tab === 'files' ? 'border-primary-solid text-primary' : 'border-transparent text-fg-muted'}`;
+}
+
+function switchCenterTab(tab) {
+  document.getElementById('centerCodeView').classList.toggle('hidden', tab !== 'code');
+  document.getElementById('centerEventsView').classList.toggle('hidden', tab !== 'events');
+  document.getElementById('centerExecutionsView').classList.toggle('hidden', tab !== 'executions');
+  ['code', 'events', 'executions'].forEach(t => {
+    const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+    if (btn) {
+      btn.classList.toggle('btn-primary', t === tab);
+      btn.classList.toggle('btn-secondary', t !== tab);
+    }
+  });
+}
+
+function switchMobilePane(pane) {
+  const map = { left: 'paneLeft', center: 'paneCenter', right: 'paneRight' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (k === pane) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+    el.classList.add('lg:flex');
+  });
+  document.querySelectorAll('[data-mobile-pane]').forEach(btn => {
+    const active = btn.dataset.mobilePane === pane;
+    btn.classList.toggle('btn-primary', active);
+    btn.classList.toggle('btn-secondary', !active);
+  });
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

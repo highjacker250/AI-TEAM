@@ -1,0 +1,403 @@
+Task runner started
+Task runner started
+AI TEAM COMMAND CENTER
+Local panel: http://127.0.0.1:8765
+ * Serving Flask app 'app'
+ * Debug mode: off
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:8765
+[33mPress CTRL+C to quit[0m
+127.0.0.1 - - [28/Nov/2026 12:44:20] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:44:58] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:44:59] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:02] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:02] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:02] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:02] "[33mGET /api/env HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:45:25] "[33mGET /github HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:45:32] "GET /pipeline-init HTTP/1.1" 200 -
+[2026-11-28 12:45:41,781] ERROR in app: Exception on /activity [GET]
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/AI-TEAM/app.py", line 424, in activity_page
+    return render_template("activity.html")
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/templating.py", line 150, in render_template
+    template = app.jinja_env.get_or_select_template(template_name_or_list)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1087, in get_or_select_template
+    return self.get_template(template_name_or_list, parent, globals)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1016, in get_template
+    return self._load_template(name, globals)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 975, in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/loaders.py", line 138, in load
+    code = environment.compile(source, name, filename)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 771, in compile
+    self.handle_exception(source=source_hint)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "/data/data/com.termux/files/home/AI-TEAM/templates/activity.html", line 108, in template
+    {% include "partials/icons.html#activity" class="w-12 h-12 mx-auto mb-4 text-text-muted/50" %}
+    ^^^^^^^^^^^^^
+jinja2.exceptions.TemplateSyntaxError: expected token 'end of statement block', got 'class'
+127.0.0.1 - - [28/Nov/2026 12:45:41] "[35m[1mGET /activity HTTP/1.1[0m" 500 -
+127.0.0.1 - - [28/Nov/2026 12:45:45] "[33mGET /chat HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:45:47] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:47] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:49] "GET /task-execution HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:50] "GET /projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:50] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:45:53] "[33mGET /workspace HTTP/1.1[0m" 404 -
+[2026-11-28 12:46:05,396] ERROR in app: Exception on /activity [GET]
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/AI-TEAM/app.py", line 424, in activity_page
+    return render_template("activity.html")
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/templating.py", line 150, in render_template
+    template = app.jinja_env.get_or_select_template(template_name_or_list)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1087, in get_or_select_template
+    return self.get_template(template_name_or_list, parent, globals)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1016, in get_template
+    return self._load_template(name, globals)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 975, in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/loaders.py", line 138, in load
+    code = environment.compile(source, name, filename)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 771, in compile
+    self.handle_exception(source=source_hint)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "/data/data/com.termux/files/home/AI-TEAM/templates/activity.html", line 108, in template
+    {% include "partials/icons.html#activity" class="w-12 h-12 mx-auto mb-4 text-text-muted/50" %}
+    ^^^^^^^^^^^^^
+jinja2.exceptions.TemplateSyntaxError: expected token 'end of statement block', got 'class'
+127.0.0.1 - - [28/Nov/2026 12:46:05] "[35m[1mGET /activity HTTP/1.1[0m" 500 -
+[2026-11-28 12:47:01,692] ERROR in app: Exception on /agent-config [GET]
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/AI-TEAM/app.py", line 448, in agent_config_page
+    return render_template("agent_config.html")
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/templating.py", line 150, in render_template
+    template = app.jinja_env.get_or_select_template(template_name_or_list)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1087, in get_or_select_template
+    return self.get_template(template_name_or_list, parent, globals)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1016, in get_template
+    return self._load_template(name, globals)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 975, in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/loaders.py", line 138, in load
+    code = environment.compile(source, name, filename)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 771, in compile
+    self.handle_exception(source=source_hint)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "/data/data/com.termux/files/home/AI-TEAM/templates/agent_config.html", line 24, in template
+    {% include "partials/icons.html#agent" class="w-4 h-4 text-brand-primary" %}
+    ^^^^^^^^^^^^^^^^^
+jinja2.exceptions.TemplateSyntaxError: expected token 'end of statement block', got 'class'
+127.0.0.1 - - [28/Nov/2026 12:47:01] "[35m[1mGET /agent-config HTTP/1.1[0m" 500 -
+127.0.0.1 - - [28/Nov/2026 12:47:11] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:11] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:12] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:27] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:27] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:27] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:27] "[33mGET /api/env HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:47:31] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:31] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:47:31] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:06] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:06] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:07] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:08] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:08] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:09] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:09] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:09] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:09] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:09] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:09] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:10] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:10] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:10] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:10] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:10] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:11] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:11] "[31m[1mPOST /api/providers HTTP/1.1[0m" 400 -
+127.0.0.1 - - [28/Nov/2026 12:48:17] "DELETE /api/providers/openrouter HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:19] "DELETE /api/providers/gemini HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:27] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:27] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:27] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:27] "[33mGET /api/env HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:48:34] "[33mGET /github HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:48:47] "[33mGET /chat HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:48:57] "GET /team-chat HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:48:59] "GET /team-chat HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:49:00] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:49:05] "GET /projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:49:05] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:49:20] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:49:20] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:49:20] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:10] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:10] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:10] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:16] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:16] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:16] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:16] "[33mGET /api/env HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:50:33] "GET /live-workspace HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:33] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:34] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:34] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:50:34] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:51:15] "GET /live-workspace HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:51:33] "GET /projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:52:29] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:53:19] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:56:08] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:56:09] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:56:09] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:56:09] "[33mGET /api/env HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 12:56:11] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:56:11] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 12:56:11] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:15] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:54] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:54] "GET /projects HTTP/1.1" 200 -
+[2026-11-28 13:58:54,779] ERROR in app: Exception on /activity [GET]
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/AI-TEAM/app.py", line 424, in activity_page
+    return render_template("activity.html")
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/templating.py", line 150, in render_template
+    template = app.jinja_env.get_or_select_template(template_name_or_list)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1087, in get_or_select_template
+    return self.get_template(template_name_or_list, parent, globals)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1016, in get_template
+    return self._load_template(name, globals)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 975, in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/loaders.py", line 138, in load
+    code = environment.compile(source, name, filename)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 771, in compile
+    self.handle_exception(source=source_hint)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "/data/data/com.termux/files/home/AI-TEAM/templates/activity.html", line 108, in template
+    {% include "partials/icons.html#activity" class="w-12 h-12 mx-auto mb-4 text-text-muted/50" %}
+    ^^^^^^^^^^^^^
+jinja2.exceptions.TemplateSyntaxError: expected token 'end of statement block', got 'class'
+127.0.0.1 - - [28/Nov/2026 13:58:54] "[35m[1mGET /activity HTTP/1.1[0m" 500 -
+127.0.0.1 - - [28/Nov/2026 13:58:54] "GET /team-chat HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:54] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:54] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:54] "GET /pipeline-init HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:54] "GET /task-execution HTTP/1.1" 200 -
+[2026-11-28 13:58:55,047] ERROR in app: Exception on /agent-config [GET]
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/AI-TEAM/app.py", line 448, in agent_config_page
+    return render_template("agent_config.html")
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/templating.py", line 150, in render_template
+    template = app.jinja_env.get_or_select_template(template_name_or_list)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1087, in get_or_select_template
+    return self.get_template(template_name_or_list, parent, globals)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1016, in get_template
+    return self._load_template(name, globals)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 975, in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/loaders.py", line 138, in load
+    code = environment.compile(source, name, filename)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 771, in compile
+    self.handle_exception(source=source_hint)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "/data/data/com.termux/files/home/AI-TEAM/templates/agent_config.html", line 24, in template
+    {% include "partials/icons.html#agent" class="w-4 h-4 text-brand-primary" %}
+    ^^^^^^^^^^^^^^^^^
+jinja2.exceptions.TemplateSyntaxError: expected token 'end of statement block', got 'class'
+127.0.0.1 - - [28/Nov/2026 13:58:55] "[35m[1mGET /agent-config HTTP/1.1[0m" 500 -
+127.0.0.1 - - [28/Nov/2026 13:58:55] "GET /live-workspace HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:58:55] "[33mGET /workspace HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:58:55] "[33mGET /agents HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:58:55] "[33mGET /chat HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:58:55] "[33mGET /terminal HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:58:55] "[33mGET /providers HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:58:55] "[33mGET /github HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /projects HTTP/1.1" 200 -
+[2026-11-28 13:59:52,231] ERROR in app: Exception on /activity [GET]
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/AI-TEAM/app.py", line 424, in activity_page
+    return render_template("activity.html")
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/templating.py", line 150, in render_template
+    template = app.jinja_env.get_or_select_template(template_name_or_list)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1087, in get_or_select_template
+    return self.get_template(template_name_or_list, parent, globals)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1016, in get_template
+    return self._load_template(name, globals)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 975, in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/loaders.py", line 138, in load
+    code = environment.compile(source, name, filename)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 771, in compile
+    self.handle_exception(source=source_hint)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "/data/data/com.termux/files/home/AI-TEAM/templates/activity.html", line 108, in template
+    {% include "partials/icons.html#activity" class="w-12 h-12 mx-auto mb-4 text-text-muted/50" %}
+    ^^^^^^^^^^^^^
+jinja2.exceptions.TemplateSyntaxError: expected token 'end of statement block', got 'class'
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[35m[1mGET /activity HTTP/1.1[0m" 500 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /team-chat HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /pipeline-init HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /task-execution HTTP/1.1" 200 -
+[2026-11-28 13:59:52,372] ERROR in app: Exception on /agent-config [GET]
+Traceback (most recent call last):
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/home/AI-TEAM/app.py", line 448, in agent_config_page
+    return render_template("agent_config.html")
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/flask/templating.py", line 150, in render_template
+    template = app.jinja_env.get_or_select_template(template_name_or_list)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1087, in get_or_select_template
+    return self.get_template(template_name_or_list, parent, globals)
+           ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 1016, in get_template
+    return self._load_template(name, globals)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 975, in _load_template
+    template = self.loader.load(self, name, self.make_globals(globals))
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/loaders.py", line 138, in load
+    code = environment.compile(source, name, filename)
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 771, in compile
+    self.handle_exception(source=source_hint)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/data/data/com.termux/files/usr/lib/python3.14/site-packages/jinja2/environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "/data/data/com.termux/files/home/AI-TEAM/templates/agent_config.html", line 24, in template
+    {% include "partials/icons.html#agent" class="w-4 h-4 text-brand-primary" %}
+    ^^^^^^^^^^^^^^^^^
+jinja2.exceptions.TemplateSyntaxError: expected token 'end of statement block', got 'class'
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[35m[1mGET /agent-config HTTP/1.1[0m" 500 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /live-workspace HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /workspace HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /agents HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /chat HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /terminal HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /providers HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /github HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/timeline HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/providers/available HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/settings HTTP/1.1" 200 -
+/data/data/com.termux/files/home/AI-TEAM/app.py:844: DeprecationWarning: The '__version__' attribute is deprecated and will be removed in Flask 3.2. Use feature detection or 'importlib.metadata.version("flask")' instead.
+  "flask_version": flask.__version__,
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/system/info HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /api/env HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "[33mGET /api/plan/preview HTTP/1.1[0m" 404 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/live-workspace/agents?project=General HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/live-workspace/runner/status HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 13:59:52] "GET /api/live-workspace/workspace?project=General HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:00:34] "GET /api/providers/available HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:00:34] "GET /api/providers HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:00:34] "GET /api/agents HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:00:34] "GET /api/tasks HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:00:34] "GET /api/projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:00:34] "GET /api/settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:00:34] "GET /api/system/info HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:48] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:49] "GET /projects HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:50] "GET /activity HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:51] "GET /team-chat HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:52] "GET /settings HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:53] "GET /env HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:54] "GET /pipeline-init HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:54] "GET /task-execution HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:55] "GET /agent-config HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:56] "GET /live-workspace HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:57] "GET /live-workspace/General HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:58] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:58] "GET /activity HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:58] "GET /agent-config HTTP/1.1" 200 -
+127.0.0.1 - - [28/Nov/2026 14:06:58] "[33mGET /agents HTTP/1.1[0m" 404 -

@@ -1,0 +1,650 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="h-[calc(100vh-64px)] flex flex-col bg-surface-container-lowest overflow-hidden">
+  <!-- Top Bar -->
+  <div class="h-14 flex items-center justify-between px-space-lg border-b border-secondary-container/40 bg-surface-container-low/50 backdrop-blur-sm flex-shrink-0">
+    <div class="flex items-center gap-space-lg">
+      <div class="flex items-center gap-space-sm">
+        <div class="w-8 h-8 rounded-lg bg-tertiary-fixed flex items-center justify-center text-tertiary shadow-sm">
+          <span class="material-symbols-outlined text-[20px]">bolt</span>
+        </div>
+        <div>
+          <h1 class="font-headline-md text-headline-md text-on-surface">Pipeline Initialization</h1>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">Define spec, allocate agents, launch workflow</p>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-space-md">
+      <button class="h-9 px-space-md bg-surface-container-low hover:bg-surface-container text-on-surface rounded-lg font-body-sm text-body-sm font-medium transition-colors" type="button">
+        <span class="material-symbols-outlined text-[18px] mr-1">save</span>
+        <span>Save as Template</span>
+      </button>
+      <button class="h-9 px-space-md bg-primary text-on-primary rounded-lg font-body-sm text-body-sm font-medium transition-colors shadow-sm" type="button" id="launchPipeline">
+        <span class="material-symbols-outlined text-[18px] mr-1">rocket_launch</span>
+        <span>Launch Pipeline</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="flex-1 overflow-y-auto p-space-lg">
+    <div class="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-space-xl">
+      <!-- Left: Spec & Identity (8 cols) -->
+      <div class="lg:col-span-8 flex flex-col gap-space-lg">
+        <!-- Project Identity -->
+        <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-secondary-container/40">
+          <div class="flex items-center justify-between mb-space-lg">
+            <div class="flex items-center gap-space-sm">
+              <span class="material-symbols-outlined text-[20px] text-tertiary">badge</span>
+              <h2 class="font-headline-md text-headline-md text-on-surface">Project Identity</h2>
+            </div>
+            <span class="font-label-mono-xs text-label-mono-xs bg-tertiary-fixed text-on-tertiary-fixed-variant px-2 py-0.5 rounded">REQUIRED</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
+            <div class="md:col-span-2">
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Project Name</label>
+              <input type="text" id="projectName" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface placeholder-on-surface-variant outline-none transition-colors" placeholder="e.g., AI-TEAM Orchestrator" value="AI-TEAM Orchestrator">
+            </div>
+            <div>
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Repository URL</label>
+              <input type="text" id="repoUrl" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface placeholder-on-surface-variant outline-none transition-colors" placeholder="https://github.com/org/repo" value="https://github.com/ai-team/orchestrator">
+            </div>
+            <div>
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Default Branch</label>
+              <input type="text" id="defaultBranch" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface placeholder-on-surface-variant outline-none transition-colors" placeholder="main" value="main">
+            </div>
+          </div>
+        </div>
+
+        <!-- Specification Dropzone -->
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-secondary-container/40 overflow-hidden">
+          <div class="p-space-lg border-b border-secondary-container/40 flex items-center justify-between">
+            <div class="flex items-center gap-space-sm">
+              <span class="material-symbols-outlined text-[20px] text-primary">description</span>
+              <h2 class="font-headline-md text-headline-md text-on-surface">Specification</h2>
+            </div>
+            <span class="font-label-mono-xs text-label-mono-xs bg-primary-fixed text-on-primary-fixed-variant px-2 py-0.5 rounded">REQUIRED</span>
+          </div>
+          <div class="p-space-lg">
+            <div class="border-2 border-dashed border-secondary-container/40 rounded-xl p-space-xl text-center hover:border-primary/50 hover:bg-primary-fixed/10 transition-colors relative" id="specDropzone">
+              <input type="file" id="specFileInput" class="absolute inset-0 opacity-0 cursor-pointer" accept=".md,.txt,.json,.yaml,.yml" multiple>
+              <div class="flex flex-col items-center gap-space-md pointer-events-none">
+                <div class="w-16 h-16 rounded-full bg-primary-fixed/20 flex items-center justify-center text-primary">
+                  <span class="material-symbols-outlined text-[32px]">cloud_upload</span>
+                </div>
+                <div>
+                  <p class="font-body-lg text-body-lg text-on-surface">Drop specification files here</p>
+                  <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">or click to browse</p>
+                </div>
+                <p class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">Supports: .md, .txt, .json, .yaml, .yml (max 10MB each)</p>
+              </div>
+            </div>
+            <div class="mt-space-lg space-y-space-sm" id="specFileList">
+              <!-- Uploaded files listed here -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Spec Preview / Editor -->
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-secondary-container/40 overflow-hidden" id="specPreview" style="display: none;">
+          <div class="p-space-lg border-b border-secondary-container/40 flex items-center justify-between">
+            <div class="flex items-center gap-space-sm">
+              <span class="material-symbols-outlined text-[20px] text-on-surface-variant">preview</span>
+              <h2 class="font-headline-md text-headline-md text-on-surface">Specification Preview</h2>
+            </div>
+            <button class="p-2 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" type="button" onclick="clearSpec()">
+              <span class="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          </div>
+          <div class="p-space-lg max-h-96 overflow-auto">
+            <pre id="specContent" class="font-body-sm text-body-sm text-on-surface-variant whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Agent Allocation (4 cols) -->
+      <div class="lg:col-span-4 flex flex-col gap-space-lg">
+        <!-- Agent Pool -->
+        <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-secondary-container/40 flex flex-col">
+          <div class="flex items-center justify-between mb-space-lg">
+            <div class="flex items-center gap-space-sm">
+              <span class="material-symbols-outlined text-[20px] text-secondary">groups</span>
+              <h2 class="font-headline-md text-headline-md text-on-surface">Agent Pool</h2>
+            </div>
+            <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant" id="agentCount">0 available</span>
+          </div>
+          <div class="flex-1 overflow-y-auto space-y-space-sm" id="agentPool">
+            <!-- Agents populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Allocation Summary -->
+        <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-secondary-container/40 flex flex-col">
+          <div class="flex items-center gap-space-sm mb-space-lg">
+            <span class="material-symbols-outlined text-[20px] text-primary">assignment</span>
+            <h2 class="font-headline-md text-headline-md text-on-surface">Allocation Summary</h2>
+          </div>
+          <div class="flex-1 overflow-y-auto space-y-space-md" id="allocationList">
+            <div class="text-center py-space-xl text-on-surface-variant">
+              <span class="material-symbols-outlined text-[32px] block mb-2">assignment_late</span>
+              <p class="font-body-md text-body-md">Drag agents from pool to allocate</p>
+            </div>
+          </div>
+          <div class="pt-space-lg border-t border-secondary-container/40">
+            <div class="flex items-center justify-between mb-space-sm">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Total Agents</span>
+              <span class="font-headline-md text-headline-md text-on-surface" id="allocatedCount">0</span>
+            </div>
+            <div class="w-full bg-surface-container h-2 rounded-full overflow-hidden">
+              <div class="bg-primary h-full rounded-full transition-all" id="allocationProgress" style="width: 0%"></div>
+            </div>
+            <p class="font-label-mono-xs text-label-mono-xs text-on-surface-variant mt-1" id="allocationHint">Minimum 2 agents required to launch</p>
+          </div>
+        </div>
+
+        <!-- Launch Configuration -->
+        <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-secondary-container/40">
+          <div class="flex items-center gap-space-sm mb-space-lg">
+            <span class="material-symbols-outlined text-[20px] text-tertiary">tune</span>
+            <h2 class="font-headline-md text-headline-md text-on-surface">Launch Config</h2>
+          </div>
+          <div class="space-y-space-md">
+            <div>
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Execution Mode</label>
+              <select id="executionMode" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface outline-none transition-colors">
+                <option value="sequential">Sequential</option>
+                <option value="parallel" selected>Parallel</option>
+                <option value="adaptive">Adaptive</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Max Retries</label>
+              <input type="number" id="maxRetries" min="0" max="10" value="3" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface outline-none transition-colors">
+            </div>
+            <div>
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Timeout (minutes)</label>
+              <input type="number" id="timeoutMinutes" min="1" max="120" value="30" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface outline-none transition-colors">
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="notifyOnComplete" class="w-4 h-4 accent-primary" checked>
+              <span class="font-body-sm text-body-sm text-on-surface">Notify on completion</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="autoArchive" class="w-4 h-4 accent-primary">
+              <span class="font-body-sm text-body-sm text-on-surface">Auto-archive on success</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Agent Detail Modal -->
+<div class="fixed inset-0 z-50 hidden" id="agentDetailModal">
+  <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+  <div class="absolute right-0 top-0 h-full w-full max-w-md bg-surface-container-lowest shadow-2xl flex flex-col animate-slide-in-right">
+    <div class="p-space-lg border-b border-secondary-container/40 flex items-center justify-between">
+      <h2 class="font-headline-md text-headline-md text-on-surface" id="modalAgentName">Agent Details</h2>
+      <button class="p-2 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" onclick="closeAgentModal()">
+        <span class="material-symbols-outlined text-[24px]">close</span>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-space-lg space-y-space-lg" id="modalAgentContent">
+      <!-- Agent details populated dynamically -->
+    </div>
+    <div class="p-space-lg border-t border-secondary-container/40 flex gap-space-md">
+      <button class="flex-1 h-10 bg-surface-container-low hover:bg-surface-container text-on-surface rounded-lg font-body-sm text-body-sm font-medium transition-colors" onclick="closeAgentModal()">Cancel</button>
+      <button class="flex-1 h-10 bg-primary text-on-primary rounded-lg font-body-sm text-body-sm font-medium transition-colors" onclick="allocateAgent()">Allocate</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Pipeline Init State
+const state = {
+  agents: [],
+  allocatedAgents: new Map(), // agentId -> { role, priority }
+  specFiles: [],
+  currentAgentDetail: null
+};
+
+const agentPool = document.getElementById('agentPool');
+const allocationList = document.getElementById('allocationList');
+const allocatedCount = document.getElementById('allocatedCount');
+const allocationProgress = document.getElementById('allocationProgress');
+const allocationHint = document.getElementById('allocationHint');
+const agentCount = document.getElementById('agentCount');
+const specDropzone = document.getElementById('specDropzone');
+const specFileInput = document.getElementById('specFileInput');
+const specFileList = document.getElementById('specFileList');
+const specPreview = document.getElementById('specPreview');
+const specContent = document.getElementById('specContent');
+const launchPipeline = document.getElementById('launchPipeline');
+const agentDetailModal = document.getElementById('agentDetailModal');
+const modalAgentName = document.getElementById('modalAgentName');
+const modalAgentContent = document.getElementById('modalAgentContent');
+
+// Agent role configurations
+const AGENT_ROLES = [
+  { id: 'architect', name: 'Architect', icon: 'architecture', color: 'primary', description: 'System design, architecture decisions, tech stack selection', defaultPriority: 1 },
+  { id: 'developer', name: 'Developer', icon: 'code', color: 'tertiary', description: 'Implementation, coding, feature development', defaultPriority: 2 },
+  { id: 'reviewer', name: 'Reviewer', icon: 'rate_review', color: 'secondary', description: 'Code review, quality assurance, security audit', defaultPriority: 3 },
+  { id: 'tester', name: 'Tester', icon: 'bug_report', color: 'surface-container-high', description: 'Testing, validation, test automation', defaultPriority: 4 },
+  { id: 'documenter', name: 'Documenter', icon: 'description', color: 'primary', description: 'Documentation, API specs, user guides', defaultPriority: 5 },
+  { id: 'devops', name: 'DevOps', icon: 'cloud', color: 'tertiary', description: 'CI/CD, deployment, infrastructure', defaultPriority: 6 }
+];
+
+document.addEventListener('DOMContentLoaded', async function() {
+  await loadAgents();
+  setupEventListeners();
+  updateAllocationUI();
+});
+
+async function loadAgents() {
+  try {
+    const response = await fetch('/api/agents');
+    const agents = await response.json();
+    state.agents = agents;
+    renderAgentPool();
+    agentCount.textContent = `${agents.length} available`;
+  } catch (e) {
+    console.error('Failed to load agents:', e);
+    agentCount.textContent = 'Failed to load';
+  }
+}
+
+function renderAgentPool() {
+  agentPool.innerHTML = state.agents.map(agent => {
+    const roleConfig = AGENT_ROLES.find(r => r.id === agent.type) || AGENT_ROLES[0];
+    const isAllocated = state.allocatedAgents.has(agent.id);
+
+    return `
+      <div class="flex items-center gap-space-md p-space-md bg-surface-container-low rounded-lg border border-secondary-container/40 hover:border-primary/50 transition-colors cursor-pointer ${isAllocated ? 'opacity-50' : ''}"
+           draggable="${!isAllocated}"
+           ondragstart="dragStart(event, '${agent.id}')"
+           onclick="openAgentModal('${agent.id}')">
+        <div class="w-10 h-10 rounded-lg flex items-center justify-center text-${roleConfig.color} bg-${roleConfig.color}-fixed/20 shadow-sm flex-shrink-0">
+          <span class="material-symbols-outlined text-[20px]">${roleConfig.icon}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-body-md text-body-md font-semibold text-on-surface truncate">${escapeHtml(agent.name)}</span>
+            ${isAllocated ? '<span class="font-label-mono-xs text-label-mono-xs bg-primary-fixed text-on-primary-fixed-variant px-1.5 py-0.5 rounded">Allocated</span>' : ''}
+          </div>
+          <span class="font-body-sm text-body-sm text-on-surface-variant truncate block">${escapeHtml(roleConfig.description)}</span>
+        </div>
+        <span class="material-symbols-outlined text-on-surface-variant">chevron_right</span>
+      </div>
+    `;
+  }).join('') || '<p class="font-body-sm text-body-sm text-on-surface-variant text-center py-8">No agents configured</p>';
+}
+
+function setupEventListeners() {
+  // Spec dropzone
+  specDropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    specDropzone.classList.add('border-primary', 'bg-primary-fixed/10');
+  });
+  specDropzone.addEventListener('dragleave', () => {
+    specDropzone.classList.remove('border-primary', 'bg-primary-fixed/10');
+  });
+  specDropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    specDropzone.classList.remove('border-primary', 'bg-primary-fixed/10');
+    handleFiles(e.dataTransfer.files);
+  });
+  specDropzone.addEventListener('click', () => specFileInput.click());
+  specFileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+  // Launch pipeline
+  launchPipeline.addEventListener('click', launchPipelineHandler);
+}
+
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    if (state.specFiles.some(f => f.name === file.name && f.size === file.size)) return;
+    state.specFiles.push(file);
+  });
+  renderSpecFileList();
+}
+
+function renderSpecFileList() {
+  if (state.specFiles.length === 0) {
+    specFileList.innerHTML = '';
+    specPreview.style.display = 'none';
+    return;
+  }
+
+  specFileList.innerHTML = state.specFiles.map((file, index) => `
+    <div class="flex items-center justify-between p-space-md bg-surface-container-low rounded-lg border border-secondary-container/40">
+      <div class="flex items-center gap-space-md min-w-0">
+        <div class="w-10 h-10 rounded-lg bg-primary-fixed/20 flex items-center justify-center text-primary flex-shrink-0">
+          <span class="material-symbols-outlined text-[20px]">description</span>
+        </div>
+        <div class="min-w-0">
+          <p class="font-body-sm text-body-sm font-medium text-on-surface truncate">${escapeHtml(file.name)}</p>
+          <p class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">${formatFileSize(file.size)}</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="p-2 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" onclick="previewSpec(${index})" title="Preview">
+          <span class="material-symbols-outlined text-[20px]">visibility</span>
+        </button>
+        <button class="p-2 rounded-lg hover:bg-error-fixed/20 hover:text-error transition-colors text-on-surface-variant" onclick="removeSpecFile(${index})" title="Remove">
+          <span class="material-symbols-outlined text-[20px]">delete</span>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function previewSpec(index) {
+  const file = state.specFiles[index];
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    specContent.textContent = e.target.result;
+    specPreview.style.display = 'block';
+  };
+  reader.readAsText(file);
+}
+
+function removeSpecFile(index) {
+  state.specFiles.splice(index, 1);
+  renderSpecFileList();
+  if (state.specFiles.length === 0) {
+    specPreview.style.display = 'none';
+  }
+}
+
+function clearSpec() {
+  state.specFiles = [];
+  specFileInput.value = '';
+  renderSpecFileList();
+  specPreview.style.display = 'none';
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function openAgentModal(agentId) {
+  const agent = state.agents.find(a => a.id === agentId);
+  if (!agent) return;
+
+  const roleConfig = AGENT_ROLES.find(r => r.id === agent.type) || AGENT_ROLES[0];
+  const allocation = state.allocatedAgents.get(agentId);
+
+  state.currentAgentDetail = agentId;
+
+  modalAgentName.textContent = agent.name;
+  modalAgentContent.innerHTML = `
+    <div class="space-y-space-lg">
+      <div class="flex items-center gap-space-md p-space-md bg-surface-container-low rounded-lg">
+        <div class="w-14 h-14 rounded-xl flex items-center justify-center text-${roleConfig.color} bg-${roleConfig.color}-fixed/20 shadow-sm">
+          <span class="material-symbols-outlined text-[28px]">${roleConfig.icon}</span>
+        </div>
+        <div>
+          <p class="font-headline-md text-headline-md text-on-surface">${escapeHtml(agent.name)}</p>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">${roleConfig.name}</p>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="font-body-sm text-body-sm font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Description</h3>
+        <p class="font-body-md text-body-md text-on-surface">${roleConfig.description}</p>
+      </div>
+
+      <div>
+        <h3 class="font-body-sm text-body-sm font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Configuration</h3>
+        <div class="space-y-space-sm">
+          <div class="flex items-center justify-between p-space-sm bg-surface-container-low rounded-lg">
+            <span class="font-body-sm text-body-sm text-on-surface-variant">Provider</span>
+            <span class="font-body-sm text-body-sm text-on-surface font-medium">${escapeHtml(agent.provider || 'Not assigned')}</span>
+          </div>
+          <div class="flex items-center justify-between p-space-sm bg-surface-container-low rounded-lg">
+            <span class="font-body-sm text-body-sm text-on-surface-variant">Model</span>
+            <span class="font-body-sm text-body-sm text-on-surface font-medium">${escapeHtml(agent.model || 'Default')}</span>
+          </div>
+          <div class="flex items-center justify-between p-space-sm bg-surface-container-low rounded-lg">
+            <span class="font-body-sm text-body-sm text-on-surface-variant">Status</span>
+            <span class="font-label-mono-xs text-label-mono-xs ${agent.enabled ? 'bg-primary-fixed text-on-primary-fixed-variant' : 'bg-surface-container-high text-on-surface-variant'} px-2 py-0.5 rounded">
+              ${agent.enabled ? 'Enabled' : 'Disabled'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      ${!allocation ? `
+        <div class="pt-space-md border-t border-secondary-container/40">
+          <h3 class="font-body-sm text-body-sm font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Allocation</h3>
+          <div class="space-y-space-sm">
+            <div>
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Role in Pipeline</label>
+              <select id="modalAgentRole" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface outline-none transition-colors">
+                ${AGENT_ROLES.map(r => `<option value="${r.id}" ${r.id === agent.type ? 'selected' : ''}>${r.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block font-body-sm text-body-sm font-medium text-on-surface mb-1">Priority</label>
+              <input type="number" id="modalAgentPriority" min="1" max="10" value="${roleConfig.defaultPriority}" class="w-full px-space-md h-10 bg-surface-container-lowest border border-secondary-container/40 focus:border-primary rounded-lg font-body-md text-body-md text-on-surface outline-none transition-colors">
+            </div>
+          </div>
+        </div>
+      ` : `
+        <div class="pt-space-md border-t border-secondary-container/40">
+          <h3 class="font-body-sm text-body-sm font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Current Allocation</h3>
+          <div class="space-y-space-sm">
+            <div class="flex items-center justify-between p-space-sm bg-surface-container-low rounded-lg">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Role</span>
+              <span class="font-body-sm text-body-sm text-on-surface font-medium">${AGENT_ROLES.find(r => r.id === allocation.role)?.name || allocation.role}</span>
+            </div>
+            <div class="flex items-center justify-between p-space-sm bg-surface-container-low rounded-lg">
+              <span class="font-body-sm text-body-sm text-on-surface-variant">Priority</span>
+              <span class="font-body-sm text-body-sm text-on-surface font-medium">${allocation.priority}</span>
+            </div>
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+
+  agentDetailModal.classList.remove('hidden');
+}
+
+function closeAgentModal() {
+  agentDetailModal.classList.add('hidden');
+  state.currentAgentDetail = null;
+}
+
+function allocateAgent() {
+  if (!state.currentAgentDetail) return;
+
+  const role = document.getElementById('modalAgentRole').value;
+  const priority = parseInt(document.getElementById('modalAgentPriority').value) || 1;
+
+  state.allocatedAgents.set(state.currentAgentDetail, { role, priority });
+  closeAgentModal();
+  renderAgentPool();
+  updateAllocationUI();
+}
+
+function dragStart(event, agentId) {
+  if (state.allocatedAgents.has(agentId)) {
+    event.preventDefault();
+    return;
+  }
+  event.dataTransfer.setData('text/plain', agentId);
+  event.target.classList.add('opacity-50');
+}
+
+function dropAllocation(event) {
+  event.preventDefault();
+  const agentId = event.dataTransfer.getData('text/plain');
+  if (!agentId || state.allocatedAgents.has(agentId)) return;
+
+  // Get drop target to determine priority
+  const target = event.currentTarget;
+  const rect = target.getBoundingClientRect();
+  const y = event.clientY - rect.top;
+  const priority = Math.max(1, Math.ceil(y / 60));
+
+  const agent = state.agents.find(a => a.id === agentId);
+  const roleConfig = AGENT_ROLES.find(r => r.id === agent.type) || AGENT_ROLES[0];
+
+  state.allocatedAgents.set(agentId, { role: roleConfig.id, priority });
+  renderAgentPool();
+  updateAllocationUI();
+}
+
+function dragOverAllocation(event) {
+  event.preventDefault();
+  event.currentTarget.classList.add('border-primary', 'bg-primary-fixed/10');
+}
+
+function dragLeaveAllocation(event) {
+  event.currentTarget.classList.remove('border-primary', 'bg-primary-fixed/10');
+}
+
+function removeAllocation(agentId) {
+  state.allocatedAgents.delete(agentId);
+  renderAgentPool();
+  updateAllocationUI();
+}
+
+function updateAllocationUI() {
+  const count = state.allocatedAgents.size;
+  allocatedCount.textContent = count;
+
+  // Progress: 0% at 0, 50% at 2, 100% at 6+
+  let progress = 0;
+  if (count >= 6) progress = 100;
+  else if (count >= 2) progress = 50 + (count - 2) * 12.5;
+  else progress = count * 25;
+
+  allocationProgress.style.width = progress + '%';
+
+  if (count === 0) {
+    allocationHint.textContent = 'Minimum 2 agents required to launch';
+    allocationHint.className = 'font-label-mono-xs text-label-mono-xs text-on-surface-variant mt-1';
+    launchPipeline.disabled = true;
+    launchPipeline.classList.add('opacity-50', 'cursor-not-allowed');
+  } else if (count === 1) {
+    allocationHint.textContent = 'Need 1 more agent to launch';
+    allocationHint.className = 'font-label-mono-xs text-label-mono-xs text-warning mt-1';
+    launchPipeline.disabled = true;
+    launchPipeline.classList.add('opacity-50', 'cursor-not-allowed');
+  } else {
+    allocationHint.textContent = 'Ready to launch';
+    allocationHint.className = 'font-label-mono-xs text-label-mono-xs text-primary mt-1';
+    launchPipeline.disabled = false;
+    launchPipeline.classList.remove('opacity-50', 'cursor-not-allowed');
+  }
+
+  // Render allocation list with drag-and-drop
+  const sortedAllocations = Array.from(state.allocatedAgents.entries())
+    .sort((a, b) => a[1].priority - b[1].priority);
+
+  if (sortedAllocations.length === 0) {
+    allocationList.innerHTML = `
+      <div class="text-center py-space-xl text-on-surface-variant">
+        <span class="material-symbols-outlined text-[32px] block mb-2">assignment_late</span>
+        <p class="font-body-md text-body-md">Drag agents from pool to allocate</p>
+      </div>
+    `;
+    return;
+  }
+
+  allocationList.innerHTML = sortedAllocations.map(([agentId, allocation], index) => {
+    const agent = state.agents.find(a => a.id === agentId);
+    const roleConfig = AGENT_ROLES.find(r => r.id === allocation.role) || AGENT_ROLES[0];
+
+    return `
+      <div class="flex items-center gap-space-md p-space-md bg-surface-container-low rounded-lg border border-secondary-container/40"
+           draggable="true"
+           ondragstart="dragStartAllocation(event, '${agentId}')"
+           ondragover="dragOverAllocation(event)"
+           ondragleave="dragLeaveAllocation(event)"
+           ondrop="dropAllocation(event)">
+        <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant w-6 text-center">${index + 1}</span>
+        <div class="w-10 h-10 rounded-lg flex items-center justify-center text-${roleConfig.color} bg-${roleConfig.color}-fixed/20 shadow-sm flex-shrink-0">
+          <span class="material-symbols-outlined text-[20px]">${roleConfig.icon}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="font-body-md text-body-md font-semibold text-on-surface truncate">${escapeHtml(agent?.name || 'Unknown')}</p>
+          <p class="font-body-sm text-body-sm text-on-surface-variant truncate">${roleConfig.name} • Priority ${allocation.priority}</p>
+        </div>
+        <button class="p-2 rounded-lg hover:bg-error-fixed/20 hover:text-error transition-colors text-on-surface-variant" onclick="removeAllocation('${agentId}')" title="Remove">
+          <span class="material-symbols-outlined text-[20px]">delete</span>
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function dragStartAllocation(event, agentId) {
+  event.dataTransfer.setData('text/plain', agentId);
+  event.target.classList.add('opacity-50');
+}
+
+function launchPipelineHandler() {
+  if (state.allocatedAgents.size < 2) return;
+
+  // Gather all pipeline configuration
+  const config = {
+    projectName: document.getElementById('projectName').value,
+    repoUrl: document.getElementById('repoUrl').value,
+    defaultBranch: document.getElementById('defaultBranch').value,
+    specFiles: state.specFiles.map(f => f.name),
+    executionMode: document.getElementById('executionMode').value,
+    maxRetries: parseInt(document.getElementById('maxRetries').value),
+    timeoutMinutes: parseInt(document.getElementById('timeoutMinutes').value),
+    notifyOnComplete: document.getElementById('notifyOnComplete').checked,
+    autoArchive: document.getElementById('autoArchive').checked,
+    agents: Array.from(state.allocatedAgents.entries()).map(([id, alloc]) => ({
+      agentId: id,
+      role: alloc.role,
+      priority: alloc.priority
+    }))
+  };
+
+  console.log('Launching pipeline with config:', config);
+
+  // Show success feedback
+  launchPipeline.innerHTML = `
+    <span class="material-symbols-outlined text-[18px] mr-1">check_circle</span>
+    <span>Pipeline Launched!</span>
+  `;
+  launchPipeline.classList.remove('bg-primary', 'hover:bg-primary/90');
+  launchPipeline.classList.add('bg-primary', 'text-on-primary');
+
+  setTimeout(() => {
+    launchPipeline.innerHTML = `
+      <span class="material-symbols-outlined text-[18px] mr-1">rocket_launch</span>
+      <span>Launch Pipeline</span>
+    `;
+    // Navigate to task execution page
+    window.location.href = '/task-execution';
+  }, 2000);
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+</script>
+
+<style>
+@keyframes slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.animate-slide-in-right { animation: slide-in-right 0.3s ease-out; }
+</style>
+{% endblock %}

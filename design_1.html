@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"surface-container-lowest":"#ffffff","outline-variant":"#c7c4d7","surface-dim":"#d7dae3","primary-fixed-dim":"#c1c1ff","primary-fixed":"#e1e0ff","outline":"#767586","on-error-container":"#93000a","on-tertiary-container":"#ffede3","secondary-container":"#dfe2ea","tertiary":"#83450a","on-secondary-fixed-variant":"#43474d","tertiary-fixed-dim":"#ffb782","tertiary-container":"#a15c22","on-secondary-fixed":"#181c21","on-tertiary":"#ffffff","surface":"#f9f9ff","error":"#ba1a1a","secondary-fixed-dim":"#c3c6ce","surface-bright":"#f9f9ff","tertiary-fixed":"#ffdcc5","on-surface-variant":"#464554","primary":"#4041c9","surface-container":"#ebeef7","on-secondary":"#ffffff","error-container":"#ffdad6","on-error":"#ffffff","on-tertiary-fixed":"#301400","on-tertiary-fixed-variant":"#703800","inverse-on-surface":"#eef0fa","surface-container-highest":"#dfe2ec","on-primary-fixed-variant":"#302fbb","surface-variant":"#dfe2ec","on-primary-container":"#f2efff","on-surface":"#181c23","primary-container":"#5a5ce3","on-primary-fixed":"#07006c","inverse-surface":"#2d3138","on-primary":"#ffffff","background":"#f9f9ff","secondary-fixed":"#dfe2ea","secondary":"#5b5f65","inverse-primary":"#c1c1ff","on-secondary-container":"#61656b","surface-container-high":"#e5e8f2","on-background":"#181c23","surface-container-low":"#f1f3fd","surface-tint":"#4a4bd3"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"margin":"1rem","space-sm":"0.5rem","margin-desktop":"1.5rem","space-md":"0.75rem","space-lg":"1rem","gutter-desktop":"1rem","space-xl":"1.5rem","gutter":"0.75rem","space-xs":"0.25rem"},"fontFamily":{"headline-lg":["Inter"],"headline-md":["Inter"],"body-sm":["Inter"],"label-mono-xs":["JetBrains Mono"],"body-md":["Inter"],"headline-xl-mobile":["Inter"],"body-lg":["Inter"],"label-mono-lg":["JetBrains Mono"],"label-mono-md":["JetBrains Mono"],"headline-xl":["Inter"]},"fontSize":{"headline-lg":["20px",{"lineHeight":"26px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-md":["16px",{"lineHeight":"22px","letterSpacing":"-0.01em","fontWeight":"600"}],"body-sm":["12px",{"lineHeight":"16px","letterSpacing":"0em","fontWeight":"400"}],"label-mono-xs":["10px",{"lineHeight":"14px","letterSpacing":"0.02em","fontWeight":"500"}],"body-md":["13px",{"lineHeight":"18px","letterSpacing":"0em","fontWeight":"400"}],"headline-xl-mobile":["22px",{"lineHeight":"28px","letterSpacing":"-0.015em","fontWeight":"600"}],"body-lg":["14px",{"lineHeight":"20px","letterSpacing":"-0.005em","fontWeight":"400"}],"label-mono-lg":["13px",{"lineHeight":"18px","letterSpacing":"-0.01em","fontWeight":"500"}],"label-mono-md":["12px",{"lineHeight":"16px","letterSpacing":"0em","fontWeight":"500"}],"headline-xl":["28px",{"lineHeight":"34px","letterSpacing":"-0.02em","fontWeight":"600"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest border-r border-secondary-container z-50 flex flex-col justify-between"><div class="flex flex-col"><div class="p-space-lg border-b border-secondary-container flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><img alt="Command Center Logo" class="h-8 w-auto object-contain flex-shrink-0" src="https://lh3.googleusercontent.com/aida/ALJJyrDJYLMmvh_FTOUGIE3_jhUEhZilCEDmoyYjHEJtJkzED1c8OlcmIK5SlBtc1v0njafWzjyaZbc_hE_YEYBrlJFayngpDP3g1qMlzXnDC0wrnBba_g601IDjUYK4Y3vYf8SxJhGa1edsJEYEqTPLqYICRi2T6exZzezOpyd8YEh9EVXsKXCi4oR0iFQYVj4xoRAHp_H1y5lFRD21bdEuW4FaZsmvh6voz4JpFRACwA"/><div class="min-w-0 flex flex-col"><span class="font-headline-md text-headline-md text-on-surface truncate">Command Center</span><span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant uppercase tracking-wider">Multi-Agent OS</span></div></div></div><div class="p-space-md border-b border-secondary-container"><button class="w-full flex items-center justify-between p-space-sm bg-surface-container-low hover:bg-surface-container rounded-lg border border-secondary-container transition-colors" type="button"><div class="flex items-center gap-space-sm truncate"><span class="w-2 h-2 rounded-full bg-primary-container ring-2 ring-primary-fixed"></span><span class="font-body-md text-body-md text-on-surface font-medium truncate">Project Alpha</span></div><span class="material-symbols-outlined text-secondary text-sm">unfold_more</span></button></div><div class="px-space-md pt-space-lg pb-space-xs"><span class="font-label-mono-xs text-label-mono-xs uppercase text-secondary font-medium tracking-wider px-space-sm">Navigate</span></div><nav class="px-space-md flex flex-col gap-space-xs" data-active-classes="bg-primary-container text-on-primary-container font-medium rounded-lg shadow-sm"><a aria-current="page" class="flex items-center gap-space-md px-space-sm py-space-sm transition-colors bg-primary-container text-on-primary-container font-medium rounded-lg shadow-sm" data-path="projects" href="#"><span class="material-symbols-outlined text-[18px]">folder</span><span class="font-body-md text-body-md">Projects</span></a><a class="flex items-center gap-space-md px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="team-chat" href="#"><span class="material-symbols-outlined text-[18px]">chat_bubble</span><span class="font-body-md text-body-md">Team Chat</span></a><a class="flex items-center gap-space-md px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="activity" href="#"><span class="material-symbols-outlined text-[18px]">monitoring</span><span class="font-body-md text-body-md">Activity</span></a><a class="flex items-center gap-space-md px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="settings" href="#"><span class="material-symbols-outlined text-[18px]">settings</span><span class="font-body-md text-body-md">Settings</span></a></nav><div class="px-space-md pt-space-xl pb-space-xs flex items-center justify-between"><span class="font-label-mono-xs text-label-mono-xs uppercase text-secondary font-medium tracking-wider px-space-sm">Agent Quick-Tray</span><span class="font-label-mono-xs text-label-mono-xs bg-primary-fixed text-on-primary-fixed-variant px-space-xs py-0.5 rounded">4 Active</span></div><div class="px-space-md flex flex-col gap-space-xs"><div class="flex items-center justify-between p-space-sm bg-surface-container-lowest border border-secondary-container rounded-lg"><div class="flex items-center gap-space-sm"><span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span><span class="font-body-sm text-body-sm font-medium text-on-surface">Architect</span></div><span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant bg-surface-container-low px-1.5 py-0.5 rounded">Claude 3.5</span></div><div class="flex items-center justify-between p-space-sm bg-surface-container-lowest border border-secondary-container rounded-lg"><div class="flex items-center gap-space-sm"><span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span><span class="font-body-sm text-body-sm font-medium text-on-surface">Coder</span></div><span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant bg-surface-container-low px-1.5 py-0.5 rounded">GPT-4o</span></div><div class="flex items-center justify-between p-space-sm bg-surface-container-lowest border border-secondary-container rounded-lg"><div class="flex items-center gap-space-sm"><span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span><span class="font-body-sm text-body-sm font-medium text-on-surface">Reviewer</span></div><span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant bg-surface-container-low px-1.5 py-0.5 rounded">Claude 3.5</span></div><div class="flex items-center justify-between p-space-sm bg-surface-container-lowest border border-secondary-container rounded-lg"><div class="flex items-center gap-space-sm"><span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span><span class="font-body-sm text-body-sm font-medium text-on-surface">Tester</span></div><span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant bg-surface-container-low px-1.5 py-0.5 rounded">Ollama Local</span></div></div></div><div class="p-space-md border-t border-secondary-container bg-surface-container-low/50 flex flex-col gap-space-sm"><div class="flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><img alt="Profile" class="w-8 h-8 rounded-full object-cover flex-shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCAkoBwePC0l75kriDN60itKg51m8ka8nBgTVXFAjzFo1Qm-Rp5R-usIhFM9HAB09DWykMgAge027caGiOKuBIMb4PFNBDmxNMXNIMh0COXALAZyhDgVgaTHt0dbns38wH3ZxHhH5Uesjsq-siHfmtbUfeJxc0TBSOA4RTWEYl-2Y3SRtYtqyyAieszkSwbt07BKoGKLEP74fPRu48ZoQmk1UABy-8DLZf_B-Wu"/><div class="min-w-0 flex flex-col"><span class="font-body-md text-body-md font-medium text-on-surface truncate">Alex Vance</span><span class="font-body-sm text-body-sm text-on-surface-variant truncate">Tech Lead</span></div></div><button class="text-secondary hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">more_vert</span></button></div><div class="flex items-center justify-between pt-space-xs border-t border-secondary-container/60"><div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span><span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">18ms · US-East</span></div><span class="font-label-mono-xs text-label-mono-xs text-secondary">v2.4.0</span></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-14 bg-surface-container-lowest/90 backdrop-blur-md border-b border-secondary-container z-40 px-space-lg flex items-center justify-between"><div class="flex items-center gap-space-md w-96"><div class="relative w-full"><span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span><input class="w-full h-8 pl-8 pr-12 bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-secondary focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest transition-all" placeholder="Search projects, files, agents..." type="text"/><kbd class="absolute right-2 top-1/2 -translate-y-1/2 font-label-mono-xs text-label-mono-xs text-secondary bg-surface-container border border-secondary-container px-1.5 py-0.5 rounded shadow-sm">⌘K</kbd></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-1.5 px-space-sm py-1 bg-surface-container-low border border-secondary-container rounded-full"><span class="w-2 h-2 rounded-full bg-primary-container ring-2 ring-primary-fixed"></span><span class="font-label-mono-xs text-label-mono-xs text-on-surface font-medium">4 Agents Online</span></div><div class="h-4 w-px bg-secondary-container"></div><button class="p-1.5 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Search" type="button"><span class="material-symbols-outlined text-[20px]">saved_search</span></button><button class="p-1.5 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg relative transition-colors" title="Notifications" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary-container"></span></button></div></header><main class="relative pt-14 bg-surface w-full min-h-screen"><div class="flex flex-col w-full p-space-lg md:p-space-xl gap-space-xl">
+<!-- Top Telemetry Banner / Status Card -->
+<section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-lg md:p-space-xl relative overflow-hidden">
+<!-- Subtle Ambient Gradient -->
+<div class="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-gradient-to-br from-primary-fixed/30 via-surface-container-low/40 to-transparent blur-3xl pointer-events-none"></div>
+<div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg">
+<div class="flex flex-col gap-space-xs max-w-2xl">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="font-label-mono-xs text-label-mono-xs uppercase px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant tracking-wider font-semibold">
+            Velocity Overview
+          </span>
+<span class="font-label-mono-xs text-label-mono-xs text-secondary flex items-center gap-1">
+<span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+            Live Telemetry Loop
+          </span>
+</div>
+<h2 class="font-headline-xl text-headline-xl text-on-surface tracking-tight mt-1">
+          Weekly Team Sprint Progress
+        </h2>
+<div class="flex items-center gap-3 text-secondary font-body-md text-body-md mt-0.5 flex-wrap">
+<span class="flex items-center gap-1.5 text-on-surface font-medium">
+<span class="material-symbols-outlined text-[16px] text-primary-container">smart_toy</span>
+            4 active agents
+          </span>
+<span class="text-outline-variant">·</span>
+<span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded">
+            OpenAI GPT-4o · Anthropic Claude 3.5 · Ollama Local
+          </span>
+<span class="text-outline-variant">·</span>
+<span class="font-label-mono-md text-label-mono-md text-on-surface font-semibold">
+            42 tasks completed
+          </span>
+<span class="text-outline-variant">·</span>
+<span class="font-label-mono-md text-label-mono-md text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-semibold">
+            98% test pass rate
+          </span>
+</div>
+</div>
+<!-- Action Button & Mini Gauge Telemetry -->
+<div class="flex items-center gap-space-lg flex-shrink-0">
+<div class="hidden sm:flex items-center gap-space-md bg-surface-container-low px-space-md py-space-sm rounded-lg">
+<div class="flex flex-col">
+<span class="font-label-mono-xs text-label-mono-xs text-secondary uppercase">Sprint Health</span>
+<span class="font-label-mono-lg text-label-mono-lg font-bold text-on-surface">94.2%</span>
+</div>
+<!-- Inline Sparkline SVG -->
+<svg class="w-24 h-8 text-primary-container" fill="none" viewbox="0 0 100 30">
+<path d="M0 24 L15 20 L30 25 L45 10 L60 14 L75 4 L90 12 L100 2" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+<path d="M0 24 L15 20 L30 25 L45 10 L60 14 L75 4 L90 12 L100 2 V30 H0 Z" fill="currentColor" fill-opacity="0.1"></path>
+</svg>
+</div>
+<button class="inline-flex items-center gap-1.5 px-space-md py-2 bg-primary-container hover:bg-primary text-on-primary font-body-md text-body-md rounded-lg shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">analytics</span>
+<span>View metrics</span>
+</button>
+</div>
+</div>
+<!-- Agent Micro Meters Row -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-space-md mt-space-lg pt-space-md bg-surface-container-low/60 p-space-md rounded-lg">
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-on-surface font-medium">Architect (Claude)</span>
+<span class="text-secondary font-mono">92% load</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full" style="width: 92%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-on-surface font-medium">Coder (GPT-4o)</span>
+<span class="text-secondary font-mono">78% load</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full" style="width: 78%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-on-surface font-medium">Reviewer (Claude)</span>
+<span class="text-secondary font-mono">45% load</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full" style="width: 45%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-on-surface font-medium">Tester (Ollama)</span>
+<span class="text-secondary font-mono">99% load</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-tertiary-container h-full rounded-full" style="width: 99%"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- Interactive Search, Filtering & Scope Control Bar -->
+<section class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-space-md bg-surface-container-lowest p-space-md rounded-xl shadow-sm">
+<div class="flex flex-1 items-center gap-space-sm">
+<!-- Scope Dropdown Selector -->
+<div class="relative">
+<button class="h-9 px-space-md flex items-center gap-2 bg-surface-container-low hover:bg-surface-container rounded-lg font-body-sm text-body-sm text-on-surface font-medium transition-colors" id="scopeDropdownBtn" type="button">
+<span class="material-symbols-outlined text-[16px] text-primary-container">filter_list</span>
+<span>All projects</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">expand_more</span>
+</button>
+</div>
+<!-- Main Search Input Field -->
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span>
+<input class="w-full h-9 pl-9 pr-14 bg-surface-container-low focus:bg-surface-container-lowest rounded-lg font-body-md text-body-md text-on-surface placeholder:text-secondary focus:outline-none transition-all" id="projectSearchInput" placeholder="Search projects, repositories, or agents..." type="text"/>
+<div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-on-surface-variant px-1.5 py-0.5 rounded font-mono font-bold">3</span>
+</div>
+</div>
+</div>
+<!-- Quick Filter Chips -->
+<div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+<button class="px-2.5 py-1 rounded-md text-xs font-medium bg-primary-container text-on-primary-container shadow-xs font-label-mono-xs">All (5)</button>
+<button class="px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low hover:bg-surface-container text-secondary hover:text-on-surface transition-colors font-label-mono-xs">Active (2)</button>
+<button class="px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low hover:bg-surface-container text-secondary hover:text-on-surface transition-colors font-label-mono-xs">Review (1)</button>
+<button class="px-2.5 py-1 rounded-md text-xs font-medium bg-surface-container-low hover:bg-surface-container text-secondary hover:text-on-surface transition-colors font-label-mono-xs">Paused (1)</button>
+</div>
+</section>
+<!-- Section 1: Active Projects Feed -->
+<section class="flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-primary-container">folder_open</span>
+<h3 class="font-headline-lg text-headline-lg text-on-surface font-semibold tracking-tight">Active Projects</h3>
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-on-surface font-bold px-2 py-0.5 rounded-full">6</span>
+</div>
+<button class="inline-flex items-center gap-1 px-space-sm py-1 font-body-sm text-body-sm text-secondary hover:text-on-surface bg-surface-container-low hover:bg-surface-container rounded-lg transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">inventory_2</span>
+<span>View archived</span>
+</button>
+</div>
+<!-- Active Projects List Container -->
+<div class="flex flex-col gap-space-sm">
+<!-- Item 1: Project Alpha -->
+<article class="group bg-surface-container-lowest hover:bg-surface-container-low/40 rounded-xl p-space-md md:p-space-lg shadow-sm transition-all duration-150 flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed/40 flex items-center justify-center text-primary-container flex-shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[22px]">terminal</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h4 class="font-headline-md text-headline-md text-on-surface font-semibold truncate group-hover:text-primary-container transition-colors">
+                Project Alpha
+              </h4>
+<!-- Status Pill: Active (Green) -->
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-label-mono-xs text-label-mono-xs font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                Active
+              </span>
+<span class="font-label-mono-xs text-label-mono-xs text-secondary bg-surface-container px-1.5 py-0.5 rounded font-mono">
+                main · git#a8f9c2
+              </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">
+              Refactoring backend CLI and autonomous supervisor agents
+            </p>
+<!-- Metadata Metrics Row -->
+<div class="flex items-center gap-2 mt-2 font-label-mono-xs text-label-mono-xs text-secondary flex-wrap">
+<span class="text-on-surface font-medium">12 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>45 files</span>
+<span class="text-outline-variant">·</span>
+<span>1.4 GB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-primary-container font-semibold">Claude 3.5 Sonnet</span>
+</div>
+</div>
+</div>
+<!-- Telemetry Progress & Quick Actions -->
+<div class="flex items-center gap-space-lg md:self-center flex-shrink-0 pt-2 md:pt-0">
+<div class="flex flex-col gap-1 w-32 md:w-36">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-secondary font-medium">Progress</span>
+<span class="text-on-surface font-bold">85%</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full" style="width: 85%"></div>
+</div>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-space-sm bg-primary-fixed hover:bg-primary-fixed-dim text-on-primary-fixed font-body-sm text-body-sm font-medium rounded-lg transition-colors inline-flex items-center gap-1" type="button">
+<span>Open</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+<button class="p-1.5 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Manage project" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Item 2: NeuralSearch V2 -->
+<article class="group bg-surface-container-lowest hover:bg-surface-container-low/40 rounded-xl p-space-md md:p-space-lg shadow-sm transition-all duration-150 flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-secondary flex-shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[22px]">database</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h4 class="font-headline-md text-headline-md text-on-surface font-semibold truncate group-hover:text-primary-container transition-colors">
+                NeuralSearch V2
+              </h4>
+<!-- Status Pill: Paused (Warning) -->
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-label-mono-xs text-label-mono-xs font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+                Paused
+              </span>
+<span class="font-label-mono-xs text-label-mono-xs text-secondary bg-surface-container px-1.5 py-0.5 rounded font-mono">
+                feature/qdrant · git#b4e110
+              </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">
+              Vector database embedding pipeline and chunking optimization
+            </p>
+<div class="flex items-center gap-2 mt-2 font-label-mono-xs text-label-mono-xs text-secondary flex-wrap">
+<span class="text-on-surface font-medium">4 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>18 files</span>
+<span class="text-outline-variant">·</span>
+<span>520 MB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-on-surface-variant font-semibold">OpenAI Ada-002</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-lg md:self-center flex-shrink-0 pt-2 md:pt-0">
+<div class="flex flex-col gap-1 w-32 md:w-36">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-secondary font-medium">Progress</span>
+<span class="text-on-surface font-bold">40%</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-amber-600 h-full rounded-full" style="width: 40%"></div>
+</div>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-space-sm bg-surface-container-low hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium rounded-lg transition-colors inline-flex items-center gap-1" type="button">
+<span>Resume</span>
+<span class="material-symbols-outlined text-[16px]">play_arrow</span>
+</button>
+<button class="p-1.5 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Manage project" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Item 3: AgenticFlow UI -->
+<article class="group bg-surface-container-lowest hover:bg-surface-container-low/40 rounded-xl p-space-md md:p-space-lg shadow-sm transition-all duration-150 flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-primary-fixed/40 flex items-center justify-center text-primary-container flex-shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[22px]">dashboard_customize</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h4 class="font-headline-md text-headline-md text-on-surface font-semibold truncate group-hover:text-primary-container transition-colors">
+                AgenticFlow UI
+              </h4>
+<!-- Status Pill: Active -->
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-label-mono-xs text-label-mono-xs font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
+                Active
+              </span>
+<span class="font-label-mono-xs text-label-mono-xs text-secondary bg-surface-container px-1.5 py-0.5 rounded font-mono">
+                staging · git#ff094a
+              </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">
+              React dashboard and command palette with real-time SSE stream
+            </p>
+<div class="flex items-center gap-2 mt-2 font-label-mono-xs text-label-mono-xs text-secondary flex-wrap">
+<span class="text-on-surface font-medium">8 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>32 files</span>
+<span class="text-outline-variant">·</span>
+<span>890 MB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-primary-container font-semibold">GPT-4o Agent</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-lg md:self-center flex-shrink-0 pt-2 md:pt-0">
+<div class="flex flex-col gap-1 w-32 md:w-36">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-secondary font-medium">Progress</span>
+<span class="text-on-surface font-bold">70%</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full" style="width: 70%"></div>
+</div>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-space-sm bg-primary-fixed hover:bg-primary-fixed-dim text-on-primary-fixed font-body-sm text-body-sm font-medium rounded-lg transition-colors inline-flex items-center gap-1" type="button">
+<span>Open</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+<button class="p-1.5 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Manage project" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Item 4: PromptStore Core -->
+<article class="group bg-surface-container-lowest hover:bg-surface-container-low/40 rounded-xl p-space-md md:p-space-lg shadow-sm transition-all duration-150 flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-primary-container flex-shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[22px]">rate_review</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h4 class="font-headline-md text-headline-md text-on-surface font-semibold truncate group-hover:text-primary-container transition-colors">
+                PromptStore Core
+              </h4>
+<!-- Status Pill: Review (Purple / Primary Soft) -->
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-mono-xs text-label-mono-xs font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+                Review
+              </span>
+<span class="font-label-mono-xs text-label-mono-xs text-secondary bg-surface-container px-1.5 py-0.5 rounded font-mono">
+                pr/eval-suite · git#c2201d
+              </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">
+              Prompt versioning and automated evaluation regression runner
+            </p>
+<div class="flex items-center gap-2 mt-2 font-label-mono-xs text-label-mono-xs text-secondary flex-wrap">
+<span class="text-on-surface font-medium">2 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>12 files</span>
+<span class="text-outline-variant">·</span>
+<span>210 MB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-primary-container font-semibold">Claude Reviewer</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-lg md:self-center flex-shrink-0 pt-2 md:pt-0">
+<div class="flex flex-col gap-1 w-32 md:w-36">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-secondary font-medium">Progress</span>
+<span class="text-on-surface font-bold">95%</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full rounded-full" style="width: 95%"></div>
+</div>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-space-sm bg-primary-fixed hover:bg-primary-fixed-dim text-on-primary-fixed font-body-sm text-body-sm font-medium rounded-lg transition-colors inline-flex items-center gap-1" type="button">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[16px]">visibility</span>
+</button>
+<button class="p-1.5 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Manage project" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Item 5: SecOps Guardian -->
+<article class="group bg-surface-container-lowest hover:bg-surface-container-low/40 rounded-xl p-space-md md:p-space-lg shadow-sm transition-all duration-150 flex flex-col md:flex-row md:items-center justify-between gap-space-md">
+<div class="flex items-start gap-space-md min-w-0">
+<div class="w-10 h-10 rounded-lg bg-surface-container-high flex items-center justify-center text-secondary flex-shrink-0 group-hover:scale-105 transition-transform">
+<span class="material-symbols-outlined text-[22px]">shield_with_heart</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h4 class="font-headline-md text-headline-md text-on-surface font-semibold truncate group-hover:text-primary-container transition-colors">
+                SecOps Guardian
+              </h4>
+<!-- Status Pill: Planning (Gray) -->
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container text-secondary font-label-mono-xs text-label-mono-xs font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+                Planning
+              </span>
+<span class="font-label-mono-xs text-label-mono-xs text-secondary bg-surface-container px-1.5 py-0.5 rounded font-mono">
+                init/spec · git#701a3f
+              </span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">
+              Automated vulnerability scanner agents and threat mitigation actions
+            </p>
+<div class="flex items-center gap-2 mt-2 font-label-mono-xs text-label-mono-xs text-secondary flex-wrap">
+<span class="text-on-surface font-medium">15 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>8 files</span>
+<span class="text-outline-variant">·</span>
+<span>140 MB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-secondary font-semibold">Local Ollama</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-lg md:self-center flex-shrink-0 pt-2 md:pt-0">
+<div class="flex flex-col gap-1 w-32 md:w-36">
+<div class="flex items-center justify-between font-label-mono-xs text-label-mono-xs">
+<span class="text-secondary font-medium">Progress</span>
+<span class="text-on-surface font-bold">15%</span>
+</div>
+<div class="w-full bg-surface-container-highest h-1.5 rounded-full overflow-hidden">
+<div class="bg-secondary h-full rounded-full" style="width: 15%"></div>
+</div>
+</div>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-space-sm bg-surface-container-low hover:bg-surface-container text-on-surface font-body-sm text-body-sm font-medium rounded-lg transition-colors inline-flex items-center gap-1" type="button">
+<span>Setup</span>
+<span class="material-symbols-outlined text-[16px]">settings</span>
+</button>
+<button class="p-1.5 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Manage project" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</article>
+</div>
+</section>
+<!-- Section 2: Archived Repositories Feed -->
+<section class="flex flex-col gap-space-md pt-space-sm">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-secondary">archive</span>
+<h3 class="font-headline-lg text-headline-lg text-on-surface font-semibold tracking-tight">Archived Repositories</h3>
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-secondary font-bold px-2 py-0.5 rounded-full">12</span>
+</div>
+<a class="inline-flex items-center gap-1 font-body-sm text-body-sm text-primary hover:underline font-medium" href="#">
+<span>View all</span>
+<span class="material-symbols-outlined text-[16px]">open_in_new</span>
+</a>
+</div>
+<!-- Archived Compact Table/Feed -->
+<div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden divide-y-0">
+<!-- Entry 1: Legacy Bot v1 -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between p-space-md hover:bg-surface-container-low/50 transition-colors gap-2">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="material-symbols-outlined text-[18px] text-secondary">inventory_2</span>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md text-on-surface font-semibold truncate">Legacy Bot v1</span>
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-secondary px-1.5 py-0.2 rounded font-medium">Archived</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+              Original monolithic telegram support bot infrastructure
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-4 text-secondary font-label-mono-xs text-label-mono-xs flex-shrink-0 self-end sm:self-center">
+<span>0 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>52 files</span>
+<span class="text-outline-variant">·</span>
+<span>3.1 GB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">100%</span>
+<button class="p-1 hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">unarchive</span>
+</button>
+</div>
+</div>
+<!-- Entry 2: DataScraper Pro -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between p-space-md hover:bg-surface-container-low/50 transition-colors gap-2 bg-surface-container-lowest">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="material-symbols-outlined text-[18px] text-secondary">inventory_2</span>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md text-on-surface font-semibold truncate">DataScraper Pro</span>
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-secondary px-1.5 py-0.2 rounded font-medium">Archived</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+              Puppeteer web scraping cluster and DOM synthesis scripts
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-4 text-secondary font-label-mono-xs text-label-mono-xs flex-shrink-0 self-end sm:self-center">
+<span>0 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>24 files</span>
+<span class="text-outline-variant">·</span>
+<span>1.1 GB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">100%</span>
+<button class="p-1 hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">unarchive</span>
+</button>
+</div>
+</div>
+<!-- Entry 3: Embeddings Cache -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between p-space-md hover:bg-surface-container-low/50 transition-colors gap-2 bg-surface-container-lowest">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="material-symbols-outlined text-[18px] text-secondary">inventory_2</span>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md text-on-surface font-semibold truncate">Embeddings Cache</span>
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-secondary px-1.5 py-0.2 rounded font-medium">Archived</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+              Redis local caching layer trial for cross-encoder results
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-4 text-secondary font-label-mono-xs text-label-mono-xs flex-shrink-0 self-end sm:self-center">
+<span>0 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>9 files</span>
+<span class="text-outline-variant">·</span>
+<span>450 MB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">100%</span>
+<button class="p-1 hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">unarchive</span>
+</button>
+</div>
+</div>
+<!-- Entry 4: CLI Boilerplate -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between p-space-md hover:bg-surface-container-low/50 transition-colors gap-2 bg-surface-container-lowest">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="material-symbols-outlined text-[18px] text-secondary">inventory_2</span>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md text-on-surface font-semibold truncate">CLI Boilerplate</span>
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-secondary px-1.5 py-0.2 rounded font-medium">Archived</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+              Initial Rust and Python CLI scaffolding templates
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-4 text-secondary font-label-mono-xs text-label-mono-xs flex-shrink-0 self-end sm:self-center">
+<span>0 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>14 files</span>
+<span class="text-outline-variant">·</span>
+<span>180 MB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">100%</span>
+<button class="p-1 hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">unarchive</span>
+</button>
+</div>
+</div>
+<!-- Entry 5: Model Evaluator -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between p-space-md hover:bg-surface-container-low/50 transition-colors gap-2 bg-surface-container-lowest">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="material-symbols-outlined text-[18px] text-secondary">inventory_2</span>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md text-on-surface font-semibold truncate">Model Evaluator</span>
+<span class="font-label-mono-xs text-label-mono-xs bg-surface-container text-secondary px-1.5 py-0.2 rounded font-medium">Archived</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">
+              Benchmark runner for local and hosted LLM output validation
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-4 text-secondary font-label-mono-xs text-label-mono-xs flex-shrink-0 self-end sm:self-center">
+<span>0 tasks</span>
+<span class="text-outline-variant">·</span>
+<span>31 files</span>
+<span class="text-outline-variant">·</span>
+<span>2.4 GB</span>
+<span class="text-outline-variant">·</span>
+<span class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-bold">100%</span>
+<button class="p-1 hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">unarchive</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+</div>
+<script>
+  // Simple client-side search query micro-interaction
+  const searchInput = document.getElementById('projectSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      const articles = document.querySelectorAll('article');
+      articles.forEach((art) => {
+        const text = art.textContent.toLowerCase();
+        if (text.includes(query)) {
+          art.style.display = 'flex';
+        } else {
+          art.style.display = 'none';
+        }
+      });
+    });
+  }
+</script></main></div></body></html>

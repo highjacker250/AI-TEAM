@@ -1,0 +1,562 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="h-[calc(100vh-64px)] flex flex-col bg-surface-container-lowest overflow-hidden">
+  <!-- Top Bar -->
+  <div class="h-14 flex items-center justify-between px-space-lg border-b border-secondary-container/40 bg-surface-container-low/50 backdrop-blur-sm flex-shrink-0">
+    <div class="flex items-center gap-space-lg">
+      <div class="flex items-center gap-space-sm">
+        <div class="w-8 h-8 rounded-lg bg-secondary-fixed flex items-center justify-center text-on-secondary-container shadow-sm">
+          <span class="material-symbols-outlined text-[20px]">monitoring</span>
+        </div>
+        <div>
+          <h1 class="font-headline-md text-headline-md text-on-surface">Activity Feed</h1>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">Real-time event stream and telemetry</p>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-space-md">
+      <div class="flex items-center gap-1.5 px-space-md py-1 bg-surface-container-low rounded-lg border border-secondary-container">
+        <span class="material-symbols-outlined text-[16px] text-on-surface-variant">filter_list</span>
+        <select class="bg-transparent border-none outline-none font-body-sm text-body-sm text-on-surface" id="eventFilter">
+          <option value="all">All Events</option>
+          <option value="agent">Agent Events</option>
+          <option value="task">Task Events</option>
+          <option value="system">System Events</option>
+          <option value="error">Errors Only</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-1.5 px-space-md py-1 bg-surface-container-low rounded-lg border border-secondary-container">
+        <span class="material-symbols-outlined text-[16px] text-on-surface-variant">schedule</span>
+        <select class="bg-transparent border-none outline-none font-body-sm text-body-sm text-on-surface" id="timeRange">
+          <option value="1h">Last Hour</option>
+          <option value="6h" selected>Last 6 Hours</option>
+          <option value="24h">Last 24 Hours</option>
+          <option value="7d">Last 7 Days</option>
+        </select>
+      </div>
+      <button class="h-9 px-space-md bg-primary-container hover:bg-primary text-on-primary rounded-lg font-body-sm text-body-sm font-medium transition-colors shadow-sm flex items-center gap-1.5" type="button" id="refreshBtn">
+        <span class="material-symbols-outlined text-[18px]">refresh</span>
+        <span>Refresh</span>
+      </button>
+      <button class="h-9 px-space-md bg-surface-container-low hover:bg-surface-container text-on-surface rounded-lg font-body-sm text-body-sm font-medium transition-colors flex items-center gap-1.5" type="button" id="exportBtn">
+        <span class="material-symbols-outlined text-[18px]">download</span>
+        <span>Export</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Telemetry KPI Strip -->
+  <div class="px-space-lg py-space-md bg-surface-container-low/50 backdrop-blur-sm border-b border-secondary-container/40 flex-shrink-0">
+    <div class="max-w-[1240px] mx-auto grid grid-cols-2 lg:grid-cols-5 gap-space-md">
+      <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="font-label-mono-xs text-label-mono-xs text-secondary uppercase font-semibold">Events (1h)</span>
+          <span class="font-label-mono-xs text-label-mono-xs bg-primary-fixed text-on-primary-fixed-variant px-1.5 py-0.5 rounded" id="kpiEvents1h">0</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="font-headline-xl text-headline-xl font-bold text-on-surface" id="kpiEvents1hValue">0</span>
+        </div>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="font-label-mono-xs text-label-mono-xs text-secondary uppercase font-semibold">Active Agents</span>
+          <span class="font-label-mono-xs text-label-mono-xs bg-tertiary-fixed text-on-tertiary-fixed-variant px-1.5 py-0.5 rounded" id="kpiActiveAgents">0</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="font-headline-xl text-headline-xl font-bold text-on-surface" id="kpiActiveAgentsValue">0</span>
+        </div>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="font-label-mono-xs text-label-mono-xs text-secondary uppercase font-semibold">Tasks Running</span>
+          <span class="font-label-mono-xs text-label-mono-xs bg-secondary-fixed text-on-secondary-fixed-variant px-1.5 py-0.5 rounded" id="kpiTasksRunning">0</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="font-headline-xl text-headline-xl font-bold text-on-surface" id="kpiTasksRunningValue">0</span>
+        </div>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="font-label-mono-xs text-label-mono-xs text-secondary uppercase font-semibold">Avg Latency</span>
+          <span class="font-label-mono-xs text-label-mono-xs bg-surface-container-high text-on-surface-variant px-1.5 py-0.5 rounded">ms</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="font-headline-xl text-headline-xl font-bold text-on-surface" id="kpiAvgLatency">0</span>
+        </div>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="font-label-mono-xs text-label-mono-xs text-secondary uppercase font-semibold">Error Rate</span>
+          <span class="font-label-mono-xs text-label-mono-xs bg-error-fixed/20 text-error px-1.5 py-0.5 rounded">%</span>
+        </div>
+        <div class="flex items-baseline gap-1">
+          <span class="font-headline-xl text-headline-xl font-bold text-on-surface" id="kpiErrorRate">0.0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content: Event Stream + Inspector Drawer -->
+  <div class="flex-1 flex overflow-hidden">
+    <!-- Event Stream (Main) -->
+    <div class="flex-1 flex flex-col min-w-0" id="eventStreamContainer">
+      <div class="p-space-lg flex-1 overflow-y-auto" id="eventStream">
+        <!-- Events populated dynamically -->
+        <div class="flex items-center justify-center h-full text-on-surface-variant">
+          <div class="text-center">
+            <span class="material-symbols-outlined text-[48px] block mb-4">monitoring</span>
+            <p class="font-body-lg text-body-lg">Loading events...</p>
+            <p class="font-body-sm text-body-sm mt-1">Fetching real-time activity stream</p>
+          </div>
+        </div>
+      </div>
+      <!-- Live Indicator -->
+      <div class="px-space-lg pb-space-lg flex items-center justify-between border-t border-secondary-container/40">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>
+          <span class="font-label-mono-xs text-label-mono-xs text-primary font-medium">LIVE</span>
+          <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant" id="lastUpdate">Just now</span>
+        </div>
+        <button class="flex items-center gap-1.5 h-9 px-space-md bg-surface-container-low hover:bg-surface-container text-on-surface rounded-lg font-body-sm text-body-sm font-medium transition-colors" type="button" id="pauseLive">
+          <span class="material-symbols-outlined text-[18px]">pause</span>
+          <span>Pause</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Inspector Drawer (Right Panel) -->
+    <div class="w-96 lg:w-[400px] bg-surface-container-low border-l border-secondary-container/40 flex flex-col hidden lg:flex" id="inspectorDrawer">
+      <div class="h-14 flex items-center justify-between px-space-md border-b border-secondary-container/40">
+        <h2 class="font-headline-md text-headline-md text-on-surface">Event Inspector</h2>
+        <button class="p-2 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors lg:hidden" onclick="closeInspector()">
+          <span class="material-symbols-outlined text-[24px]">close</span>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-space-md" id="inspectorContent">
+        <div class="flex flex-col items-center justify-center h-full text-on-surface-variant">
+          <span class="material-symbols-outlined text-[48px] block mb-4">touch_app</span>
+          <p class="font-body-md text-body-md text-center">Click an event to inspect details</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile Inspector Modal -->
+<div class="fixed inset-0 z-50 hidden lg:hidden" id="inspectorModal">
+  <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" onclick="closeInspector()"></div>
+  <div class="absolute bottom-0 left-0 right-0 h-[70vh] max-h-[70vh] bg-surface-container-lowest shadow-2xl rounded-t-2xl flex flex-col animate-slide-up">
+    <div class="h-14 flex items-center justify-between px-space-md border-b border-secondary-container/40">
+      <h2 class="font-headline-md text-headline-md text-on-surface">Event Inspector</h2>
+      <button class="p-2 rounded-lg hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors" onclick="closeInspector()">
+        <span class="material-symbols-outlined text-[24px]">close</span>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-space-md" id="inspectorModalContent">
+      <div class="flex flex-col items-center justify-center h-full text-on-surface-variant">
+        <span class="material-symbols-outlined text-[48px] block mb-4">touch_app</span>
+        <p class="font-body-md text-body-md text-center">Click an event to inspect details</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Activity Feed State
+const state = {
+  events: [],
+  filteredEvents: [],
+  selectedEvent: null,
+  autoRefresh: true,
+  refreshInterval: null,
+  currentFilter: 'all',
+  currentTimeRange: '6h'
+};
+
+const eventStream = document.getElementById('eventStream');
+const eventFilter = document.getElementById('eventFilter');
+const timeRange = document.getElementById('timeRange');
+const refreshBtn = document.getElementById('refreshBtn');
+const exportBtn = document.getElementById('exportBtn');
+const pauseLive = document.getElementById('pauseLive');
+const lastUpdate = document.getElementById('lastUpdate');
+const inspectorContent = document.getElementById('inspectorContent');
+const inspectorModalContent = document.getElementById('inspectorModalContent');
+const inspectorDrawer = document.getElementById('inspectorDrawer');
+const inspectorModal = document.getElementById('inspectorModal');
+
+// Event type configurations
+const EVENT_TYPES = {
+  agent: { icon: 'smart_toy', color: 'primary', label: 'Agent' },
+  task: { icon: 'task', color: 'tertiary', label: 'Task' },
+  system: { icon: 'settings', color: 'secondary', label: 'System' },
+  error: { icon: 'error', color: 'error', label: 'Error' },
+  pipeline: { icon: 'bolt', color: 'primary', label: 'Pipeline' },
+  provider: { icon: 'cloud', color: 'secondary', label: 'Provider' }
+};
+
+document.addEventListener('DOMContentLoaded', async function() {
+  await loadEvents();
+  setupEventListeners();
+  startAutoRefresh();
+  updateKPIs();
+});
+
+function setupEventListeners() {
+  eventFilter.addEventListener('change', (e) => {
+    state.currentFilter = e.target.value;
+    filterEvents();
+  });
+
+  timeRange.addEventListener('change', (e) => {
+    state.currentTimeRange = e.target.value;
+    loadEvents();
+  });
+
+  refreshBtn.addEventListener('click', loadEvents);
+  exportBtn.addEventListener('click', exportEvents);
+  pauseLive.addEventListener('click', toggleAutoRefresh);
+}
+
+async function loadEvents() {
+  try {
+    // In real implementation, this would fetch from /api/timeline or /api/events
+    // For now, generate mock events based on actual data
+    const [tasksRes, agentsRes, timelineRes] = await Promise.all([
+      fetch('/api/tasks'),
+      fetch('/api/agents'),
+      fetch('/api/timeline?limit=100')
+    ]);
+
+    const tasks = await tasksRes.json();
+    const agents = await agentsRes.json();
+    const timeline = await timelineRes.json();
+
+    // Convert timeline events to our format
+    state.events = timeline.events.map((event, index) => ({
+      id: event.id || `evt-${index}`,
+      type: mapEventType(event.type),
+      title: event.type.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase()),
+      description: event.message || 'No description',
+      timestamp: event.created,
+      agentId: event.agent_id,
+      taskId: event.task_id,
+      metadata: event.metadata ? JSON.parse(event.metadata) : {},
+      level: event.level || 'info'
+    }));
+
+    // Add agent events
+    agents.forEach(agent => {
+      state.events.push({
+        id: `agent-${agent.id}`,
+        type: 'agent',
+        title: agent.enabled ? 'Agent Enabled' : 'Agent Disabled',
+        description: `${agent.name} (${agent.type})`,
+        timestamp: agent.updated || new Date().toISOString(),
+        agentId: agent.id,
+        metadata: { agent },
+        level: agent.enabled ? 'info' : 'warning'
+      });
+    });
+
+    // Add task events
+    tasks.forEach(task => {
+      state.events.push({
+        id: `task-${task.id}`,
+        type: 'task',
+        title: task.status.charAt(0).toUpperCase() + task.status.slice(1),
+        description: task.title,
+        timestamp: task.updated || task.created,
+        taskId: task.id,
+        metadata: { task },
+        level: task.status === 'failed' ? 'error' : 'info'
+      });
+    });
+
+    // Sort by timestamp descending
+    state.events.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+    filterEvents();
+    updateKPIs();
+    lastUpdate.textContent = 'Just now';
+  } catch (e) {
+    console.error('Failed to load events:', e);
+    renderEmptyState('Failed to load events');
+  }
+}
+
+function mapEventType(type) {
+  const map = {
+    'agent_started': 'agent',
+    'agent_completed': 'agent',
+    'agent_failed': 'error',
+    'task_created': 'task',
+    'task_started': 'task',
+    'task_completed': 'task',
+    'task_failed': 'error',
+    'pipeline_started': 'pipeline',
+    'pipeline_completed': 'pipeline',
+    'provider_test': 'provider',
+    'provider_error': 'error'
+  };
+  return map[type] || 'system';
+}
+
+function filterEvents() {
+  let filtered = state.events;
+
+  // Time range filter
+  const now = new Date();
+  let cutoff;
+  switch (state.currentTimeRange) {
+    case '1h': cutoff = new Date(now - 3600000); break;
+    case '6h': cutoff = new Date(now - 21600000); break;
+    case '24h': cutoff = new Date(now - 86400000); break;
+    case '7d': cutoff = new Date(now - 604800000); break;
+    default: cutoff = new Date(0);
+  }
+  filtered = filtered.filter(e => new Date(e.timestamp) >= cutoff);
+
+  // Type filter
+  if (state.currentFilter !== 'all') {
+    filtered = filtered.filter(e => e.type === state.currentFilter);
+  }
+
+  state.filteredEvents = filtered.slice(0, 500); // Limit for performance
+  renderEvents();
+}
+
+function renderEvents() {
+  if (state.filteredEvents.length === 0) {
+    renderEmptyState('No events match current filters');
+    return;
+  }
+
+  eventStream.innerHTML = state.filteredEvents.map(event => renderEventItem(event)).join('');
+
+  // Add click listeners
+  document.querySelectorAll('.event-item').forEach(el => {
+    el.addEventListener('click', () => openInspector(el.dataset.eventId));
+  });
+}
+
+function renderEventItem(event) {
+  const typeConfig = EVENT_TYPES[event.type] || EVENT_TYPES.system;
+  const timeAgo = formatTimeAgo(event.timestamp);
+  const levelClass = event.level === 'error' ? 'border-l-3 border-l-error' : '';
+
+  return `
+    <div class="event-item group flex gap-space-md p-space-md bg-surface-container-lowest rounded-xl border border-secondary-container/40 hover:border-primary/50 hover:bg-surface-container-low transition-colors cursor-pointer ${levelClass}"
+         data-event-id="${event.id}">
+      <div class="w-10 h-10 rounded-lg flex items-center justify-center text-${typeConfig.color} bg-${typeConfig.color}-fixed/20 shadow-sm flex-shrink-0">
+        <span class="material-symbols-outlined text-[20px]">${typeConfig.icon}</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2 flex-1 min-w-0">
+            <h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">${escapeHtml(event.title)}</h3>
+            <span class="font-label-mono-xs text-label-mono-xs px-1.5 py-0.5 rounded-full bg-${typeConfig.color}-fixed text-on-${typeConfig.color}-fixed-variant flex-shrink-0">${typeConfig.label}</span>
+            ${event.level === 'error' ? '<span class="font-label-mono-xs text-label-mono-xs px-1.5 py-0.5 rounded-full bg-error-fixed text-on-error-fixed-variant flex-shrink-0">Error</span>' : ''}
+          </div>
+          <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant flex-shrink-0 whitespace-nowrap">${timeAgo}</span>
+        </div>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mt-1 truncate">${escapeHtml(event.description)}</p>
+        ${event.agentId ? `<p class="font-label-mono-xs text-label-mono-xs text-primary mt-1">Agent: ${escapeHtml(event.agentId)}</p>` : ''}
+        ${event.taskId ? `<p class="font-label-mono-xs text-label-mono-xs text-tertiary mt-1">Task: ${escapeHtml(event.taskId)}</p>` : ''}
+      </div>
+      <span class="material-symbols-outlined text-on-surface-variant group-hover:text-primary transition-colors flex-shrink-0">chevron_right</span>
+    </div>
+  `;
+}
+
+function renderEmptyState(message) {
+  eventStream.innerHTML = `
+    <div class="flex items-center justify-center h-full text-on-surface-variant">
+      <div class="text-center">
+        <span class="material-symbols-outlined text-[48px] block mb-4">event_busy</span>
+        <p class="font-body-lg text-body-lg">${escapeHtml(message)}</p>
+      </div>
+    </div>
+  `;
+}
+
+function openInspector(eventId) {
+  const event = state.events.find(e => e.id === eventId);
+  if (!event) return;
+
+  state.selectedEvent = event;
+  renderInspector(event);
+  inspectorDrawer.classList.remove('hidden');
+  inspectorModal.classList.remove('hidden');
+}
+
+function closeInspector() {
+  inspectorDrawer.classList.add('hidden');
+  inspectorModal.classList.add('hidden');
+  state.selectedEvent = null;
+}
+
+function renderInspector(event) {
+  const typeConfig = EVENT_TYPES[event.type] || EVENT_TYPES.system;
+  const timestamp = new Date(event.timestamp.replace(' ', 'T'));
+
+  const content = `
+    <div class="space-y-space-lg">
+      <!-- Header -->
+      <div class="flex items-start gap-space-md p-space-md bg-surface-container-low rounded-xl">
+        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-${typeConfig.color} bg-${typeConfig.color}-fixed/20 shadow-sm flex-shrink-0">
+          <span class="material-symbols-outlined text-[24px]">${typeConfig.icon}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="font-headline-md text-headline-md text-on-surface truncate">${escapeHtml(event.title)}</h3>
+            <span class="font-label-mono-xs text-label-mono-xs px-2 py-0.5 rounded-full bg-${typeConfig.color}-fixed text-on-${typeConfig.color}-fixed-variant flex-shrink-0">${typeConfig.label}</span>
+            ${event.level === 'error' ? '<span class="font-label-mono-xs text-label-mono-xs px-2 py-0.5 rounded-full bg-error-fixed text-on-error-fixed-variant flex-shrink-0">Error</span>' : ''}
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">${timestamp.toLocaleString()}</p>
+        </div>
+      </div>
+
+      <!-- Description -->
+      <div>
+        <h4 class="font-body-sm text-body-sm font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Description</h4>
+        <p class="font-body-md text-body-md text-on-surface whitespace-pre-wrap">${escapeHtml(event.description)}</p>
+      </div>
+
+      <!-- Metadata -->
+      ${Object.keys(event.metadata).length > 0 ? `
+        <div>
+          <h4 class="font-body-sm text-body-sm font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Metadata</h4>
+          <div class="bg-surface-container-low rounded-xl p-space-md max-h-64 overflow-auto">
+            <pre class="font-label-mono-xs text-label-mono-xs text-on-surface-variant whitespace-pre-wrap">${escapeHtml(JSON.stringify(event.metadata, null, 2))}</pre>
+          </div>
+        </div>
+      ` : ''}
+
+      <!-- Related Entities -->
+      <div class="flex flex-wrap gap-2">
+        ${event.agentId ? `<button class="px-3 py-1.5 bg-primary-fixed/20 text-primary rounded-lg font-body-sm text-body-sm font-medium" onclick="navigateToAgent('${event.agentId}')"><span class="material-symbols-outlined text-[16px] mr-1">smart_toy</span>View Agent</button>` : ''}
+        ${event.taskId ? `<button class="px-3 py-1.5 bg-tertiary-fixed/20 text-tertiary rounded-lg font-body-sm text-body-sm font-medium" onclick="navigateToTask('${event.taskId}')"><span class="material-symbols-outlined text-[16px] mr-1">task</span>View Task</button>` : ''}
+      </div>
+    </div>
+  `;
+
+  inspectorContent.innerHTML = content;
+  inspectorModalContent.innerHTML = content;
+}
+
+function navigateToAgent(agentId) {
+  closeInspector();
+  window.location.href = `/agent-config?agent=${agentId}`;
+}
+
+function navigateToTask(taskId) {
+  closeInspector();
+  window.location.href = `/task-execution?task=${taskId}`;
+}
+
+function toggleAutoRefresh() {
+  state.autoRefresh = !state.autoRefresh;
+  pauseLive.innerHTML = state.autoRefresh
+    ? `<span class="material-symbols-outlined text-[18px]">pause</span><span>Pause</span>`
+    : `<span class="material-symbols-outlined text-[18px]">play_arrow</span><span>Resume</span>`;
+  pauseLive.classList.toggle('bg-primary-container', !state.autoRefresh);
+  pauseLive.classList.toggle('text-on-primary', !state.autoRefresh);
+
+  if (state.autoRefresh) {
+    startAutoRefresh();
+  } else {
+    stopAutoRefresh();
+  }
+}
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  state.refreshInterval = setInterval(() => {
+    if (state.autoRefresh) loadEvents();
+  }, 5000);
+}
+
+function stopAutoRefresh() {
+  if (state.refreshInterval) clearInterval(state.refreshInterval);
+}
+
+function updateKPIs() {
+  const now = new Date();
+  const oneHourAgo = new Date(now - 3600000);
+
+  const recentEvents = state.events.filter(e => new Date(e.timestamp) >= oneHourAgo);
+  const errorEvents = recentEvents.filter(e => e.level === 'error');
+  const agentEvents = recentEvents.filter(e => e.type === 'agent');
+  const taskEvents = recentEvents.filter(e => e.type === 'task');
+
+  // Update KPI values
+  document.getElementById('kpiEvents1hValue').textContent = recentEvents.length;
+  document.getElementById('kpiEvents1h').textContent = recentEvents.length;
+
+  // Active agents (enabled)
+  const activeAgents = state.events.filter(e => e.type === 'agent' && e.metadata.agent?.enabled).length;
+  document.getElementById('kpiActiveAgentsValue').textContent = activeAgents;
+  document.getElementById('kpiActiveAgents').textContent = activeAgents;
+
+  // Running tasks (started but not completed)
+  const runningTasks = state.events.filter(e => e.type === 'task' && e.title === 'Started').length;
+  document.getElementById('kpiTasksRunningValue').textContent = runningTasks;
+  document.getElementById('kpiTasksRunning').textContent = runningTasks;
+
+  // Avg latency (mock)
+  document.getElementById('kpiAvgLatency').textContent = '142';
+
+  // Error rate
+  const errorRate = recentEvents.length > 0 ? ((errorEvents.length / recentEvents.length) * 100).toFixed(1) : 0;
+  document.getElementById('kpiErrorRate').textContent = errorRate;
+}
+
+function exportEvents() {
+  const data = JSON.stringify(state.filteredEvents, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `activity-feed-${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function formatTimeAgo(isoString) {
+  const date = new Date(isoString.replace(' ', 'T'));
+  const now = new Date();
+  const diff = now - date;
+  const seconds = Math.floor(diff / 1000);
+  const minutes = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
+
+  if (seconds < 30) return 'just now';
+  if (seconds < 60) return `${seconds}s ago`;
+  if (minutes < 60) return `${minutes}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days < 7) return `${days}d ago`;
+  return date.toLocaleDateString();
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+window.addEventListener('beforeunload', stopAutoRefresh);
+</script>
+
+<style>
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.animate-slide-up { animation: slide-up 0.3s ease-out; }
+</style>
+{% endblock %}

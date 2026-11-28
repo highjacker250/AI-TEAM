@@ -1,0 +1,1837 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="live-workspace h-full flex flex-col">
+  <!-- Live Workspace Header -->
+  <div class="bg-surface-container-low border-b border-secondary-container px-space-lg flex items-center justify-between gap-space-md h-12 shrink-0">
+    <div class="flex items-center gap-space-md">
+      <span class="material-symbols-outlined text-[24px] text-primary">monitoring</span>
+      <div>
+        <h1 class="font-headline-md text-headline-md text-on-surface">Live Workspace</h1>
+        <p class="font-body-sm text-body-sm text-on-surface-variant" id="workspaceProjectInfo">Loading...</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-space-md">
+      <button class="px-space-md py-1.5 bg-surface-container-low border border-secondary-container rounded-lg font-label-mono-md text-label-mono-md text-on-surface hover:bg-surface-container hover:border-primary-container transition-all" id="configureWorkspaceBtn">
+        <span class="material-symbols-outlined text-[16px] align-middle mr-1">settings</span>
+        Configure
+      </button>
+      <button class="px-space-md py-1.5 bg-primary text-on-primary rounded-lg font-label-mono-md text-label-mono-md hover:bg-primary-container transition-all" id="startPreviewBtn" disabled>
+        <span class="material-symbols-outlined text-[16px] align-middle mr-1">open_in_new</span>
+        Start Preview
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Content Area - Three Panels -->
+  <div class="flex-1 flex overflow-hidden">
+    <!-- Left Panel: Agent Sidebar -->
+    <aside class="w-72 lg:w-80 bg-surface-container-lowest border-r border-secondary-container flex flex-col shrink-0" id="agentSidebar">
+      <div class="p-space-md border-b border-secondary-container flex items-center justify-between">
+        <span class="font-label-mono-md text-label-mono-md uppercase tracking-wider text-secondary">Agents</span>
+        <span class="font-label-mono-xs text-label-mono-xs bg-primary-fixed text-on-primary-fixed-variant px-2 py-0.5 rounded" id="activeAgentBadge">0 Active</span>
+      </div>
+      <div class="flex-1 overflow-y-auto p-space-md" id="agentList">
+        <div class="flex items-center justify-center h-full text-on-surface-variant">
+          <div class="text-center">
+            <span class="material-symbols-outlined text-[32px] block mb-2">groups</span>
+            <p class="font-body-sm text-body-sm">No agents enabled</p>
+            <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Enable agents from Team Chat</p>
+          </div>
+        </div>
+      </div>
+      <div class="p-space-md border-t border-secondary-container">
+        <button class="w-full px-space-md py-space-sm bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface hover:bg-surface-container hover:border-primary-container transition-all flex items-center justify-center gap-2" id="refreshAgentsBtn">
+          <span class="material-symbols-outlined text-[18px]">refresh</span>
+          Refresh
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center Panel: Activity Timeline + Code Viewer Tabs -->
+    <div class="flex-1 flex flex-col min-w-0" id="centerPanel">
+      <!-- Tab Bar -->
+      <div class="flex items-center border-b border-secondary-container bg-surface-container-lowest px-space-md h-10 shrink-0" id="centerTabs">
+        <button class="tab-btn px-space-md py-space-xs font-label-mono-md text-label-mono-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded-t-lg transition-colors active" data-tab="timeline">
+          <span class="material-symbols-outlined text-[18px] align-middle mr-1">timeline</span>
+          Activity
+        </button>
+        <button class="tab-btn px-space-md py-space-xs font-label-mono-md text-label-mono-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded-t-lg transition-colors" data-tab="code">
+          <span class="material-symbols-outlined text-[18px] align-middle mr-1">code</span>
+          Code Viewer
+        </button>
+        <button class="tab-btn px-space-md py-space-xs font-label-mono-md text-label-mono-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded-t-lg transition-colors" data-tab="tasks">
+          <span class="material-symbols-outlined text-[18px] align-middle mr-1">task_alt</span>
+          Executions
+        </button>
+        <div class="flex-1"></div>
+        <div class="flex items-center gap-space-sm">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="autoScrollToggle" class="w-4 h-4 accent-primary" checked>
+            <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">Auto-scroll</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Tab Panels -->
+      <div class="flex-1 overflow-hidden relative">
+        <!-- Timeline Tab -->
+        <div class="tab-panel absolute inset-0 flex flex-col" data-tab-panel="timeline">
+          <div class="flex-1 overflow-y-auto p-space-md" id="timelineContainer">
+            <div class="space-y-3" id="timelineEvents">
+              <div class="flex items-center justify-center h-full text-on-surface-variant">
+                <div class="text-center">
+                  <span class="material-symbols-outlined text-[32px] block mb-2">history</span>
+                  <p class="font-body-sm text-body-sm">No events yet</p>
+                  <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Start a task to see live activity</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p-space-md border-t border-secondary-container bg-surface-container-lowest flex items-center justify-between shrink-0">
+            <span class="font-body-xs text-body-xs text-on-surface-variant" id="timelineStatus">Connecting...</span>
+            <button class="px-space-md py-1 bg-surface-container-low border border-secondary-container rounded-lg font-label-mono-xs text-label-mono-xs text-on-surface hover:bg-surface-container transition-all" id="clearTimelineBtn">
+              <span class="material-symbols-outlined text-[16px] align-middle mr-1">delete_sweep</span>
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Code Viewer Tab -->
+        <div class="tab-panel absolute inset-0 hidden flex flex-col" data-tab-panel="code">
+          <div class="flex-1 flex overflow-hidden">
+            <!-- File List Sidebar -->
+            <aside class="w-64 bg-surface-container-lowest border-r border-secondary-container flex flex-col shrink-0" id="fileListSidebar">
+              <div class="p-space-md border-b border-secondary-container flex items-center justify-between">
+                <span class="font-label-mono-md text-label-mono-md uppercase tracking-wider text-secondary">Files</span>
+                <span class="font-label-mono-xs text-label-mono-xs bg-surface-container-high text-on-surface-variant px-2 py-0.5 rounded" id="fileCountBadge">0</span>
+              </div>
+              <div class="relative flex-1 overflow-hidden">
+                <input type="text" class="w-full h-9 px-space-md bg-surface-container-low border-b border-secondary-container font-body-sm text-body-sm text-on-surface placeholder:text-secondary focus:outline-none focus:bg-surface-container-lowest" placeholder="Filter files..." id="fileFilterInput">
+                <div class="absolute inset-0 top-9 bottom-0 overflow-y-auto p-space-md" id="fileList">
+                  <div class="flex items-center justify-center h-full text-on-surface-variant">
+                    <div class="text-center">
+                      <span class="material-symbols-outlined text-[32px] block mb-2">description</span>
+                      <p class="font-body-sm text-body-sm">No file changes</p>
+                      <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Agent file operations appear here</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </aside>
+
+            <!-- Code Viewer Main -->
+            <div class="flex-1 flex flex-col min-w-0" id="codeViewerMain">
+              <!-- File Header -->
+              <div class="bg-surface-container-low border-b border-secondary-container px-space-md py-space-md shrink-0" id="codeFileHeader">
+                <div class="flex items-center justify-between gap-space-md">
+                  <div class="flex items-center gap-space-md min-w-0 flex-1">
+                    <span class="material-symbols-outlined text-[20px] text-secondary" id="codeFileIcon">description</span>
+                    <div class="min-w-0 flex-1">
+                      <p class="font-body-md text-body-md font-medium text-on-surface truncate" id="codeFileName">Select a file</p>
+                      <p class="font-body-xs text-body-xs text-on-surface-variant flex items-center gap-2" id="codeFileMeta">
+                        <span id="codeFileAgent">—</span>
+                        <span id="codeFileTime">—</span>
+                        <span class="px-1.5 py-0.5 rounded font-label-mono-xs text-label-mono-xs bg-surface-container-high text-on-surface-variant" id="codeFileChangeType">modified</span>
+                      </p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <select class="h-8 px-space-md bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest" id="diffModeSelect">
+                      <option value="unified">Unified Diff</option>
+                      <option value="side-by-side">Side by Side</option>
+                      <option value="after">New Content Only</option>
+                    </select>
+                    <button class="p-2 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Copy" id="copyCodeBtn">
+                      <span class="material-symbols-outlined text-[20px]">content_copy</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Diff/Code Content -->
+              <div class="flex-1 overflow-auto p-space-md" id="codeContent">
+                <div class="flex items-center justify-center h-full text-on-surface-variant">
+                  <div class="text-center">
+                    <span class="material-symbols-outlined text-[48px] block mb-3">code_off</span>
+                    <p class="font-body-md text-body-md">Select a file from the list</p>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">File changes with diffs appear here</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task Executions Tab -->
+        <div class="tab-panel absolute inset-0 hidden flex flex-col" data-tab-panel="tasks">
+          <div class="flex-1 overflow-y-auto p-space-md" id="executionsContainer">
+            <div class="space-y-3" id="executionsList">
+              <div class="flex items-center justify-center h-full text-on-surface-variant">
+                <div class="text-center">
+                  <span class="material-symbols-outlined text-[32px] block mb-2">task_alt</span>
+                  <p class="font-body-sm text-body-sm">No task executions</p>
+                  <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Start a task from Team Chat to track execution</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="p-space-md border-t border-secondary-container bg-surface-container-lowest flex items-center justify-between shrink-0">
+            <span class="font-body-xs text-body-xs text-on-surface-variant" id="executionsStatus">Ready</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel: Live Preview -->
+    <aside class="w-full lg:w-96 xl:w-[384px] bg-surface-container-lowest border-l border-secondary-container flex flex-col shrink-0" id="previewPanel">
+      <!-- Preview Header -->
+      <div class="p-space-md border-b border-secondary-container bg-surface-container-lowest flex flex-col gap-space-md shrink-0" id="previewHeader">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-space-md">
+            <span class="material-symbols-outlined text-[24px] text-primary">preview</span>
+            <div>
+              <h2 class="font-headline-sm text-headline-sm text-on-surface">Live Preview</h2>
+              <p class="font-body-xs text-body-xs text-on-surface-variant" id="previewStatusText">Not configured</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button class="p-2 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Refresh" id="refreshPreviewBtn" disabled>
+              <span class="material-symbols-outlined text-[20px]">refresh</span>
+            </button>
+            <button class="p-2 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" title="Open in new tab" id="openPreviewNewTabBtn" disabled>
+              <span class="material-symbols-outlined text-[20px]">open_in_new</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Address Bar -->
+        <div class="relative">
+          <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">link</span>
+          <input type="text" class="w-full h-9 pl-9 pr-10 bg-surface-container-low border border-secondary-container rounded-lg font-label-mono-md text-label-mono-md text-on-surface placeholder:text-secondary focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest transition-all" placeholder="Preview URL will appear here" id="previewUrlInput" readonly>
+          <span class="absolute right-2.5 top-1/2 -translate-y-1/2 font-label-mono-xs text-label-mono-xs text-secondary" id="previewPortBadge">—</span>
+        </div>
+
+        <!-- Viewport Controls -->
+        <div class="flex items-center justify-between pt-space-xs border-t border-secondary-container/50">
+          <span class="font-label-mono-xs text-label-mono-xs uppercase tracking-wider text-secondary">Viewport</span>
+          <div class="flex items-center gap-1 bg-surface-container-low border border-secondary-container rounded-lg p-0.5" role="group" aria-label="Viewport size">
+            <button class="viewport-btn px-2.5 py-1.5 rounded-md font-label-mono-xs text-label-mono-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all active" data-width="375" title="Mobile (375px)">
+              <span class="material-symbols-outlined text-[16px]">phone_android</span>
+              <span class="hidden sm:inline ml-1">375</span>
+            </button>
+            <button class="viewport-btn px-2.5 py-1.5 rounded-md font-label-mono-xs text-label-mono-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all" data-width="768" title="Tablet (768px)">
+              <span class="material-symbols-outlined text-[16px]">tablet</span>
+              <span class="hidden sm:inline ml-1">768</span>
+            </button>
+            <button class="viewport-btn px-2.5 py-1.5 rounded-md font-label-mono-xs text-label-mono-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all" data-width="1440" title="Desktop (1440px)">
+              <span class="material-symbols-outlined text-[16px]">desktop_mac</span>
+              <span class="hidden sm:inline ml-1">1440</span>
+            </button>
+            <button class="viewport-btn px-2.5 py-1.5 rounded-md font-label-mono-xs text-label-mono-xs text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all" data-width="100%" title="Full Width">
+              <span class="material-symbols-outlined text-[16px]">fullscreen</span>
+              <span class="hidden sm:inline ml-1">100%</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview Frame Container -->
+      <div class="flex-1 overflow-hidden relative bg-surface-container-highest" id="previewFrameContainer">
+        <!-- Device Frame -->
+        <div class="device-frame-container flex items-center justify-center h-full p-space-md" id="deviceFrameContainer">
+          <div class="device-frame relative bg-white shadow-2xl" id="deviceFrame">
+            <!-- Mobile frame decorations -->
+            <div class="device-notch hidden" id="deviceNotch"></div>
+            <iframe
+              class="preview-iframe w-full h-full border-0 bg-white"
+              id="previewIframe"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+              referrerpolicy="no-referrer"
+              loading="lazy"
+            ></iframe>
+          </div>
+        </div>
+
+        <!-- Preview Placeholder -->
+        <div class="absolute inset-0 flex items-center justify-center p-space-lg" id="previewPlaceholder">
+          <div class="text-center max-w-xs">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-primary-container/20 flex items-center justify-center">
+              <span class="material-symbols-outlined text-[32px] text-primary">preview</span>
+            </div>
+            <h3 class="font-headline-md text-headline-md text-on-surface mb-2">Preview Not Started</h3>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mb-4">Configure a workspace and start the preview server to see your project live.</p>
+            <button class="px-space-lg py-2 bg-primary text-on-primary rounded-lg font-label-mono-md text-label-mono-md hover:bg-primary-container transition-all" id="configureFromPreviewBtn">
+              <span class="material-symbols-outlined text-[18px] align-middle mr-1">settings</span>
+              Configure Workspace
+            </button>
+          </div>
+        </div>
+
+        <!-- Preview Loading -->
+        <div class="absolute inset-0 hidden flex items-center justify-center bg-surface-container-highest/90 backdrop-blur-sm" id="previewLoading">
+          <div class="text-center">
+            <div class="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+            <p class="font-body-sm text-body-sm text-on-surface-variant">Loading preview...</p>
+          </div>
+        </div>
+
+        <!-- Preview Error -->
+        <div class="absolute inset-0 hidden flex flex-col items-center justify-center p-space-lg bg-surface-container-highest/90" id="previewError">
+          <span class="material-symbols-outlined text-[48px] text-error mb-3">error_outline</span>
+          <h3 class="font-headline-md text-headline-md text-on-surface mb-2">Preview Error</h3>
+          <p class="font-body-sm text-body-sm text-on-surface-variant text-center mb-4" id="previewErrorMessage">Failed to load preview</p>
+          <button class="px-space-lg py-2 bg-primary text-on-primary rounded-lg font-label-mono-md text-label-mono-md hover:bg-primary-container transition-all" id="retryPreviewBtn">
+            <span class="material-symbols-outlined text-[18px] align-middle mr-1">refresh</span>
+            Retry
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview Footer -->
+      <div class="p-space-md border-t border-secondary-container bg-surface-container-lowest shrink-0" id="previewFooter">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-on-surface-variant" id="previewInfo">No preview running</span>
+          <div class="flex items-center gap-space-md">
+            <span class="font-label-mono-xs text-label-mono-xs text-secondary" id="previewLatency">—</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Configure Workspace Modal -->
+<div class="fixed inset-0 z-50 hidden" id="workspaceConfigModal">
+  <div class="fixed inset-0 bg-black/50 backdrop-blur-sm" id="workspaceConfigOverlay"></div>
+  <div class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl max-h-[90vh] bg-surface-container-lowest rounded-xl shadow-2xl border border-secondary-container overflow-hidden flex flex-col" id="workspaceConfigDialog">
+    <div class="p-space-lg border-b border-secondary-container flex items-center justify-between">
+      <h2 class="font-headline-md text-headline-md text-on-surface">Configure Workspace</h2>
+      <button class="p-2 text-secondary hover:text-on-surface hover:bg-surface-container rounded-lg transition-colors" id="closeWorkspaceConfigModal">
+        <span class="material-symbols-outlined text-[24px]">close</span>
+      </button>
+    </div>
+    <div class="p-space-lg overflow-y-auto flex-1">
+      <form id="workspaceConfigForm" class="space-y-space-lg">
+        <div>
+          <label class="block font-label-mono-xs text-label-mono-xs uppercase tracking-wider text-secondary mb-1">Project</label>
+          <input type="text" class="w-full h-9 px-space-md bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest" id="configProject" readonly>
+        </div>
+        <div>
+          <label class="block font-label-mono-xs text-label-mono-xs uppercase tracking-wider text-secondary mb-1">Workspace Path</label>
+          <div class="relative">
+            <input type="text" class="w-full h-9 px-space-md pr-24 bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest" id="configWorkspacePath" placeholder="/path/to/workspace">
+            <button type="button" class="absolute right-2 top-1/2 -translate-y-1/2 px-2 text-secondary hover:text-on-surface" id="browseWorkspaceBtn">
+              <span class="material-symbols-outlined text-[20px]">folder_open</span>
+            </button>
+          </div>
+          <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Must be within the project workspaces directory</p>
+        </div>
+        <div>
+          <label class="block font-label-mono-xs text-label-mono-xs uppercase tracking-wider text-secondary mb-1">Project Type</label>
+          <select class="w-full h-9 px-space-md bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest" id="configProjectType">
+            <option value="">Auto-detect</option>
+            <option value="static">Static Site (HTML/CSS/JS)</option>
+            <option value="node">Node.js (Vite, Next.js, etc.)</option>
+            <option value="python">Python (HTTP server, Flask, etc.)</option>
+            <option value="custom">Custom Command</option>
+          </select>
+        </div>
+        <div id="configCustomCommandContainer" class="hidden">
+          <label class="block font-label-mono-xs text-label-mono-xs uppercase tracking-wider text-secondary mb-1">Preview Command</label>
+          <input type="text" class="w-full h-9 px-space-md bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest" id="configPreviewCommand" placeholder="e.g., npm run dev -- --port 3000">
+          <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Command to start the preview server. Use {PORT} placeholder for port.</p>
+        </div>
+        <div>
+          <label class="block font-label-mono-xs text-label-mono-xs uppercase tracking-wider text-secondary mb-1">Preview Port (Optional)</label>
+          <input type="number" class="w-full h-9 px-space-md bg-surface-container-low border border-secondary-container rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-primary-container focus:bg-surface-container-lowest" id="configPreviewPort" placeholder="Auto-assign" min="1024" max="65535">
+        </div>
+      </form>
+    </div>
+    <div class="p-space-lg border-t border-secondary-container flex items-center justify-end gap-space-md">
+      <button class="px-space-lg py-2 bg-surface-container-low border border-secondary-container rounded-lg font-label-mono-md text-label-mono-md text-on-surface hover:bg-surface-container hover:border-primary-container transition-all" id="cancelWorkspaceConfig">
+        Cancel
+      </button>
+      <button class="px-space-lg py-2 bg-primary text-on-primary rounded-lg font-label-mono-md text-label-mono-md hover:bg-primary-container transition-all" id="saveWorkspaceConfig">
+        <span class="material-symbols-outlined text-[18px] align-middle mr-1">save</span>
+        Save & Start Preview
+      </button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ============================================================
+// Live Workspace - Main Module
+// ============================================================
+
+const LiveWorkspace = {
+  // State
+  state: {
+    project: 'General',
+    currentTab: 'timeline',
+    autoScroll: true,
+    viewportWidth: '375',
+    previewUrl: null,
+    previewPort: null,
+    previewPid: null,
+    agents: [],
+    events: [],
+    fileChanges: [],
+    executions: [],
+    selectedFile: null,
+    diffMode: 'unified',
+    eventStream: null,
+    fileStream: null,
+    lastEventId: 0,
+    lastFileId: 0,
+    refreshInterval: null,
+  },
+
+  // DOM Elements
+  elements: {},
+
+  // Initialize
+  async init() {
+    this.cacheElements();
+    this.bindEvents();
+    await this.loadProject();
+    await this.loadInitialData();
+    this.startStreams();
+    this.startPeriodicRefresh();
+  },
+
+  cacheElements() {
+    this.elements = {
+      // Tabs
+      tabBtns: document.querySelectorAll('.tab-btn'),
+      tabPanels: document.querySelectorAll('.tab-panel'),
+
+      // Agent Sidebar
+      agentList: document.getElementById('agentList'),
+      activeAgentBadge: document.getElementById('activeAgentBadge'),
+      refreshAgentsBtn: document.getElementById('refreshAgentsBtn'),
+
+      // Timeline
+      timelineEvents: document.getElementById('timelineEvents'),
+      timelineStatus: document.getElementById('timelineStatus'),
+      clearTimelineBtn: document.getElementById('clearTimelineBtn'),
+
+      // Code Viewer
+      fileList: document.getElementById('fileList'),
+      fileFilterInput: document.getElementById('fileFilterInput'),
+      fileCountBadge: document.getElementById('fileCountBadge'),
+      codeFileHeader: document.getElementById('codeFileHeader'),
+      codeFileName: document.getElementById('codeFileName'),
+      codeFileIcon: document.getElementById('codeFileIcon'),
+      codeFileAgent: document.getElementById('codeFileAgent'),
+      codeFileTime: document.getElementById('codeFileTime'),
+      codeFileChangeType: document.getElementById('codeFileChangeType'),
+      codeFileMeta: document.getElementById('codeFileMeta'),
+      diffModeSelect: document.getElementById('diffModeSelect'),
+      codeContent: document.getElementById('codeContent'),
+      copyCodeBtn: document.getElementById('copyCodeBtn'),
+
+      // Executions
+      executionsList: document.getElementById('executionsList'),
+      executionsStatus: document.getElementById('executionsStatus'),
+
+      // Preview
+      previewFrameContainer: document.getElementById('previewFrameContainer'),
+      previewPlaceholder: document.getElementById('previewPlaceholder'),
+      previewLoading: document.getElementById('previewLoading'),
+      previewError: document.getElementById('previewError'),
+      previewErrorMessage: document.getElementById('previewErrorMessage'),
+      previewIframe: document.getElementById('previewIframe'),
+      previewUrlInput: document.getElementById('previewUrlInput'),
+      previewPortBadge: document.getElementById('previewPortBadge'),
+      previewStatusText: document.getElementById('previewStatusText'),
+      previewInfo: document.getElementById('previewInfo'),
+      previewLatency: document.getElementById('previewLatency'),
+      deviceFrame: document.getElementById('deviceFrame'),
+      deviceFrameContainer: document.getElementById('deviceFrameContainer'),
+      deviceNotch: document.getElementById('deviceNotch'),
+      viewportBtns: document.querySelectorAll('.viewport-btn'),
+      refreshPreviewBtn: document.getElementById('refreshPreviewBtn'),
+      openPreviewNewTabBtn: document.getElementById('openPreviewNewTabBtn'),
+      retryPreviewBtn: document.getElementById('retryPreviewBtn'),
+      startPreviewBtn: document.getElementById('startPreviewBtn'),
+      configureWorkspaceBtn: document.getElementById('configureWorkspaceBtn'),
+      configureFromPreviewBtn: document.getElementById('configureFromPreviewBtn'),
+
+      // Workspace Config Modal
+      workspaceConfigModal: document.getElementById('workspaceConfigModal'),
+      workspaceConfigOverlay: document.getElementById('workspaceConfigOverlay'),
+      workspaceConfigDialog: document.getElementById('workspaceConfigDialog'),
+      closeWorkspaceConfigModal: document.getElementById('closeWorkspaceConfigModal'),
+      cancelWorkspaceConfig: document.getElementById('cancelWorkspaceConfig'),
+      saveWorkspaceConfig: document.getElementById('saveWorkspaceConfig'),
+      workspaceConfigForm: document.getElementById('workspaceConfigForm'),
+      configProject: document.getElementById('configProject'),
+      configWorkspacePath: document.getElementById('configWorkspacePath'),
+      configProjectType: document.getElementById('configProjectType'),
+      configCustomCommandContainer: document.getElementById('configCustomCommandContainer'),
+      configPreviewCommand: document.getElementById('configPreviewCommand'),
+      configPreviewPort: document.getElementById('configPreviewPort'),
+      browseWorkspaceBtn: document.getElementById('browseWorkspaceBtn'),
+
+      // Auto-scroll
+      autoScrollToggle: document.getElementById('autoScrollToggle'),
+    };
+  },
+
+  bindEvents() {
+    // Tab switching
+    this.elements.tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => this.switchTab(btn.dataset.tab));
+    });
+
+    // Agent refresh
+    this.elements.refreshAgentsBtn.addEventListener('click', () => this.loadAgents());
+
+    // Timeline clear
+    this.elements.clearTimelineBtn.addEventListener('click', () => this.clearTimeline());
+
+    // File filter
+    this.elements.fileFilterInput.addEventListener('input', (e) => this.filterFiles(e.target.value));
+
+    // Diff mode
+    this.elements.diffModeSelect.addEventListener('change', (e) => {
+      this.state.diffMode = e.target.value;
+      if (this.state.selectedFile) {
+        this.renderCodeViewer(this.state.selectedFile);
+      }
+    });
+
+    // Copy code
+    this.elements.copyCodeBtn.addEventListener('click', () => this.copyCode());
+
+    // Preview viewport
+    this.elements.viewportBtns.forEach(btn => {
+      btn.addEventListener('click', () => this.setViewport(btn.dataset.width));
+    });
+
+    // Preview controls
+    this.elements.refreshPreviewBtn.addEventListener('click', () => this.refreshPreview());
+    this.elements.openPreviewNewTabBtn.addEventListener('click', () => this.openPreviewNewTab());
+    this.elements.retryPreviewBtn.addEventListener('click', () => this.loadPreview());
+    this.elements.startPreviewBtn.addEventListener('click', () => this.startPreview());
+    this.elements.configureWorkspaceBtn.addEventListener('click', () => this.openWorkspaceConfig());
+    this.elements.configureFromPreviewBtn.addEventListener('click', () => this.openWorkspaceConfig());
+
+    // Workspace config modal
+    this.elements.workspaceConfigOverlay.addEventListener('click', () => this.closeWorkspaceConfig());
+    this.elements.closeWorkspaceConfigModal.addEventListener('click', () => this.closeWorkspaceConfig());
+    this.elements.cancelWorkspaceConfig.addEventListener('click', () => this.closeWorkspaceConfig());
+    this.elements.saveWorkspaceConfig.addEventListener('click', () => this.saveWorkspaceConfig());
+    this.elements.configProjectType.addEventListener('change', (e) => {
+      this.elements.configCustomCommandContainer.classList.toggle('hidden', e.target.value !== 'custom');
+    });
+    this.elements.browseWorkspaceBtn.addEventListener('click', () => this.browseWorkspace());
+
+    // Auto-scroll
+    this.elements.autoScrollToggle.addEventListener('change', (e) => {
+      this.state.autoScroll = e.target.checked;
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => this.handleKeydown(e));
+
+    // Project change event
+    window.addEventListener('projectChange', (e) => {
+      this.state.project = e.detail;
+      this.reloadForProject();
+    });
+  },
+
+  handleKeydown(e) {
+    // Cmd/Ctrl + 1/2/3 for tabs
+    if ((e.metaKey || e.ctrlKey) && ['1', '2', '3'].includes(e.key)) {
+      e.preventDefault();
+      const tabs = ['timeline', 'code', 'tasks'];
+      this.switchTab(tabs[parseInt(e.key) - 1]);
+    }
+    // Escape to close modal
+    if (e.key === 'Escape') {
+      this.closeWorkspaceConfig();
+    }
+  },
+
+  async loadProject() {
+    const path = window.location.pathname;
+    const match = path.match(/\/live-workspace(?:\/([^/]+))?/);
+    this.state.project = match?.[1] || 'General';
+
+    // Update project selector in base
+    const selector = document.getElementById('projectSelector');
+    if (selector) {
+      selector.value = this.state.project;
+    }
+
+    // Update workspace info
+    document.getElementById('workspaceProjectInfo').textContent = `Project: ${this.state.project}`;
+  },
+
+  async loadInitialData() {
+    await Promise.all([
+      this.loadAgents(),
+      this.loadWorkspaceConfig(),
+      this.loadTimelineEvents(),
+      this.loadFileChanges(),
+      this.loadExecutions(),
+    ]);
+  },
+
+  // ============================================================
+  // API Calls
+  // ============================================================
+
+  async apiGet(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  },
+
+  async apiPost(url, data) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return response.json();
+  },
+
+  // ============================================================
+  // Agents
+  // ============================================================
+
+  async loadAgents() {
+    try {
+      const data = await this.apiGet(`/api/live-workspace/agents?project=${encodeURIComponent(this.state.project)}`);
+      this.state.agents = data.agents || [];
+      this.renderAgents();
+    } catch (e) {
+      console.error('Failed to load agents:', e);
+      this.elements.agentList.innerHTML = `
+        <div class="text-center text-on-surface-variant py-8">
+          <span class="material-symbols-outlined text-[32px] block mb-2">error</span>
+          <p class="font-body-sm">Failed to load agents</p>
+        </div>
+      `;
+    }
+  },
+
+  renderAgents() {
+    const activeAgents = this.state.agents.filter(a => a.live_status?.status !== 'idle');
+    this.elements.activeAgentBadge.textContent = `${activeAgents.length} Active`;
+
+    if (this.state.agents.length === 0) {
+      this.elements.agentList.innerHTML = `
+        <div class="text-center text-on-surface-variant py-8">
+          <span class="material-symbols-outlined text-[32px] block mb-2">groups</span>
+          <p class="font-body-sm">No agents enabled</p>
+          <p class="font-body-xs mt-1">Enable agents from Team Chat</p>
+        </div>
+      `;
+      return;
+    }
+
+    this.elements.agentList.innerHTML = this.state.agents.map(agent => {
+      const status = agent.live_status || { status: 'idle', detail: 'Unknown' };
+      const statusColors = {
+        idle: 'bg-secondary-container text-on-secondary-container',
+        planning: 'bg-tertiary-container text-on-tertiary-container',
+        working: 'bg-primary-container text-on-primary-container',
+        testing: 'bg-secondary-container text-on-secondary-container',
+        completed: 'bg-green-container text-on-green-container',
+        failed: 'bg-error-container text-on-error-container',
+      };
+      const statusIcons = {
+        idle: 'radio_button_unchecked',
+        planning: 'psychology',
+        working: 'construction',
+        testing: 'bug_report',
+        completed: 'check_circle',
+        failed: 'error',
+      };
+
+      return `
+        <div class="group p-space-md bg-surface-container-lowest border border-secondary-container rounded-lg hover:border-primary-container transition-colors">
+          <div class="flex items-start gap-space-md">
+            <div class="w-10 h-10 rounded-lg bg-primary-container/20 flex items-center justify-center flex-shrink-0">
+              <span class="material-symbols-outlined text-[20px] text-primary">smart_toy</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-space-sm mb-1">
+                <span class="font-body-md text-body-md font-medium text-on-surface truncate">${this.escapeHtml(agent.name)}</span>
+                <span class="font-label-mono-xs text-label-mono-xs ${statusColors[status.status] || statusColors.idle} px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[12px]">${statusIcons[status.status] || statusIcons.idle}</span>
+                  ${status.status}
+                </span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant truncate">${this.escapeHtml(agent.role)}</p>
+              ${status.detail ? `<p class="font-body-xs text-body-xs text-primary mt-1 flex items-center gap-1"><span class="material-symbols-outlined text-[12px]">info</span>${this.escapeHtml(status.detail)}</p>` : ''}
+              ${agent.current_task ? `
+                <div class="mt-2 p-2 bg-surface-container-low rounded-lg">
+                  <p class="font-label-mono-xs text-label-mono-xs text-on-surface-variant mb-1">Current Task #${agent.current_task.task_id}</p>
+                  <p class="font-body-xs text-body-xs text-on-surface truncate">${this.escapeHtml(agent.current_task.output || 'Running...')}</p>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  // ============================================================
+  // Timeline / Events
+  // ============================================================
+
+  async loadTimelineEvents() {
+    try {
+      const data = await this.apiGet(`/api/live-workspace/events?project=${encodeURIComponent(this.state.project)}&limit=100`);
+      this.state.events = data.events || [];
+      this.renderTimeline();
+    } catch (e) {
+      console.error('Failed to load timeline:', e);
+    }
+  },
+
+  renderTimeline() {
+    if (this.state.events.length === 0) {
+      this.elements.timelineEvents.innerHTML = `
+        <div class="flex items-center justify-center h-full text-on-surface-variant">
+          <div class="text-center">
+            <span class="material-symbols-outlined text-[32px] block mb-2">history</span>
+            <p class="font-body-sm text-body-sm">No events yet</p>
+            <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Start a task to see live activity</p>
+          </div>
+        </div>
+      `;
+      this.elements.timelineStatus.textContent = 'No events';
+      return;
+    }
+
+    const eventIcons = {
+      agent_started: 'play_circle',
+      planning: 'psychology',
+      file_read: 'description',
+      file_created: 'add_circle',
+      file_modified: 'edit',
+      code_output: 'terminal',
+      command_started: 'terminal',
+      test_result: 'bug_report',
+      review_result: 'code_review',
+      agent_completed: 'check_circle',
+      agent_failed: 'error',
+    };
+
+    const eventColors = {
+      agent_started: 'text-primary',
+      planning: 'text-tertiary',
+      file_read: 'text-secondary',
+      file_created: 'text-green',
+      file_modified: 'text-primary',
+      code_output: 'text-blue',
+      command_started: 'text-purple',
+      test_result: 'text-orange',
+      review_result: 'text-teal',
+      agent_completed: 'text-green',
+      agent_failed: 'text-error',
+    };
+
+    this.elements.timelineEvents.innerHTML = this.state.events.map(event => {
+      const icon = eventIcons[event.event_type] || 'circle';
+      const color = eventColors[event.event_type] || 'text-on-surface-variant';
+      const payload = event.payload || {};
+      const time = this.formatTime(event.created);
+
+      let detail = '';
+      if (payload.task) detail = `Task: ${this.escapeHtml(payload.task)}`;
+      else if (payload.file_path) detail = `File: ${this.escapeHtml(payload.file_path)}`;
+      else if (payload.error) detail = `Error: ${this.escapeHtml(payload.error)}`;
+      else if (payload.output) detail = `Output: ${this.escapeHtml(payload.output.substring(0, 100))}`;
+      else detail = event.event_type.replace(/_/g, ' ');
+
+      return `
+        <div class="timeline-event p-space-md bg-surface-container-lowest border border-secondary-container rounded-lg hover:border-primary-container transition-colors animate-slide-in" data-event-id="${event.id}">
+          <div class="flex items-start gap-space-md">
+            <div class="w-8 h-8 rounded-full bg-surface-container-low flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span class="material-symbols-outlined text-[18px] ${color}">${icon}</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-space-sm mb-1">
+                <span class="font-body-sm text-body-sm font-medium text-on-surface">${this.escapeHtml(event.agent_id || 'System')}</span>
+                <span class="font-body-xs text-body-xs text-on-surface-variant">${time}</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant">${this.escapeHtml(detail)}</p>
+              ${payload.task_id ? `<p class="font-label-mono-xs text-label-mono-xs text-primary mt-1">Task #${payload.task_id}</p>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    this.elements.timelineStatus.textContent = `${this.state.events.length} events`;
+
+    // Auto-scroll
+    if (this.state.autoScroll) {
+      this.elements.timelineEvents.scrollTop = this.elements.timelineEvents.scrollHeight;
+    }
+  },
+
+  async clearTimeline() {
+    if (!confirm('Clear all timeline events? This cannot be undone.')) return;
+
+    try {
+      await this.apiPost('/api/timeline/clear', { confirm: true, project: this.state.project });
+      this.state.events = [];
+      this.renderTimeline();
+    } catch (e) {
+      console.error('Failed to clear timeline:', e);
+      alert('Failed to clear timeline');
+    }
+  },
+
+  // ============================================================
+  // File Changes / Code Viewer
+  // ============================================================
+
+  async loadFileChanges() {
+    try {
+      const data = await this.apiGet(`/api/live-workspace/files?project=${encodeURIComponent(this.state.project)}&limit=100`);
+      this.state.fileChanges = data.changes || [];
+      this.renderFileList();
+    } catch (e) {
+      console.error('Failed to load file changes:', e);
+    }
+  },
+
+  renderFileList() {
+    const filter = this.elements.fileFilterInput.value.toLowerCase();
+    const filtered = this.state.fileChanges.filter(f =>
+      f.file_path.toLowerCase().includes(filter) ||
+      (f.agent_id && f.agent_id.toLowerCase().includes(filter))
+    );
+
+    this.elements.fileCountBadge.textContent = filtered.length;
+
+    if (filtered.length === 0) {
+      this.elements.fileList.innerHTML = `
+        <div class="flex items-center justify-center h-full text-on-surface-variant">
+          <div class="text-center">
+            <span class="material-symbols-outlined text-[32px] block mb-2">description</span>
+            <p class="font-body-sm text-body-sm">${filter ? 'No matching files' : 'No file changes'}</p>
+            <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Agent file operations appear here</p>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Group by file path, show latest change
+    const fileMap = new Map();
+    for (const change of filtered) {
+      if (!fileMap.has(change.file_path) || change.id > fileMap.get(change.file_path).id) {
+        fileMap.set(change.file_path, change);
+      }
+    }
+
+    this.elements.fileList.innerHTML = Array.from(fileMap.values())
+      .sort((a, b) => b.id - a.id)
+      .map(change => {
+        const isSelected = this.state.selectedFile?.id === change.id;
+        const changeTypeColors = {
+          created: 'bg-green-container text-on-green-container',
+          modified: 'bg-primary-container text-on-primary-container',
+          deleted: 'bg-error-container text-on-error-container',
+        };
+        const changeTypeIcons = {
+          created: 'add_circle',
+          modified: 'edit',
+          deleted: 'delete',
+        };
+
+        return `
+          <div class="file-list-item p-2 rounded-lg hover:bg-surface-container transition-colors cursor-pointer ${isSelected ? 'bg-primary-container/20 border border-primary-container' : ''}" data-file-id="${change.id}">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="material-symbols-outlined text-[16px] ${changeTypeColors[change.change_type] || 'bg-surface-container-high text-on-surface-variant'} px-1.5 py-0.5 rounded-full">${changeTypeIcons[change.change_type] || 'description'}</span>
+              <span class="font-body-xs text-body-xs font-medium text-on-surface truncate flex-1">${this.escapeHtml(change.file_path)}</span>
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-on-surface-variant">
+              <span class="flex items-center gap-0.5">
+                <span class="material-symbols-outlined text-[12px]">smart_toy</span>
+                ${this.escapeHtml(change.agent_id || 'Unknown')}
+              </span>
+              <span>${this.formatTime(change.created)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+    // Bind click events
+    this.elements.fileList.querySelectorAll('.file-list-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const fileId = parseInt(item.dataset.fileId);
+        const fileChange = this.state.fileChanges.find(f => f.id === fileId);
+        if (fileChange) {
+          this.selectFile(fileChange);
+        }
+      });
+    });
+  },
+
+  filterFiles(query) {
+    this.renderFileList();
+  },
+
+  selectFile(fileChange) {
+    this.state.selectedFile = fileChange;
+    this.renderFileList(); // Re-render to show selection
+    this.renderCodeViewer(fileChange);
+  },
+
+  renderCodeViewer(fileChange) {
+    // Update header
+    const ext = fileChange.file_path.split('.').pop()?.toLowerCase() || '';
+    const icons = {
+      js: 'javascript', ts: 'typescript', jsx: 'javascript', tsx: 'typescript',
+      py: 'python', html: 'html', css: 'css', scss: 'css', json: 'json',
+      md: 'markdown', yaml: 'yaml', yml: 'yaml', toml: 'toml',
+      rs: 'rust', go: 'go', java: 'java', cpp: 'c++', c: 'c',
+      sh: 'terminal', bash: 'terminal', zsh: 'terminal',
+    };
+    this.elements.codeFileIcon.textContent = icons[ext] || 'description';
+    this.elements.codeFileName.textContent = fileChange.file_path;
+    this.elements.codeFileAgent.textContent = fileChange.agent_id || 'Unknown';
+    this.elements.codeFileTime.textContent = this.formatTime(fileChange.created);
+    this.elements.codeFileChangeType.textContent = fileChange.change_type;
+    this.elements.codeFileChangeType.className = `px-1.5 py-0.5 rounded font-label-mono-xs text-label-mono-xs ${
+      fileChange.change_type === 'created' ? 'bg-green-container text-on-green-container' :
+      fileChange.change_type === 'deleted' ? 'bg-error-container text-on-error-container' :
+      'bg-primary-container text-on-primary-container'
+    }`;
+
+    // Render content based on diff mode
+    const mode = this.state.diffMode;
+    let content = '';
+
+    if (mode === 'after' || !fileChange.content_before) {
+      // Show new content only
+      content = this.renderCodeBlock(fileChange.content_after || '(empty)', fileChange.language);
+    } else if (mode === 'side-by-side') {
+      // Side by side diff
+      content = this.renderSideBySideDiff(fileChange.content_before, fileChange.content_after, fileChange.language);
+    } else {
+      // Unified diff
+      content = this.renderUnifiedDiff(fileChange.content_before, fileChange.content_after, fileChange.language, fileChange.diff);
+    }
+
+    this.elements.codeContent.innerHTML = content;
+
+    // Apply syntax highlighting
+    this.highlightCodeBlocks();
+  },
+
+  renderCodeBlock(code, language) {
+    const lang = language || 'text';
+    const escaped = this.escapeHtml(code);
+    return `
+      <div class="code-block-container">
+        <div class="flex items-center justify-between px-3 py-2 bg-surface-container-low border-b border-secondary-container">
+          <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">${lang}</span>
+          <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">${code.split('\n').length} lines</span>
+        </div>
+        <pre class="p-3 overflow-x-auto"><code class="language-${lang}">${escaped}</code></pre>
+      </div>
+    `;
+  },
+
+  renderUnifiedDiff(before, after, language, providedDiff) {
+    const lang = language || 'text';
+    let diff = providedDiff;
+
+    if (!diff && before !== undefined && after !== undefined) {
+      diff = this.computeDiff(before, after);
+    }
+
+    if (!diff) {
+      return this.renderCodeBlock(after || '(empty)', lang);
+    }
+
+    const escaped = this.escapeHtml(diff);
+    return `
+      <div class="code-block-container">
+        <div class="flex items-center justify-between px-3 py-2 bg-surface-container-low border-b border-secondary-container">
+          <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">Diff (${lang})</span>
+          <span class="font-label-mono-xs text-label-mono-xs text-on-surface-variant">Unified</span>
+        </div>
+        <pre class="p-3 overflow-x-auto"><code class="language-diff">${escaped}</code></pre>
+      </div>
+    `;
+  },
+
+  renderSideBySideDiff(before, after, language) {
+    const lang = language || 'text';
+    const beforeLines = (before || '').split('\n');
+    const afterLines = (after || '').split('\n');
+    const maxLines = Math.max(beforeLines.length, afterLines.length);
+
+    let html = `
+      <div class="side-by-side-diff">
+        <div class="grid grid-cols-2">
+          <div class="border-r border-secondary-container">
+            <div class="px-3 py-2 bg-error-container/20 border-b border-secondary-container">
+              <span class="font-label-mono-xs text-label-mono-xs text-error">Previous</span>
+            </div>
+            <pre class="p-3 overflow-x-auto max-h-[600px] overflow-y-auto"><code class="language-${lang}">${this.escapeHtml(before || '(empty)')}</code></pre>
+          </div>
+          <div>
+            <div class="px-3 py-2 bg-green-container/20 border-b border-secondary-container">
+              <span class="font-label-mono-xs text-label-mono-xs text-green">Current</span>
+            </div>
+            <pre class="p-3 overflow-x-auto max-h-[600px] overflow-y-auto"><code class="language-${lang}">${this.escapeHtml(after || '(empty)')}</code></pre>
+          </div>
+        </div>
+      </div>
+    `;
+
+    return html;
+  },
+
+  computeDiff(before, after) {
+    // Simple line-based diff
+    const beforeLines = before.split('\n');
+    const afterLines = after.split('\n');
+    const diff = [];
+    let i = 0, j = 0;
+
+    while (i < beforeLines.length || j < afterLines.length) {
+      if (i < beforeLines.length && j < afterLines.length && beforeLines[i] === afterLines[j]) {
+        diff.push(`  ${beforeLines[i]}`);
+        i++; j++;
+      } else if (j < afterLines.length && (i >= beforeLines.length || beforeLines[i] !== afterLines[j])) {
+        // Check if next line matches
+        let found = false;
+        for (let k = i; k < Math.min(i + 3, beforeLines.length); k++) {
+          if (beforeLines[k] === afterLines[j]) {
+            found = true;
+            break;
+          }
+        }
+        if (found) {
+          diff.push(`- ${beforeLines[i]}`);
+          i++;
+        } else {
+          diff.push(`+ ${afterLines[j]}`);
+          j++;
+        }
+      } else if (i < beforeLines.length) {
+        diff.push(`- ${beforeLines[i]}`);
+        i++;
+      }
+    }
+
+    return diff.join('\n');
+  },
+
+  highlightCodeBlocks() {
+    // Simple syntax highlighting for common languages
+    this.elements.codeContent.querySelectorAll('pre code').forEach(block => {
+      if (!block.classList.contains('highlighted')) {
+        block.classList.add('highlighted');
+        // Basic highlighting - in production would use Prism.js or similar
+        this.applyBasicHighlighting(block);
+      }
+    });
+  },
+
+  applyBasicHighlighting(block) {
+    const lang = block.className.replace('language-', '');
+    let code = block.textContent;
+
+    // This is a placeholder - real implementation would use a proper highlighter
+    // For now, we'll just ensure the text is displayed correctly
+    block.textContent = code;
+  },
+
+  copyCode() {
+    if (!this.state.selectedFile) return;
+
+    let text = '';
+    if (this.state.diffMode === 'after' || !this.state.selectedFile.content_before) {
+      text = this.state.selectedFile.content_after || '';
+    } else if (this.state.diffMode === 'side-by-side') {
+      text = this.state.selectedFile.content_after || '';
+    } else {
+      text = this.state.selectedFile.diff || this.state.selectedFile.content_after || '';
+    }
+
+    navigator.clipboard.writeText(text).then(() => {
+      this.showToast('Copied to clipboard');
+    }).catch(() => {
+      this.showToast('Failed to copy', true);
+    });
+  },
+
+  // ============================================================
+  // Task Executions
+  // ============================================================
+
+  async loadExecutions() {
+    try {
+      const data = await this.apiGet(`/api/live-workspace/task-executions?project=${encodeURIComponent(this.state.project)}&limit=50`);
+      this.state.executions = data.executions || [];
+      this.renderExecutions();
+    } catch (e) {
+      console.error('Failed to load executions:', e);
+    }
+  },
+
+  renderExecutions() {
+    if (this.state.executions.length === 0) {
+      this.elements.executionsList.innerHTML = `
+        <div class="flex items-center justify-center h-full text-on-surface-variant">
+          <div class="text-center">
+            <span class="material-symbols-outlined text-[32px] block mb-2">task_alt</span>
+            <p class="font-body-sm text-body-sm">No task executions</p>
+            <p class="font-body-xs text-body-xs text-on-surface-variant mt-1">Start a task from Team Chat to track execution</p>
+          </div>
+        </div>
+      `;
+      this.elements.executionsStatus.textContent = 'No executions';
+      return;
+    }
+
+    const statusColors = {
+      pending: 'bg-surface-container-high text-on-surface-variant',
+      running: 'bg-primary-container text-on-primary-container',
+      completed: 'bg-green-container text-on-green-container',
+      failed: 'bg-error-container text-on-error-container',
+      cancelled: 'bg-secondary-container text-on-secondary-container',
+    };
+    const statusIcons = {
+      pending: 'schedule',
+      running: 'play_circle',
+      completed: 'check_circle',
+      failed: 'error',
+      cancelled: 'cancel',
+    };
+
+    this.elements.executionsList.innerHTML = this.state.executions.map(exec => {
+      const agentName = exec.agent_id ? this.state.agents.find(a => a.id === exec.agent_id)?.name || exec.agent_id : 'System';
+      const duration = exec.completed && exec.started
+        ? this.formatDuration(new Date(exec.started.replace(' ', 'T')), new Date(exec.completed.replace(' ', 'T')))
+        : exec.started
+          ? this.formatDuration(new Date(exec.started.replace(' ', 'T')), new Date())
+          : '—';
+
+      return `
+        <div class="p-space-md bg-surface-container-lowest border border-secondary-container rounded-lg hover:border-primary-container transition-colors">
+          <div class="flex items-start gap-space-md">
+            <div class="w-10 h-10 rounded-lg bg-surface-container-low flex items-center justify-center flex-shrink-0">
+              <span class="material-symbols-outlined text-[20px] ${statusColors[exec.status] || statusColors.pending}">${statusIcons[exec.status] || statusIcons.pending}</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-space-sm mb-1">
+                <span class="font-body-md text-body-md font-medium text-on-surface">Task #${exec.task_id}</span>
+                <span class="font-label-mono-xs text-label-mono-xs ${statusColors[exec.status] || statusColors.pending} px-2 py-0.5 rounded-full whitespace-nowrap flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[12px]">${statusIcons[exec.status] || statusIcons.pending}</span>
+                  ${exec.status}
+                </span>
+              </div>
+              <div class="flex items-center gap-space-md text-body-xs text-on-surface-variant mb-1">
+                <span class="flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px]">smart_toy</span>
+                  ${this.escapeHtml(agentName)}
+                </span>
+                <span class="flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px]">timer</span>
+                  ${duration}
+                </span>
+                <span>${this.formatTime(exec.started)}</span>
+              </div>
+              ${exec.error ? `<p class="font-body-xs text-body-xs text-error mt-1">${this.escapeHtml(exec.error)}</p>` : ''}
+              ${exec.output ? `<p class="font-body-xs text-body-xs text-on-surface-variant mt-1 line-clamp-2">${this.escapeHtml(exec.output)}</p>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    this.elements.executionsStatus.textContent = `${this.state.executions.length} executions`;
+  },
+
+  // ============================================================
+  // Workspace Configuration
+  // ============================================================
+
+  async loadWorkspaceConfig() {
+    try {
+      const data = await this.apiGet(`/api/live-workspace/workspace?project=${encodeURIComponent(this.state.project)}`);
+      if (data.configured) {
+        this.state.previewUrl = data.preview_url;
+        this.state.previewPort = data.preview_port;
+        this.state.previewPid = data.preview_pid;
+        this.updatePreviewUI(data);
+        if (data.preview_url) {
+          this.loadPreview();
+        }
+      } else {
+        this.showPreviewPlaceholder();
+      }
+    } catch (e) {
+      console.error('Failed to load workspace config:', e);
+      this.showPreviewPlaceholder();
+    }
+  },
+
+  updatePreviewUI(data) {
+    this.elements.previewUrlInput.value = data.preview_url || 'Not running';
+    this.elements.previewPortBadge.textContent = data.preview_port ? `:${data.preview_port}` : '—';
+    this.elements.previewStatusText.textContent = data.preview_url ? 'Running' : 'Configured';
+    this.elements.previewInfo.textContent = data.preview_url ? `Port ${data.preview_port} • PID ${data.preview_pid}` : 'Configured, not running';
+    this.elements.startPreviewBtn.disabled = !!data.preview_url;
+    this.elements.refreshPreviewBtn.disabled = !data.preview_url;
+    this.elements.openPreviewNewTabBtn.disabled = !data.preview_url;
+  },
+
+  openWorkspaceConfig() {
+    // Load current config into form
+    this.apiGet(`/api/live-workspace/workspace?project=${encodeURIComponent(this.state.project)}`).then(data => {
+      this.elements.configProject.value = this.state.project;
+      this.elements.configWorkspacePath.value = data.workspace_path || `${ROOT}/workspaces/${this.state.project}`;
+      this.elements.configProjectType.value = data.project_type || '';
+      this.elements.configCustomCommandContainer.classList.toggle('hidden', data.project_type !== 'custom');
+      this.elements.configPreviewCommand.value = data.preview_command || '';
+      this.elements.configPreviewPort.value = data.preview_port || '';
+
+      this.elements.workspaceConfigModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      this.elements.configWorkspacePath.focus();
+    }).catch(e => {
+      console.error('Failed to load config:', e);
+      this.elements.configProject.value = this.state.project;
+      this.elements.configWorkspacePath.value = `${ROOT}/workspaces/${this.state.project}`;
+      this.elements.workspaceConfigModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    });
+  },
+
+  closeWorkspaceConfig() {
+    this.elements.workspaceConfigModal.classList.add('hidden');
+    document.body.style.overflow = '';
+  },
+
+  async saveWorkspaceConfig() {
+    const workspacePath = this.elements.configWorkspacePath.value.trim();
+    const projectType = this.elements.configProjectType.value;
+    const previewCommand = this.elements.configPreviewCommand.value.trim();
+    const previewPort = this.elements.configPreviewPort.value ? parseInt(this.elements.configPreviewPort.value) : null;
+
+    if (!workspacePath) {
+      this.showToast('Workspace path required', true);
+      return;
+    }
+
+    try {
+      await this.apiPost(`/api/live-workspace/workspace?project=${encodeURIComponent(this.state.project)}`, {
+        workspace_path: workspacePath,
+        project_type: projectType,
+        preview_command: previewCommand,
+        preview_port: previewPort,
+      });
+
+      this.closeWorkspaceConfig();
+      this.showToast('Workspace configured');
+      await this.loadWorkspaceConfig();
+    } catch (e) {
+      console.error('Failed to save config:', e);
+      this.showToast('Failed to save configuration', true);
+    }
+  },
+
+  browseWorkspace() {
+    // In a real app, this would open a folder picker
+    // For now, suggest the default path
+    const defaultPath = `${ROOT}/workspaces/${this.state.project}`;
+    this.elements.configWorkspacePath.value = defaultPath;
+    this.showToast(`Set to default: ${defaultPath}`);
+  },
+
+  // ============================================================
+  // Preview
+  // ============================================================
+
+  async startPreview() {
+    this.showPreviewLoading();
+
+    try {
+      const result = await this.apiPost(`/api/live-workspace/preview/start?project=${encodeURIComponent(this.state.project)}`, {});
+      if (result.ok) {
+        this.state.previewUrl = result.preview_url;
+        this.state.previewPort = result.port;
+        this.state.previewPid = result.pid;
+        this.showToast('Preview started');
+        await this.loadWorkspaceConfig();
+        // Wait a bit for server to start
+        setTimeout(() => this.loadPreview(), 2000);
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (e) {
+      console.error('Failed to start preview:', e);
+      this.showPreviewError(e.message || 'Failed to start preview');
+    }
+  },
+
+  async loadPreview() {
+    if (!this.state.previewUrl) {
+      this.showPreviewPlaceholder();
+      return;
+    }
+
+    this.showPreviewLoading();
+
+    try {
+      // Test if preview is accessible
+      const response = await fetch(this.state.previewUrl, { method: 'HEAD', mode: 'no-cors' });
+      this.showPreviewFrame();
+    } catch (e) {
+      // no-cors doesn't give us real response, just try to load in iframe
+      this.showPreviewFrame();
+    }
+  },
+
+  showPreviewFrame() {
+    this.elements.previewPlaceholder.classList.add('hidden');
+    this.elements.previewLoading.classList.add('hidden');
+    this.elements.previewError.classList.add('hidden');
+    this.elements.previewIframe.classList.remove('hidden');
+
+    // Set iframe src
+    if (this.elements.previewIframe.src !== this.state.previewUrl) {
+      this.elements.previewIframe.src = this.state.previewUrl;
+    }
+
+    this.updateDeviceFrame();
+  },
+
+  showPreviewLoading() {
+    this.elements.previewPlaceholder.classList.add('hidden');
+    this.elements.previewIframe.classList.add('hidden');
+    this.elements.previewError.classList.add('hidden');
+    this.elements.previewLoading.classList.remove('hidden');
+  },
+
+  showPreviewError(message) {
+    this.elements.previewPlaceholder.classList.add('hidden');
+    this.elements.previewLoading.classList.add('hidden');
+    this.elements.previewIframe.classList.add('hidden');
+    this.elements.previewError.classList.remove('hidden');
+    this.elements.previewErrorMessage.textContent = message;
+  },
+
+  showPreviewPlaceholder() {
+    this.elements.previewLoading.classList.add('hidden');
+    this.elements.previewIframe.classList.add('hidden');
+    this.elements.previewError.classList.add('hidden');
+    this.elements.previewPlaceholder.classList.remove('hidden');
+  },
+
+  refreshPreview() {
+    if (this.state.previewUrl) {
+      this.elements.previewIframe.src = this.state.previewUrl;
+      this.showToast('Preview refreshed');
+    }
+  },
+
+  openPreviewNewTab() {
+    if (this.state.previewUrl) {
+      window.open(this.state.previewUrl, '_blank');
+    }
+  },
+
+  setViewport(width) {
+    this.state.viewportWidth = width;
+    this.updateDeviceFrame();
+
+    // Update active button
+    this.elements.viewportBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.width === width);
+    });
+  },
+
+  updateDeviceFrame() {
+    const width = this.state.viewportWidth;
+    const frame = this.elements.deviceFrame;
+    const container = this.elements.deviceFrameContainer;
+
+    if (width === '100%') {
+      // Full width - no device frame
+      frame.style.width = '100%';
+      frame.style.maxWidth = 'none';
+      frame.style.borderRadius = '0';
+      frame.style.boxShadow = 'none';
+      this.elements.deviceNotch.classList.add('hidden');
+      frame.classList.remove('device-mobile', 'device-tablet', 'device-desktop');
+    } else {
+      const w = parseInt(width);
+      frame.style.width = `${w}px`;
+      frame.style.maxWidth = '100%';
+      frame.style.borderRadius = w <= 375 ? '1.5rem' : w <= 768 ? '1rem' : '0.5rem';
+      frame.style.boxShadow = '0 25px 50px -12px rgba(0, 0, 0, 0.25)';
+      frame.classList.remove('device-mobile', 'device-tablet', 'device-desktop');
+
+      if (w <= 375) {
+        frame.classList.add('device-mobile');
+        this.elements.deviceNotch.classList.remove('hidden');
+        this.elements.deviceNotch.style.width = '40%';
+        this.elements.deviceNotch.style.height = '1.25rem';
+      } else if (w <= 768) {
+        frame.classList.add('device-tablet');
+        this.elements.deviceNotch.classList.add('hidden');
+      } else {
+        frame.classList.add('device-desktop');
+        this.elements.deviceNotch.classList.add('hidden');
+      }
+    }
+  },
+
+  // ============================================================
+  // SSE Streams
+  // ============================================================
+
+  startStreams() {
+    this.startEventStream();
+    this.startFileStream();
+  },
+
+  startEventStream() {
+    if (this.state.eventStream) {
+      this.state.eventStream.close();
+    }
+
+    const url = `/api/live-workspace/events/stream?project=${encodeURIComponent(this.state.project)}`;
+    this.state.eventStream = new EventSource(url);
+
+    this.state.eventStream.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        this.handleLiveEvent(data);
+      } catch (e) {
+        console.error('Failed to parse event:', e);
+      }
+    };
+
+    this.state.eventStream.onerror = (error) => {
+      console.warn('Event stream error, reconnecting...', error);
+      setTimeout(() => this.startEventStream(), 5000);
+    };
+  },
+
+  startFileStream() {
+    if (this.state.fileStream) {
+      this.state.fileStream.close();
+    }
+
+    const url = `/api/live-workspace/files/stream?project=${encodeURIComponent(this.state.project)}`;
+    this.state.fileStream = new EventSource(url);
+
+    this.state.fileStream.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        this.handleLiveFileChange(data);
+      } catch (e) {
+        console.error('Failed to parse file change:', e);
+      }
+    };
+
+    this.state.fileStream.onerror = (error) => {
+      console.warn('File stream error, reconnecting...', error);
+      setTimeout(() => this.startFileStream(), 5000);
+    };
+  },
+
+  handleLiveEvent(event) {
+    // Add to events array
+    this.state.events.unshift(event);
+    if (this.state.events.length > 500) this.state.events.pop();
+
+    // Re-render if on timeline tab
+    if (this.state.currentTab === 'timeline') {
+      this.renderTimeline();
+    }
+
+    // Update agent status
+    this.updateAgentFromEvent(event);
+  },
+
+  handleLiveFileChange(change) {
+    // Add to file changes
+    this.state.fileChanges.unshift(change);
+    if (this.state.fileChanges.length > 200) this.state.fileChanges.pop();
+
+    // Re-render if on code tab
+    if (this.state.currentTab === 'code') {
+      this.renderFileList();
+      // If this is the selected file, update viewer
+      if (this.state.selectedFile && this.state.selectedFile.file_path === change.file_path) {
+        this.selectFile(change);
+      }
+    }
+  },
+
+  updateAgentFromEvent(event) {
+    const agent = this.state.agents.find(a => a.id === event.agent_id);
+    if (agent) {
+      // Update will happen on next periodic refresh
+    }
+  },
+
+  // ============================================================
+  // Periodic Refresh
+  // ============================================================
+
+  startPeriodicRefresh() {
+    this.refreshInterval = setInterval(() => {
+      this.loadAgents();
+      if (this.state.currentTab === 'tasks') {
+        this.loadExecutions();
+      }
+    }, 10000);
+  },
+
+  stopPeriodicRefresh() {
+    if (this.refreshInterval) {
+      clearInterval(this.refreshInterval);
+      this.refreshInterval = null;
+    }
+  },
+
+  // ============================================================
+  // Tab Management
+  // ============================================================
+
+  switchTab(tab) {
+    this.state.currentTab = tab;
+
+    // Update buttons
+    this.elements.tabBtns.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tab);
+    });
+
+    // Update panels
+    this.elements.tabPanels.forEach(panel => {
+      panel.classList.toggle('hidden', panel.dataset.tabPanel !== tab);
+    });
+  },
+
+  // ============================================================
+  // Reload for Project Change
+  // ============================================================
+
+  async reloadForProject() {
+    this.stopPeriodicRefresh();
+    if (this.state.eventStream) this.state.eventStream.close();
+    if (this.state.fileStream) this.state.fileStream.close();
+
+    this.state.events = [];
+    this.state.fileChanges = [];
+    this.state.executions = [];
+    this.state.selectedFile = null;
+
+    await this.loadInitialData();
+    this.startStreams();
+    this.startPeriodicRefresh();
+  },
+
+  // ============================================================
+  // Utilities
+  // ============================================================
+
+  formatTime(isoString) {
+    if (!isoString) return '—';
+    const date = new Date(isoString.replace(' ', 'T'));
+    const now = new Date();
+    const diff = now - date;
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    if (hours < 24) return `${hours}h ago`;
+    if (days < 7) return `${days}d ago`;
+    return date.toLocaleDateString();
+  },
+
+  formatDuration(start, end) {
+    const diff = end - start;
+    const seconds = Math.floor(diff / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+
+    if (hours > 0) return `${hours}h ${minutes % 60}m`;
+    if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+    return `${seconds}s`;
+  },
+
+  escapeHtml(text) {
+    if (text === null || text === undefined) return '';
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
+  },
+
+  showToast(message, isError = false) {
+    // Simple toast implementation
+    const toast = document.createElement('div');
+    toast.className = `fixed bottom-4 right-4 z-50 px-4 py-2 rounded-lg font-body-sm text-body-sm text-on-surface shadow-lg animate-slide-up ${
+      isError ? 'bg-error' : 'bg-surface-container-highest'
+    }`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add('opacity-0', 'transition-opacity', 'duration-300');
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  },
+};
+
+// Initialize on DOM ready
+document.addEventListener('DOMContentLoaded', () => {
+  LiveWorkspace.init();
+});
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+  if (LiveWorkspace.state.eventStream) LiveWorkspace.state.eventStream.close();
+  if (LiveWorkspace.state.fileStream) LiveWorkspace.state.fileStream.close();
+  LiveWorkspace.stopPeriodicRefresh();
+});
+</script>
+
+<style>
+/* Live Workspace Specific Styles */
+.live-workspace {
+  height: 100%;
+}
+
+.tab-btn {
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tab-btn.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.tab-panel {
+  transition: opacity 0.15s ease;
+}
+
+.tab-panel.hidden {
+  display: none !important;
+}
+
+.timeline-event {
+  animation: slideIn 0.2s ease;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.file-list-item {
+  transition: all 0.15s ease;
+}
+
+.file-list-item:hover {
+  background-color: var(--surface-container);
+}
+
+.code-block-container {
+  border: 1px solid var(--secondary-container);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--surface-container-lowest);
+}
+
+.code-block-container pre {
+  margin: 0;
+  background: transparent !important;
+}
+
+.code-block-container code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--on-surface);
+}
+
+/* Basic syntax highlighting */
+.code-block-container code .keyword { color: #c678dd; }
+.code-block-container code .string { color: #98c379; }
+.code-block-container code .comment { color: #5c6370; font-style: italic; }
+.code-block-container code .function { color: #61afef; }
+.code-block-container code .number { color: #d19a66; }
+.code-block-container code .operator { color: #56b6c2; }
+
+/* Diff highlighting */
+.code-block-container code.language-diff .diff-add { color: #98c379; background: rgba(152, 195, 121, 0.1); }
+.code-block-container code.language-diff .diff-remove { color: #e06c75; background: rgba(224, 108, 117, 0.1); }
+.code-block-container code.language-diff .diff-info { color: #61afef; }
+
+.side-by-side-diff pre {
+  margin: 0;
+  background: transparent !important;
+}
+
+.side-by-side-diff code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Device Frames */
+.device-frame {
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+
+.device-frame.device-mobile {
+  border-radius: 1.5rem;
+  border: 8px solid #1a1a1a;
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 1px rgba(255,255,255,0.1);
+}
+
+.device-frame.device-tablet {
+  border-radius: 1rem;
+  border: 6px solid #2a2a2a;
+  box-shadow:
+    0 20px 40px -10px rgba(0, 0, 0, 0.2),
+    inset 0 0 0 1px rgba(255,255,255,0.1);
+}
+
+.device-frame.device-desktop {
+  border-radius: 0.5rem;
+  border: 2px solid #3a3a3a;
+  box-shadow:
+    0 10px 30px -5px rgba(0, 0, 0, 0.15),
+    inset 0 0 0 1px rgba(255,255,255,0.1);
+}
+
+.device-notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1a1a1a;
+  border-bottom-left-radius: 1rem;
+  border-bottom-right-radius: 1rem;
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+.device-frame.device-mobile .preview-iframe {
+  border-radius: calc(1.5rem - 8px);
+}
+
+.device-frame.device-tablet .preview-iframe {
+  border-radius: calc(1rem - 6px);
+}
+
+.device-frame.device-desktop .preview-iframe {
+  border-radius: calc(0.5rem - 2px);
+}
+
+.preview-iframe {
+  width: 100%;
+  height: 100%;
+  background: white;
+}
+
+.viewport-btn {
+  border-radius: 0.375rem;
+  transition: all 0.15s ease;
+}
+
+.viewport-btn.active {
+  background: var(--primary-container) !important;
+  color: var(--on-primary-container) !important;
+}
+
+.viewport-btn:hover:not(.active) {
+  background: var(--surface-container) !important;
+  color: var(--on-surface) !important;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--secondary-container);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--outline-variant);
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Modal */
+#workspaceConfigModal .fixed {
+  animation: fadeIn 0.2s ease;
+}
+
+#workspaceConfigDialog {
+  animation: slideUp 0.2s ease;
+}
+
+/* Focus styles */
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Selection */
+::selection {
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+</style>
+{% endblock %}
