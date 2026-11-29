@@ -11,6 +11,8 @@ import subprocess
 import os
 import signal
 import sys
+import uuid
+import hashlib
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Dict, Any
@@ -36,6 +38,14 @@ MAX_RETRY_ATTEMPTS = 2
 # Exponential backoff base delay (seconds)
 RETRY_BASE_DELAY = 1.0
 
+# SQLite task queue states
+TASK_STATE_PENDING = "pending"
+TASK_STATE_RUNNING = "running"
+TASK_STATE_COMPLETED = "completed"
+TASK_STATE_FAILED = "failed"
+TASK_STATE_CANCELLED = "cancelled"
+
+
 def complete_with_retry(provider, request: CompletionRequest, max_attempts: int = MAX_RETRY_ATTEMPTS) -> CompletionResponse:
     """
     Execute completion with retry logic for transient errors.
@@ -49,6 +59,36 @@ def complete_with_retry(provider, request: CompletionRequest, max_attempts: int 
     while attempt < max_attempts:
         response = provider.complete(request)
         last_response = response
+
+        try:
+            from providers.telemetry import record_api_usage, update_quota_snapshot
+            cfg = getattr(provider, "config", None)
+            pid = getattr(cfg, "provider_id", getattr(provider, "PROVIDER_ID", "unknown"))
+            usage = response.usage or {}
+            record_api_usage(
+                provider_id=pid,
+                model=response.model or request.model or getattr(cfg, "default_model", ""),
+                latency_ms=response.latency_ms,
+                success=response.success,
+                prompt_tokens=usage.get("prompt_tokens") if response.usage_available else None,
+                completion_tokens=usage.get("completion_tokens") if response.usage_available else None,
+                total_tokens=usage.get("total_tokens") if response.usage_available else None,
+                cached_tokens=response.cached_tokens,
+                reasoning_tokens=response.reasoning_tokens,
+                error_type=response.error_type,
+                error_details=response.error or "",
+                http_status=response.http_status,
+                agent_id=getattr(request, "agent_id", ""),
+                task_id=getattr(request, "task_id", ""),
+                estimated_cost=response.estimated_cost,
+                cost_source=response.cost_source,
+                usage_available=response.usage_available,
+                routing_reason="task_runner",
+            )
+            if response.rate_limit_headers or response.quota_metadata:
+                update_quota_snapshot(pid, response.rate_limit_headers, response.quota_metadata)
+        except Exception:
+            pass
 
         if response.success:
             return response
@@ -141,13 +181,38 @@ class TaskExecutionContext:
 
 
 class TaskRunner:
-    """Main task execution runner that processes tasks and emits live events"""
+    """Main task execution runner that processes tasks and emits live events.
+
+    Uses SQLite-backed durable task queue for persistence across restarts.
+    Implements atomic claiming, recovery, idempotency, duplicate-run protection.
+    """
 
     def __init__(self):
         self.running = False
         self.worker_thread: Optional[threading.Thread] = None
-        self.task_queue = queue.Queue()
         self.current_context: Optional[TaskExecutionContext] = None
+        self._lock = threading.Lock()
+        self._ensure_queue_table()
+
+    def _ensure_queue_table(self):
+        """Ensure task_queue table exists with proper schema"""
+        with db() as c:
+            c.execute("""CREATE TABLE IF NOT EXISTS task_queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                project TEXT NOT NULL,
+                agent_id TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                claim_token TEXT,
+                claimed_at TEXT,
+                attempt_count INTEGER DEFAULT 0,
+                retry_count INTEGER DEFAULT 0,
+                cancelled INTEGER DEFAULT 0,
+                created TEXT NOT NULL,
+                UNIQUE(task_id, project, agent_id)
+            )""")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_task_queue_status ON task_queue(status)")
+            c.execute("CREATE INDEX IF NOT EXISTS idx_task_queue_claimed ON task_queue(claim_token)")
 
     def start(self):
         """Start the task runner background thread"""
@@ -155,6 +220,9 @@ class TaskRunner:
             return
         if not acquire_runner_lock():
             return
+
+        # Recover any stuck tasks from previous run
+        self._recover_stuck_tasks()
 
         self.running = True
         self.worker_thread = threading.Thread(target=self._worker_loop, daemon=True)
@@ -169,7 +237,10 @@ class TaskRunner:
         print("Task runner stopped")
 
     def submit_task(self, task_id: int, project: str, agent_id: str) -> bool:
-        """Submit a task for execution"""
+        """Submit a task for execution. Pushes to durable SQLite queue.
+
+        Returns True if task was newly queued, False if already queued or invalid.
+        """
         with db() as c:
             task = c.execute("SELECT * FROM tasks WHERE id=? AND project=?", (task_id, project)).fetchone()
             if not task:
@@ -182,25 +253,129 @@ class TaskRunner:
             if not assignment:
                 return False
 
-            # Mark task as running
-            c.execute("UPDATE tasks SET status='running' WHERE id=?", (task_id,))
+            # Check if already queued (idempotency)
+            existing = c.execute(
+                "SELECT id FROM task_queue WHERE task_id=? AND project=? AND agent_id=?",
+                (task_id, project, agent_id)
+            ).fetchone()
+            if existing:
+                return False  # Already queued - reject duplicate
 
-        self.task_queue.put((task_id, project, agent_id))
+            # Insert into durable queue (UNIQUE constraint prevents duplicates)
+            c.execute("""INSERT INTO task_queue
+                (task_id, project, agent_id, status, claim_token, claimed_at, created)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (task_id, project, agent_id, TASK_STATE_PENDING, None, None, now())
+            )
+
+            # Update task status to running (it's being dispatched)
+            c.execute("UPDATE tasks SET status=? WHERE id=?", ("running", task_id))
+
         return True
 
+    def _recover_stuck_tasks(self):
+        """Recover tasks that were stuck from a previous run"""
+        with db() as c:
+            # Find tasks that were running but not completed (stuck)
+            stuck = c.execute("""
+                SELECT id, task_id, project, agent_id FROM task_queue
+                WHERE status='running' AND claimed_at IS NOT NULL
+            """).fetchall()
+
+            for task in stuck:
+                # Mark as pending and increment retry count
+                c.execute("""UPDATE task_queue
+                    SET status=?, retry_count=retry_count+1, claim_token=NULL, claimed_at=NULL
+                    WHERE id=?""",
+                    (TASK_STATE_PENDING, task["id"])
+                )
+                print(f"Recovered stuck task {task['task_id']} in project {task['project']}")
+
+    def _claim_task(self) -> Optional[Dict]:
+        """Atomically claim a pending task for the worker. Returns task info or None."""
+        claim_token = str(uuid.uuid4())
+        with db() as c:
+            # Find a pending task (non-cancelled) and claim it atomically
+            c.execute("""UPDATE task_queue
+                SET status=?, claim_token=?, claimed_at=?
+                WHERE id = (SELECT id FROM task_queue
+                            WHERE status=? AND cancelled=0
+                            ORDER BY created ASC
+                            LIMIT 1)""",
+                (TASK_STATE_RUNNING, claim_token, now(), TASK_STATE_PENDING)
+            )
+
+            if c.rowcount == 0:
+                return None
+
+            # Get the claimed task
+            task = c.execute("""
+                SELECT task_id, project, agent_id, attempt_count, retry_count
+                FROM task_queue WHERE claim_token=?""",
+                (claim_token,)
+            ).fetchone()
+
+            return dict(task) if task else None
+
     def _worker_loop(self):
-        """Main worker loop"""
+        """Main worker loop - pulls from SQLite queue instead of in-memory queue"""
         while self.running:
             try:
-                task_item = self.task_queue.get(timeout=1)
-                task_id, project, agent_id = task_item
-                self._execute_task(task_id, project, agent_id)
-                self.task_queue.task_done()
-            except queue.Empty:
-                continue
+                # Atomically claim a task from the durable queue
+                task_info = self._claim_task()
+
+                if task_info:
+                    task_id = task_info["task_id"]
+                    project = task_info["project"]
+                    agent_id = task_info["agent_id"]
+                    self._execute_task(task_id, project, agent_id)
+                else:
+                    # No pending tasks, wait a bit
+                    time.sleep(0.5)
+
             except Exception as e:
                 print(f"Worker loop error: {e}")
                 time.sleep(1)
+
+    def _mark_task_failed(self, task_id: int, project: str, agent_id: str, reason: str):
+        """Mark task as failed in the durable queue"""
+        with db() as c:
+            c.execute("""UPDATE task_queue
+                SET status=?, retry_count=retry_count+1
+                WHERE task_id=? AND project=? AND agent_id=?""",
+                (TASK_STATE_FAILED, task_id, project, agent_id)
+            )
+            # Also update main tasks table
+            c.execute("""UPDATE tasks SET status=? WHERE id=?""",
+                ("failed", task_id)
+            )
+
+    def _mark_task_completed(self, task_id: int, project: str, agent_id: str):
+        """Mark task as completed in the durable queue"""
+        with db() as c:
+            c.execute("""UPDATE task_queue
+                SET status=?
+                WHERE task_id=? AND project=? AND agent_id=?""",
+                (TASK_STATE_COMPLETED, task_id, project, agent_id)
+            )
+            # Also update main tasks table
+            c.execute("""UPDATE tasks SET status=? WHERE id=?""",
+                ("completed", task_id)
+            )
+
+    def cancel_task(self, task_id: int, project: str) -> bool:
+        """Cancel a pending/running task"""
+        with db() as c:
+            result = c.execute("""UPDATE task_queue
+                SET status=?, cancelled=1
+                WHERE task_id=? AND project=? AND status IN (?, ?)""",
+                (TASK_STATE_CANCELLED, task_id, project, TASK_STATE_PENDING, TASK_STATE_RUNNING)
+            )
+            # Update main tasks table
+            c.execute("""UPDATE tasks SET status=? WHERE id=?""",
+                ("cancelled", task_id)
+            )
+            return result.rowcount > 0
 
     def _execute_task(self, task_id: int, project: str, agent_id: str):
         """Execute a single task with full lifecycle events"""

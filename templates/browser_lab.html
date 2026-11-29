@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Browser Lab - AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Browser Lab</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="hud-stage p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative">
+      <div class="flex items-center gap-2 mb-1"><span class="hud-chip">Engineering Lab // Browser Preview</span></div>
+      <h1 class="text-xl sm:text-2xl font-display font-semibold text-fg">Browser Lab &amp; Live Preview</h1>
+      <p class="text-xs sm:text-sm text-fg-muted mt-0.5">Manage workspace preview servers cleanly. Headless Chromium/Playwright automation requires an external CDP or PRoot bridge on Termux Android.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="bl-project" class="form-select text-xs w-auto min-w-[140px]" aria-label="Project">
+        <option value="General">General</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Capability Truth Banner -->
+  <div class="rounded-xl border border-warning/40 bg-warning-subtle px-4 py-3 text-xs text-warning-fg space-y-1">
+    <div class="font-semibold">Host Capability Notice (Termux / Android 16 aarch64)</div>
+    <p>Local <code>chromium</code> / <code>google-chrome</code> binaries are absent and native <code>playwright</code> raises <code>Unsupported platform: android</code>. Tier 2 automated screenshots, DOM audits, and console capture remain <strong>BLOCKED</strong> until connected to a Remote CDP WebSocket or PRoot browser bridge. Preview frame below uses real local workspace HTTP server only.</p>
+  </div>
+
+  <!-- Preview Controls -->
+  <div class="card">
+    <div class="card-header flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2">
+        <button id="bl-start" type="button" class="btn btn-primary btn-sm">Start Preview</button>
+        <button id="bl-stop" type="button" class="btn btn-danger btn-sm">Stop Preview</button>
+        <button id="bl-reload" type="button" class="btn btn-secondary btn-sm">Reload Frame</button>
+      </div>
+      <span id="bl-status" class="badge badge-neutral">Preview Idle</span>
+    </div>
+    <div class="card-body space-y-3">
+      <div id="bl-url-bar" class="text-xs font-mono text-fg-muted">No preview URL active.</div>
+      <div class="rounded-xl border border-border overflow-hidden bg-bg-tertiary" style="height: 54vh;">
+        <iframe id="bl-frame" src="about:blank" class="w-full h-full border-0" title="Workspace Preview" sandbox="allow-scripts allow-same-origin"></iframe>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadProjects() {
+  const sel = document.getElementById('bl-project');
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.projects || []);
+    sel.innerHTML = '<option value="General">General</option>';
+    list.forEach(p => {
+      const name = typeof p === 'string' ? p : (p.name || p.project || '');
+      if (!name || name === 'General') return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function checkPreviewConfig() {
+  const project = document.getElementById('bl-project').value || 'General';
+  const statusEl = document.getElementById('bl-status');
+  const urlEl = document.getElementById('bl-url-bar');
+  try {
+    const res = await fetch('/api/live-workspace/workspace?project=' + encodeURIComponent(project));
+    if (!res.ok) {
+      statusEl.className = 'badge badge-warning';
+      statusEl.textContent = `HTTP ${res.status}`;
+      return;
+    }
+    const d = await res.json().catch(() => ({}));
+    const cfg = d.workspace || d;
+    if (cfg.preview_running && cfg.preview_url) {
+      statusEl.className = 'badge badge-success';
+      statusEl.textContent = cfg.preview_port ? `Running :${cfg.preview_port}` : 'Running';
+      urlEl.textContent = `Preview URL: ${cfg.preview_url}`;
+      document.getElementById('bl-frame').src = cfg.preview_url;
+    } else {
+      statusEl.className = 'badge badge-neutral';
+      statusEl.textContent = 'Idle';
+      urlEl.textContent = 'No preview URL active.';
+      document.getElementById('bl-frame').src = 'about:blank';
+    }
+  } catch (_) {}
+}
+
+document.getElementById('bl-start').addEventListener('click', async () => {
+  const project = document.getElementById('bl-project').value || 'General';
+  const statusEl = document.getElementById('bl-status');
+  statusEl.className = 'badge badge-info';
+  statusEl.textContent = 'Starting...';
+  try {
+    const res = await fetch('/api/live-workspace/preview/start?project=' + encodeURIComponent(project), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      statusEl.className = 'badge badge-error';
+      statusEl.textContent = `HTTP ${res.status}`;
+      window.AI_TEAM.showToast(d.error || 'Preview start failed', 'error');
+      return;
+    }
+    statusEl.className = 'badge badge-success';
+    statusEl.textContent = 'Running';
+    document.getElementById('bl-url-bar').textContent = `Preview URL: ${d.preview_url || 'active'}`;
+    if (d.preview_url) document.getElementById('bl-frame').src = d.preview_url;
+  } catch (e) {
+    statusEl.className = 'badge badge-error';
+    statusEl.textContent = 'Error';
+    window.AI_TEAM.showToast(e.message || 'Network error', 'error');
+  }
+});
+
+document.getElementById('bl-stop').addEventListener('click', async () => {
+  const project = document.getElementById('bl-project').value || 'General';
+  await fetch('/api/live-workspace/preview/stop?project=' + encodeURIComponent(project), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project })
+  }).catch(() => {});
+  document.getElementById('bl-frame').src = 'about:blank';
+  document.getElementById('bl-url-bar').textContent = 'Preview stopped.';
+  document.getElementById('bl-status').className = 'badge badge-neutral';
+  document.getElementById('bl-status').textContent = 'Stopped';
+});
+
+document.getElementById('bl-reload').addEventListener('click', () => {
+  const frame = document.getElementById('bl-frame');
+  frame.src = frame.src;
+});
+
+document.getElementById('bl-project').addEventListener('change', checkPreviewConfig);
+document.addEventListener('DOMContentLoaded', () => {
+  loadProjects();
+  checkPreviewConfig();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+# AI-TEAM core backend dependencies (Flask app + providers).
+# Added to restore startup: providers/forge.py does `import chardet`
+# (unguarded, line 20) and is registered in providers/__init__.py; `chardet`
+# was previously NOT declared anywhere -> `import app` fails on a fresh env
+# (`ModuleNotFoundError: No module named 'chardet'`).
+# NOTE: a SAFE OPTIONAL-IMPORT in providers/forge.py (`try/except` + utf-8
+# fallback, which already exists inside `detect_file_encoding`) is the better
+# architectural fix; requested from Claude/Gemini. NOT editing that file here.
+# Pins are minimums; `pip check` passes in current env. Fresh-env install NOT re-verified.
+
+Flask>=3.0
+cryptography>=42.0
+requests>=2.31
+python-dotenv>=1.0
+chardet>=3.0

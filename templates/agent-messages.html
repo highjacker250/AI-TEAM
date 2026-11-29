@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block title %}Agent Messages - AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Agent Messages (Bus)</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Consolidation Banner -->
+  <div class="card border-brand-500/40 bg-bg-elevated">
+    <div class="card-body flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-3">
+      <div class="space-y-0.5">
+        <div class="flex items-center gap-2">
+          <span class="badge badge-info">Consolidated Route</span>
+          <h1 class="text-lg font-display font-semibold text-fg">Agent-to-Agent Message Bus</h1>
+        </div>
+        <p class="text-xs text-fg-muted">
+          Primary persisted War Room &amp; Team Chat lives at <a href="/team-chat" class="text-primary underline">/team-chat</a>. This view inspects <code>/api/agent-messages</code> + SSE stream (currently in-memory orchestrator bus).
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <a href="/team-chat" class="btn btn-secondary btn-sm">Open War Room</a>
+        <button id="send-message-btn" type="button" class="btn btn-primary btn-sm">New Direct Message</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <!-- Agent Directory -->
+    <aside class="space-y-4">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="text-sm font-display font-semibold text-fg">Agents (<span id="online-count">0 ready</span>)</h2>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="loadAgents()">Refresh</button>
+        </div>
+        <div id="agent-list" class="card-body space-y-1.5"></div>
+      </div>
+    </aside>
+
+    <!-- Message Feed & Composer -->
+    <section class="lg:col-span-2 card flex flex-col min-h-[420px]">
+      <div class="card-header">
+        <div>
+          <h2 id="thread-title" class="text-sm font-display font-semibold text-fg">All Agent Messages</h2>
+          <p class="text-[11px] text-fg-muted" id="sse-status">SSE stream: connecting...</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="loadMessages()">Reload</button>
+      </div>
+
+      <div id="messages-container" class="card-body flex-1 space-y-2.5 overflow-y-auto max-h-[420px]"></div>
+
+      <form id="message-form" class="p-3 border-t border-border flex flex-col sm:flex-row gap-2">
+        <select id="sender-agent" class="form-select text-xs sm:w-32" aria-label="From agent">
+          <option value="owner">From: Owner</option>
+          <option value="claude">From: claude</option>
+          <option value="opencode">From: opencode</option>
+          <option value="agy">From: agy</option>
+        </select>
+        <input type="text" id="message-input" class="form-input flex-1 text-xs" placeholder="Send message to selected agent..." autocomplete="off">
+        <button type="submit" id="send-btn" class="btn btn-primary btn-sm">Send</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- New Message Modal -->
+<div id="new-message-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="new-msg-title">
+  <div class="modal-content max-w-md w-full">
+    <div class="modal-header">
+      <h3 id="new-msg-title" class="text-lg font-display font-semibold text-fg">Send Message to Agent</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="hideNewMessageModal()" aria-label="Close">✕</button>
+    </div>
+    <form id="new-message-form" class="modal-body space-y-3">
+      <div>
+        <label class="block text-xs font-medium text-fg-muted mb-1" for="new-message-from">From</label>
+        <input id="new-message-from" type="text" class="form-input" value="owner" required>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-fg-muted mb-1" for="new-message-agent">To *</label>
+        <select id="new-message-agent" class="form-select" required>
+          <option value="">Select Agent</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-fg-muted mb-1" for="new-message-content">Message *</label>
+        <textarea id="new-message-content" rows="3" class="form-input" placeholder="Your message..." required></textarea>
+      </div>
+      <div class="modal-footer px-0 pb-0 pt-2">
+        <button type="button" id="new-message-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Send</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let agents = [];
+let selectedAgent = null;
+let eventSource = null;
+
+async function loadAgents() {
+  const agentList = document.getElementById('agent-list');
+  const modalSel = document.getElementById('new-message-agent');
+  agentList.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Checking agents...' });
+
+  try {
+    const res = await fetch('/api/agents/status');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      agentList.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(null, res.status, data));
+      return;
+    }
+    agents = data.agents || [];
+    modalSel.innerHTML = '<option value="">Select Agent</option>';
+    const online = agents.filter(a => a.status === 'READY' || a.status === 'RUNNING').length;
+    document.getElementById('online-count').textContent = `${online} ready`;
+
+    const allBtn = `<button type="button" class="w-full text-left px-3 py-2 rounded-lg text-xs border ${!selectedAgent ? 'border-primary bg-bg-tertiary text-fg' : 'border-transparent hover:bg-bg-tertiary text-fg-muted'}" onclick="selectAgentKey('')">All Messages</button>`;
+    agentList.innerHTML = allBtn + agents.map(agent => {
+      const isOnline = agent.status === 'READY' || agent.status === 'RUNNING';
+      const active = selectedAgent && selectedAgent.key === agent.key;
+      const opt = document.createElement('option');
+      opt.value = agent.key;
+      opt.textContent = `${agent.name || agent.key} (${agent.status})`;
+      modalSel.appendChild(opt);
+      return `
+        <button type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs border ${active ? 'border-primary bg-bg-tertiary text-fg' : 'border-transparent hover:bg-bg-tertiary text-fg'}" onclick="selectAgentKey('${esc(agent.key)}')">
+          <span class="truncate">${esc(agent.name || agent.key)}</span>
+          <span class="badge ${isOnline ? 'badge-success' : 'badge-neutral'}">${esc((agent.status || '').replace(/_/g, ' '))}</span>
+        </button>
+      `;
+    }).join('');
+  } catch (e) {
+    agentList.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+}
+
+function selectAgentKey(key) {
+  selectedAgent = key ? agents.find(a => a.key === key) || { key, name: key } : null;
+  document.getElementById('thread-title').textContent = selectedAgent ? `Messages · ${selectedAgent.name || selectedAgent.key}` : 'All Agent Messages';
+  loadAgents();
+  loadMessages();
+  connectSSE(key || 'claude');
+}
+
+async function loadMessages() {
+  const container = document.getElementById('messages-container');
+  container.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading agent messages...' });
+
+  try {
+    const res = await fetch('/api/agent-messages');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const info = window.AI_TEAM.classifyApiFailure(null, res.status, data);
+      container.innerHTML = window.AI_TEAM.renderStateBox({ ...info, retryOnClick: 'loadMessages()' });
+      return;
+    }
+
+    let messages = data.messages || [];
+    if (selectedAgent) {
+      messages = messages.filter(m => m.to === selectedAgent.key || m.from === selectedAgent.key);
+    }
+
+    if (!messages.length) {
+      container.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: 'empty',
+        title: 'No agent messages yet',
+        detail: 'Send a direct message below or switch to the persistent War Room.',
+        ctaHref: '/team-chat',
+        ctaLabel: 'Open War Room'
+      });
+      return;
+    }
+
+    container.innerHTML = messages.map(renderMessageHtml).join('');
+    container.scrollTop = container.scrollHeight;
+  } catch (e) {
+    const info = window.AI_TEAM.classifyApiFailure(e, 0, null);
+    container.innerHTML = window.AI_TEAM.renderStateBox({ ...info, retryOnClick: 'loadMessages()' });
+  }
+}
+
+function renderMessageHtml(msg) {
+  const from = msg.from || msg.from_agent || msg.sender || 'unknown';
+  const to = msg.to || msg.to_agent || 'all';
+  const content = msg.content || '';
+  const ts = msg.created || msg.timestamp || '';
+  return `
+    <div class="rounded-xl border border-border bg-bg-tertiary p-3 space-y-1">
+      <div class="flex items-center justify-between gap-2 text-[11px] text-fg-muted">
+        <span><strong class="text-fg">${esc(from)}</strong> → <strong class="text-primary">${esc(to)}</strong></span>
+        <span>${esc(ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')}</span>
+      </div>
+      <div class="text-xs text-fg whitespace-pre-wrap break-words">${esc(content)}</div>
+    </div>
+  `;
+}
+
+async function postAgentMessage(fromAgent, toAgent, content) {
+  const res = await fetch('/api/agent-messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: fromAgent, to: toAgent, content, type: 'direct' })
+  });
+  return res;
+}
+
+async function sendMessage(e) {
+  e.preventDefault();
+  const input = document.getElementById('message-input');
+  const content = input.value.trim();
+  const fromAgent = document.getElementById('sender-agent').value || 'owner';
+  const toAgent = selectedAgent?.key || 'claude';
+  if (!content) return;
+
+  try {
+    const res = await postAgentMessage(fromAgent, toAgent, content);
+    if (res.ok) {
+      input.value = '';
+      loadMessages();
+    } else {
+      window.AI_TEAM.showToast(`Failed to send (HTTP ${res.status})`, 'error');
+    }
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Network error', 'error');
+  }
+}
+
+function showNewMessageModal() { document.getElementById('new-message-modal').classList.add('open'); }
+function hideNewMessageModal() {
+  document.getElementById('new-message-modal').classList.remove('open');
+  document.getElementById('new-message-form').reset();
+}
+
+function connectSSE(agentKey = 'claude') {
+  const statusEl = document.getElementById('sse-status');
+  if (eventSource) eventSource.close();
+  eventSource = new EventSource('/api/agent-messages/stream?to=' + encodeURIComponent(agentKey));
+  eventSource.onopen = () => { statusEl.textContent = `SSE stream: connected (${agentKey})`; };
+  eventSource.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      if (data.type === 'message' && data.message) {
+        loadMessages();
+      }
+    } catch (_) {}
+  };
+  eventSource.onerror = () => { statusEl.textContent = 'SSE stream: reconnecting...'; };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadAgents();
+  loadMessages();
+  connectSSE('claude');
+  document.getElementById('send-message-btn').addEventListener('click', showNewMessageModal);
+  document.getElementById('message-form').addEventListener('submit', sendMessage);
+  document.getElementById('new-message-cancel').addEventListener('click', hideNewMessageModal);
+  document.getElementById('new-message-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fromAgent = document.getElementById('new-message-from').value.trim() || 'owner';
+    const toAgent = document.getElementById('new-message-agent').value;
+    const content = document.getElementById('new-message-content').value.trim();
+    if (!toAgent || !content) return;
+    const res = await postAgentMessage(fromAgent, toAgent, content);
+    if (res.ok) {
+      hideNewMessageModal();
+      window.AI_TEAM.showToast(`Sent to ${toAgent}`, 'success');
+      selectAgentKey(toAgent);
+    } else {
+      window.AI_TEAM.showToast('Send failed', 'error');
+    }
+  });
+});
+
+window.addEventListener('beforeunload', () => {
+  if (eventSource) eventSource.close();
+});
+</script>
+{% endblock %}

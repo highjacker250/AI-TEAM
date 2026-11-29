@@ -1,54 +1,156 @@
 {% extends "base.html" %}
 
-{% block title %}Agent Configuration — AI-TEAM{% endblock %}
+{% block title %}Agents Dashboard &amp; Builder — AI-TEAM{% endblock %}
 
 {% block content %}
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-5">
   <!-- Header -->
-  <div class="page-header mb-0">
-    <div class="page-header-row">
-      <div>
-        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-primary mb-1">
-          <span>AI Fleet</span>
-          <span class="text-fg-subtle">/</span>
-          <span class="text-fg-muted">Model &amp; Provider Routing</span>
+  <div class="hud-stage p-4 sm:p-5 mb-0">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative page-header-row">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="hud-chip">Sector 04 // Squadron Roster</span>
+          <span class="text-xs font-mono text-fg-muted hidden sm:inline">Live Status &amp; Agent Builder</span>
         </div>
-        <h1 class="page-title">Agent Configuration</h1>
-        <p class="page-description">Enable or disable agents, assign AI providers, and tune model parameters.</p>
+        <h1 class="page-title">Agents Dashboard &amp; Builder</h1>
+        <p class="page-description">Monitor real agent lifecycle, busy/idle state, current task, execution logs, and create, duplicate, configure, or toggle agents.</p>
       </div>
-      <div class="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-bg-elevated border border-border">
-        <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
-        <span class="text-xs font-mono font-semibold text-fg" id="activeAgentCount">0 Active</span>
-        <span class="w-px h-3.5 bg-border"></span>
-        <span class="text-xs text-fg-muted" id="totalAgentCount">0 Total</span>
+      <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+        <select id="agentScopeProject" class="form-select text-xs min-h-[36px] py-1 w-full sm:w-44" aria-label="Scope live status to project">
+          <option value="General">Project: General</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="refreshAllAgentsDashboard(true)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          <span>Refresh</span>
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openCreateAgentModal()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>New Agent</span>
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Agent Cards -->
-  <section class="card overflow-hidden">
-    <div class="card-header flex items-center justify-between gap-3 flex-wrap">
-      <div class="flex items-center gap-2.5">
-        <svg width="18" height="18" class="text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-        <h2 class="text-base font-semibold text-fg">Configured Agents</h2>
-        <span class="badge badge-primary" id="agentCountBadge">0</span>
+  <!-- Live Fleet KPIs -->
+  <div data-motion="reveal" class="motion-stagger grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+    <div class="card spotlight-card p-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-fg-muted">Active / Total</span>
+        <span class="w-2 h-2 rounded-full bg-success"></span>
       </div>
-      <a href="/settings" class="btn btn-outline btn-sm">Manage Providers</a>
+      <div class="text-xl font-display font-semibold text-fg mt-1" id="activeAgentCount">0 / 0</div>
+      <div class="text-[11px] text-fg-subtle mt-0.5" id="totalAgentCount">Loading fleet...</div>
+    </div>
+    <div class="card p-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-fg-muted">Busy Now</span>
+        <span class="badge badge-primary text-[10px]" id="busyAgentBadge">0</span>
+      </div>
+      <div class="text-xl font-display font-semibold text-fg mt-1" id="busyAgentCount">0</div>
+      <div class="text-[11px] text-fg-subtle mt-0.5" id="idleAgentCount">0 idle</div>
+    </div>
+    <div class="card p-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-fg-muted">Task Runner</span>
+        <span class="badge badge-neutral text-[10px]" id="runnerLiveBadge">Checking</span>
+      </div>
+      <div class="text-sm font-mono font-semibold text-fg mt-1.5 truncate" id="runnerSummaryText">Checking runner...</div>
+      <div class="text-[11px] text-fg-subtle mt-0.5 truncate" id="runnerQueueText">Queue: —</div>
+    </div>
+    <div class="card p-3.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-fg-muted">CLI Lifecycle</span>
+        <span class="badge badge-neutral text-[10px]" id="cliLivenessBadge">Checking</span>
+      </div>
+      <div class="text-sm font-mono font-semibold text-fg mt-1.5 truncate" id="cliReadySummary">Probing CLIs...</div>
+      <div class="text-[11px] text-fg-subtle mt-0.5 truncate" id="cliLivenessDetail">Claude · AGY · OpenCode</div>
+    </div>
+  </div>
+
+  <!-- Real CLI Agent Lifecycle & Auth Readiness -->
+  <section class="card overflow-hidden">
+    <div class="card-header px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2 min-w-0">
+        <h2 class="text-sm sm:text-base font-semibold text-fg">CLI Agent Runtimes &amp; Discovery</h2>
+        <span class="badge badge-neutral font-mono text-[10px]" id="cliStatusSourceBadge">Never Displays Credentials</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAddCliForm()">+ Add CLI</button>
+        <button type="button" class="btn btn-primary btn-sm" id="probeCliBtn" onclick="loadCliLifecycleAndProbes(true)">Auto-detect CLIs</button>
+      </div>
     </div>
 
-    <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="agentGrid">
-      <div class="col-span-full empty-state">
-        <div class="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
-        <p class="text-sm text-fg-muted">Loading agents...</p>
+    <!-- Collapsible Add-CLI Form (Contract 7) -->
+    <div id="addCliFormWrap" class="hidden px-4 py-3 border-b border-border bg-bg-tertiary space-y-3 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold text-fg">Register CLI Binary (Contract 7 · Never stores or prints API credentials)</span>
+        <span class="badge badge-warning text-[10px]">Contract 7 Pending</span>
+      </div>
+      <form id="addCliForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end" onsubmit="submitAddCliForm(event)">
+        <div>
+          <label class="block text-fg-muted mb-1" for="addCliKey">CLI Key *</label>
+          <input id="addCliKey" type="text" class="form-input text-xs" placeholder="e.g., aider" pattern="[a-z0-9_-]+" required>
+        </div>
+        <div>
+          <label class="block text-fg-muted mb-1" for="addCliName">Display Name *</label>
+          <input id="addCliName" type="text" class="form-input text-xs" placeholder="e.g., Aider CLI" required>
+        </div>
+        <div>
+          <label class="block text-fg-muted mb-1" for="addCliBinary">Binary Name / PATH *</label>
+          <input id="addCliBinary" type="text" class="form-input font-mono text-xs" placeholder="e.g., aider" required>
+        </div>
+        <div class="flex gap-2">
+          <input id="addCliModel" type="text" class="form-input font-mono text-xs flex-1" placeholder="Default model (optional)">
+          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        </div>
+      </form>
+      <div id="addCliFeedback" class="hidden text-xs"></div>
+    </div>
+
+    <div id="cliRuntimeGrid" class="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div class="col-span-full text-xs text-fg-muted py-4 text-center">Loading CLI runtime status...</div>
+    </div>
+  </section>
+
+  <!-- Agent Builder & Configured Agents -->
+  <section class="card overflow-hidden">
+    <div class="card-header px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2 flex-wrap">
+        <h2 class="text-base font-semibold text-fg">Crew &amp; Custom Agents</h2>
+        <span class="badge badge-primary" id="agentCountBadge">0</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+        <input type="search" id="agentSearchInput" class="form-input text-xs min-h-[34px] py-1 flex-1 sm:w-44" placeholder="Filter by name, role, model..." oninput="renderAgentGrid()">
+        <select id="agentStatusFilter" class="form-select text-xs min-h-[34px] py-1 w-32" aria-label="Filter agents" onchange="renderAgentGrid()">
+          <option value="all">All Agents</option>
+          <option value="busy">Busy</option>
+          <option value="idle">Idle</option>
+          <option value="enabled">Enabled</option>
+          <option value="disabled">Disabled</option>
+          <option value="custom">Custom Only</option>
+          <option value="system">System Only</option>
+        </select>
+        <a href="/settings" class="btn btn-outline btn-sm">Providers</a>
+      </div>
+    </div>
+
+    <div id="agentFeedbackBanner" class="hidden mx-4 mt-3"></div>
+
+    <div class="p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5" id="agentGrid">
+      <div class="col-span-full py-8 text-center">
+        <div class="w-7 h-7 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto mb-2"></div>
+        <p class="text-xs text-fg-muted">Loading agents...</p>
       </div>
     </div>
   </section>
 </div>
 
-<!-- Configure Agent Modal -->
+<!-- Create / Edit / Duplicate Agent Modal -->
 <div class="modal-overlay" id="agentModal" role="dialog" aria-modal="true" aria-labelledby="agentModalTitle">
   <div class="modal">
     <div class="modal-header">
@@ -61,14 +163,31 @@
     </div>
 
     <form id="agentForm" class="modal-body space-y-4">
-      <input type="hidden" id="agentId">
+      <input type="hidden" id="agentMode" value="edit">
 
-      <div class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-3">
-        <div>
-          <div class="font-semibold text-fg" id="agentDisplayName">Agent</div>
-          <div class="text-xs text-fg-muted" id="agentDisplayRole">Role</div>
+      <div id="agentEditIdentity" class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="font-semibold text-fg truncate" id="agentDisplayName">Agent</div>
+          <div class="text-xs text-fg-muted truncate" id="agentDisplayRole">Role</div>
         </div>
         <span class="badge badge-neutral font-mono" id="agentDisplayId">id</span>
+      </div>
+
+      <div id="agentCreateIdGroup" class="hidden">
+        <label class="form-label" for="agentIdInput">Agent ID</label>
+        <input type="text" id="agentIdInput" class="form-input font-mono" placeholder="e.g., planner_v2" pattern="[a-z0-9_-]+">
+        <p class="form-hint">Lowercase letters, digits, underscores, or hyphens only.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label class="form-label" for="agentNameInput">Display Name</label>
+          <input type="text" id="agentNameInput" class="form-input" placeholder="e.g., Planner" required>
+        </div>
+        <div>
+          <label class="form-label" for="agentRoleInput">Role</label>
+          <input type="text" id="agentRoleInput" class="form-input" placeholder="e.g., Technical Architect" required>
+        </div>
       </div>
 
       <div>
@@ -76,28 +195,40 @@
         <select id="agentProvider" class="form-select">
           <option value="">None (use agent default)</option>
         </select>
-        <p class="form-hint" id="providerHint">Configure API keys in Settings to assign a live provider.</p>
+        <p class="form-hint" id="providerHint">Configure API keys in <a href="/settings" class="text-primary underline">Settings</a> to assign a live provider.</p>
       </div>
 
       <div>
         <label class="form-label" for="agentModel">Model</label>
-        <input type="text" id="agentModel" class="form-input font-mono" list="agentModelSuggestions" placeholder="e.g., gemini-2.5-flash or gpt-4o">
+        <input type="text" id="agentModel" class="form-input font-mono" list="agentModelSuggestions" placeholder="e.g., gemini-2.5-flash or claude-sonnet">
         <datalist id="agentModelSuggestions"></datalist>
         <p class="form-hint">Type a model ID or choose from loaded provider models.</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
           <label class="form-label flex items-center justify-between" for="agentTemperature">
             <span>Temperature</span>
             <span class="font-mono text-primary text-xs" id="temperatureValue">0.7</span>
           </label>
-          <input type="range" id="agentTemperature" min="0" max="2" step="0.1" value="0.7" class="w-full accent-[#8b5cf6] cursor-pointer">
+          <input type="range" id="agentTemperature" min="0" max="2" step="0.1" value="0.7" class="w-full accent-primary-solid cursor-pointer">
         </div>
         <div>
           <label class="form-label" for="agentMaxTokens">Max Tokens</label>
-          <input type="number" id="agentMaxTokens" min="256" max="100000" step="256" value="4096" class="form-input font-mono">
+          <input type="number" id="agentMaxTokens" min="1" max="100000" step="1" value="4096" class="form-input font-mono" required>
         </div>
+      </div>
+
+      <div id="agentEditEnabledWrap" class="hidden flex items-center justify-between p-3 rounded-lg bg-bg-tertiary border border-border">
+        <div>
+          <div class="text-sm font-medium text-fg">Agent Enabled</div>
+          <div class="text-xs text-fg-muted">Controls whether agent can be dispatched tasks</div>
+        </div>
+        <input type="checkbox" id="agentEnabledCheckbox" class="w-4 h-4 accent-primary-solid" checked>
+      </div>
+
+      <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border text-[11px] text-fg-muted">
+        Persists to <code class="font-mono text-fg">/api/agents</code> &amp; <code class="font-mono text-fg">/api/agents/&lt;id&gt;/provider</code>. Custom system prompt/tool capability schemas are tracked for backend parity in <code class="font-mono">QUESTIONS.md</code>.
       </div>
 
       <div class="modal-footer -mx-5 -mb-5 mt-2">
@@ -107,27 +238,146 @@
             <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
             <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
           </svg>
-          <span>Save Changes</span>
+          <span id="saveAgentBtnLabel">Save Changes</span>
         </button>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- Agent Execution & Event Logs Modal -->
+<div class="modal-overlay" id="agentLogsModal" role="dialog" aria-modal="true" aria-labelledby="agentLogsTitle">
+  <div class="modal" style="max-width: 680px;">
+    <div class="modal-header">
+      <div class="min-w-0">
+        <h2 class="modal-title truncate" id="agentLogsTitle">Agent Logs</h2>
+        <p class="text-xs font-mono text-fg-muted truncate mt-0.5" id="agentLogsSubtitle">Scoped to project</p>
+      </div>
+      <button class="modal-close" type="button" onclick="closeAgentLogsModal()" aria-label="Close logs">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body space-y-3" id="agentLogsBody">
+      <div class="text-xs text-fg-muted py-6 text-center">Loading logs...</div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" id="refreshAgentLogsBtn">Refresh Logs</button>
+      <a href="/activity" class="btn btn-outline btn-sm">Open Full Activity</a>
+      <button type="button" class="btn btn-primary btn-sm" onclick="closeAgentLogsModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Custom Agent Modal -->
+<div class="modal-overlay" id="deleteAgentModal" role="dialog" aria-modal="true" aria-labelledby="deleteAgentTitle">
+  <div class="modal" style="max-width: 420px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="deleteAgentTitle">Delete Agent</h2>
+      <button class="modal-close" type="button" onclick="closeDeleteAgentModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-fg-muted">Delete custom agent <strong class="font-mono text-fg" id="deleteAgentLabel"></strong> and its provider assignment? System agents cannot be deleted.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeDeleteAgentModal()">Cancel</button>
+      <button type="button" class="btn btn-error" id="confirmDeleteAgentBtn" onclick="confirmDeleteAgent()">Delete Agent</button>
+    </div>
+  </div>
+</div>
+
+<!-- Agent Detail, Capability Profile & Task Assignment Modal -->
+<div class="modal-overlay" id="agentDetailModal" role="dialog" aria-modal="true" aria-labelledby="agentDetailTitle">
+  <div class="modal" style="max-width: 680px;">
+    <div class="modal-header">
+      <div class="min-w-0">
+        <h2 class="modal-title truncate" id="agentDetailTitle">Agent Profile</h2>
+        <p class="text-xs font-mono text-fg-muted truncate mt-0.5" id="agentDetailSubtitle"></p>
+      </div>
+      <button class="modal-close" type="button" onclick="closeAgentDetailModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body space-y-4 text-xs" id="agentDetailBody"></div>
+    <div class="modal-footer flex-wrap gap-2">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeAgentDetailModal()">Close</button>
+    </div>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+const SYSTEM_AGENT_IDS = new Set(['atlas', 'pixel', 'forge', 'vault', 'pulse', 'sentinel', 'deploy', 'scout']);
+
 const agentState = {
+  project: 'General',
   agents: [],
   providers: [],
   assignments: {},
-  editingAgent: null
+  runner: null,
+  liveWorkspaceAgents: {},
+  projectExecutions: [],
+  projectEvents: [],
+  cliLifecycle: [],
+  cliProbes: [],
+  cliProbeError: null,
+  editingAgent: null,
+  pendingDeleteId: null,
+  logsAgentId: null,
+  pollTimer: null
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
   setupListeners();
-  await Promise.all([loadProviders(), loadAssignments(), loadAgents()]);
+  await loadProjectsList();
+  await refreshAllAgentsDashboard(false);
+  loadCliLifecycleAndProbes(false);
+  agentState.pollTimer = setInterval(() => {
+    if (!document.hidden) refreshLiveRuntimeOnly();
+  }, 6000);
 });
+
+window.addEventListener('beforeunload', () => {
+  if (agentState.pollTimer) clearInterval(agentState.pollTimer);
+});
+
+async function loadProjectsList() {
+  const select = document.getElementById('agentScopeProject');
+  try {
+    const res = await fetch('/api/projects');
+    const data = await res.json();
+    const list = Array.isArray(data) && data.length ? data : ['General'];
+    select.innerHTML = list.map(p => `<option value="${escapeHtml(p)}">Project: ${escapeHtml(p)}</option>`).join('');
+    const globalProj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : '';
+    agentState.project = (globalProj && list.includes(globalProj)) ? globalProj : (list.includes('General') ? 'General' : list[0]);
+    select.value = agentState.project;
+  } catch {}
+}
+
+window.addEventListener('ai-team:project-changed', (e) => {
+  const next = e.detail?.project;
+  const select = document.getElementById('agentScopeProject');
+  if (next && next !== agentState.project) {
+    agentState.project = next;
+    if (select && Array.from(select.options).some(o => o.value === next)) select.value = next;
+    refreshAllAgentsDashboard(false);
+  }
+});
+
+async function refreshAllAgentsDashboard(showToastOnDone = false) {
+  await Promise.all([
+    loadProviders(),
+    loadAssignments(),
+    loadAgentsAndRuntime()
+  ]);
+  if (showToastOnDone) window.AI_TEAM.showToast('Agents dashboard refreshed', 'info');
+}
+
+async function refreshLiveRuntimeOnly() {
+  await loadAgentsAndRuntime(true);
+}
 
 async function loadProviders() {
   try {
@@ -157,92 +407,554 @@ async function loadAssignments() {
   }
 }
 
-async function loadAgents() {
+async function loadAgentsAndRuntime(silent = false) {
+  const banner = document.getElementById('agentFeedbackBanner');
   try {
-    const res = await fetch('/api/agents');
-    const data = await res.json();
-    agentState.agents = Array.isArray(data) ? data : [];
-    renderAgentGrid();
+    const proj = encodeURIComponent(agentState.project || 'General');
+    const [agentsRes, runnerRes, wsAgentsRes, execRes, evRes] = await Promise.all([
+      fetch('/api/agents'),
+      fetch('/api/live-workspace/runner/status'),
+      fetch(`/api/live-workspace/agents?project=${proj}`),
+      fetch(`/api/live-workspace/task-executions?project=${proj}&limit=40`),
+      fetch(`/api/live-workspace/events?project=${proj}&limit=100`)
+    ]);
+
+    if (!agentsRes.ok) {
+      const payload = await agentsRes.json().catch(() => ({}));
+      const cls = window.AI_TEAM.classifyApiFailure(null, agentsRes.status, payload);
+      throw Object.assign(new Error(cls.detail), { apiFailure: cls });
+    }
+
+    const agentsData = await agentsRes.json();
+    agentState.agents = Array.isArray(agentsData) ? agentsData : [];
+    agentState.runner = runnerRes.ok ? await runnerRes.json().catch(() => null) : null;
+
+    const wsAgentsData = wsAgentsRes.ok ? await wsAgentsRes.json().catch(() => ({})) : {};
+    agentState.liveWorkspaceAgents = {};
+    (wsAgentsData.agents || []).forEach(item => { agentState.liveWorkspaceAgents[item.id] = item; });
+
+    const execData = execRes.ok ? await execRes.json().catch(() => ({})) : {};
+    agentState.projectExecutions = Array.isArray(execData.executions) ? execData.executions : [];
+
+    const evData = evRes.ok ? await evRes.json().catch(() => ({})) : {};
+    agentState.projectEvents = Array.isArray(evData.events) ? evData.events : [];
+
+    banner.classList.add('hidden');
     updateCounts();
+    renderAgentGrid();
   } catch (e) {
     console.error('Failed to load agents:', e);
-    document.getElementById('agentGrid').innerHTML = `
-      <div class="col-span-full empty-state">
-        <p class="empty-state-title">Unable to load agents</p>
-        <p class="empty-state-description mb-0">Check server connection and try refreshing.</p>
-      </div>
-    `;
+    if (!silent) {
+      const cls = e.apiFailure || window.AI_TEAM.classifyApiFailure(e, 0, {});
+      banner.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: cls.kind,
+        title: cls.title,
+        detail: cls.detail,
+        retryOnClick: 'refreshAllAgentsDashboard(true)'
+      });
+      banner.classList.remove('hidden');
+      if (!agentState.agents.length) {
+        document.getElementById('agentGrid').innerHTML = '';
+      }
+    }
   }
 }
 
+async function loadCliLifecycleAndProbes(forceRefresh = false) {
+  const grid = document.getElementById('cliRuntimeGrid');
+  const btn = document.getElementById('probeCliBtn');
+  if (btn) btn.disabled = true;
+
+  try {
+    const [statusRes, livenessRes] = await Promise.all([
+      fetch('/api/agents/status'),
+      fetch('/api/agents/liveness')
+    ]);
+    const statusData = statusRes.ok ? await statusRes.json().catch(() => ({})) : {};
+    const livenessData = livenessRes.ok ? await livenessRes.json().catch(() => ({})) : {};
+    agentState.cliLifecycle = Array.isArray(statusData.agents) ? statusData.agents : [];
+
+    const livenessBadge = document.getElementById('cliLivenessBadge');
+    const readySummary = document.getElementById('cliReadySummary');
+    const livenessDetail = document.getElementById('cliLivenessDetail');
+    if (livenessData.initialized) {
+      livenessBadge.className = `badge ${livenessData.all_ready ? 'badge-success' : 'badge-warning'} text-[10px]`;
+      livenessBadge.textContent = livenessData.all_ready ? 'All Ready' : `${livenessData.ready_count || 0}/${livenessData.agent_count || 0} Ready`;
+    } else {
+      livenessBadge.className = 'badge badge-neutral text-[10px]';
+      livenessBadge.textContent = 'On-Demand';
+    }
+
+    // Also fetch /api/cli-agents/status non-blockingly with generous timeout
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 16000);
+    try {
+      const cliRes = await fetch(`/api/cli-agents/status?refresh=${forceRefresh ? 1 : 0}`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (cliRes.ok) {
+        const cliData = await cliRes.json().catch(() => ({}));
+        agentState.cliProbes = Array.isArray(cliData.agents) ? cliData.agents : [];
+        agentState.cliProbeError = null;
+      } else {
+        agentState.cliProbeError = `CLI probe returned HTTP ${cliRes.status}`;
+      }
+    } catch (probeErr) {
+      clearTimeout(timer);
+      agentState.cliProbeError = probeErr.name === 'AbortError' ? 'CLI probe timed out (still warming)' : 'CLI probe unavailable';
+    }
+
+    const combinedCount = agentState.cliProbes.filter(a => a.status === 'ready').length;
+    const totalProbed = agentState.cliProbes.length || agentState.cliLifecycle.length;
+    readySummary.textContent = totalProbed ? `${combinedCount}/${totalProbed} CLIs ready` : 'No CLI metadata';
+    if (agentState.cliProbeError) {
+      livenessDetail.textContent = agentState.cliProbeError;
+    } else if (agentState.cliProbes.length) {
+      livenessDetail.textContent = agentState.cliProbes.map(a => `${a.name || a.key}: ${a.status}`).slice(0, 3).join(' · ');
+    }
+
+    renderCliRuntimeGrid();
+    updateCounts();
+  } catch (err) {
+    const cls = window.AI_TEAM.classifyApiFailure(err, 0, {});
+    grid.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+      kind: cls.kind,
+      title: 'Unable to load CLI runtime status',
+      detail: cls.detail,
+      retryOnClick: 'loadCliLifecycleAndProbes(false)'
+    })}</div>`;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function toggleAddCliForm() {
+  document.getElementById('addCliFormWrap').classList.toggle('hidden');
+}
+
+async function submitAddCliForm(e) {
+  e.preventDefault();
+  const fb = document.getElementById('addCliFeedback');
+  fb.classList.remove('hidden');
+  const payload = {
+    project_id: agentState.project || 'General',
+    key: document.getElementById('addCliKey').value.trim().toLowerCase(),
+    name: document.getElementById('addCliName').value.trim(),
+    binary_name: document.getElementById('addCliBinary').value.trim(),
+    default_model: document.getElementById('addCliModel').value.trim()
+  };
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(agentState.project || 'General')}/cli-agents/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      fb.className = 'text-xs rounded-lg border border-warning/40 bg-warning-subtle px-3 py-2 text-warning-fg';
+      fb.textContent = res.status === 404
+        ? 'Backend pending (Contract 7): POST /api/projects/<id>/cli-agents/register is not implemented yet. Nothing faked.'
+        : (d.error || `Registration failed (HTTP ${res.status})`);
+      return;
+    }
+    fb.className = 'text-xs rounded-lg border border-success/40 bg-success-subtle px-3 py-2 text-success-fg';
+    fb.textContent = `Registered CLI ${payload.name}`;
+    e.target.reset();
+    loadCliLifecycleAndProbes(true);
+  } catch (err) {
+    fb.className = 'text-xs rounded-lg border border-error/40 bg-error-subtle px-3 py-2 text-error-fg';
+    fb.textContent = err.message || 'Network error';
+  }
+}
+
+function resolveCanonicalCliState(key, info, probe) {
+  const raw = String(probe.status || info.status || 'UNKNOWN').toUpperCase();
+  const installed = probe.installed !== undefined ? Boolean(probe.installed) : (raw !== 'NOT_INSTALLED' && Boolean(probe.binary || info.binary));
+  if (raw === 'NOT_INSTALLED' || !installed) {
+    return { label: 'NOT INSTALLED', badgeCls: 'badge-neutral', health: 'absent' };
+  }
+  if (raw === 'ERROR' || raw === 'BROKEN') {
+    return { label: 'BROKEN', badgeCls: 'badge-error', health: 'broken' };
+  }
+  if (raw === 'READY' || raw === 'BUSY' || probe.authenticated === true) {
+    return { label: 'AUTHENTICATED', badgeCls: 'badge-success', health: 'healthy' };
+  }
+  if (raw === 'AUTH_REQUIRED' || raw === 'NEEDS_AUTH' || installed) {
+    return { label: 'INSTALLED (AUTH NEEDED)', badgeCls: 'badge-warning', health: 'unauthenticated' };
+  }
+  return { label: 'UNKNOWN', badgeCls: 'badge-neutral', health: 'unknown' };
+}
+
+function renderCliRuntimeGrid() {
+  const grid = document.getElementById('cliRuntimeGrid');
+  const byKey = {};
+  agentState.cliLifecycle.forEach(item => { byKey[item.key] = { ...item }; });
+  agentState.cliProbes.forEach(item => {
+    const key = item.key || item.agent_key;
+    byKey[key] = { ...(byKey[key] || {}), probe: item };
+  });
+  const list = Object.entries(byKey);
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+      kind: 'empty',
+      title: 'No CLI Runtimes Initialized',
+      detail: agentState.cliProbeError || 'Click Auto-detect CLIs to check installed CLI binaries (Claude, Antigravity, OpenCode, Gemini, Codex, Qwen).',
+      retryOnClick: 'loadCliLifecycleAndProbes(true)',
+      retryLabel: 'Auto-detect CLIs'
+    })}</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(([key, info]) => {
+    const probe = info.probe || {};
+    const canon = resolveCanonicalCliState(key, info, probe);
+    const detail = probe.reason || info.status_detail || (probe.installed ? 'Detected on PATH' : 'Binary not detected on PATH');
+    const displayName = probe.label || info.name || key;
+    const version = probe.version || info.version || 'Unknown';
+    const assign = agentState.assignments[key];
+    const model = assign?.model || probe.model || 'CLI Default';
+    const activeExec = (agentState.runner?.running_executions || []).find(ex => ex.agent_id === key)
+      || agentState.projectExecutions.find(ex => ex.agent_id === key);
+    const lastEv = [...agentState.projectEvents].reverse().find(ev => ev.agent_id === key);
+    const currentTaskText = activeExec ? `Task #${activeExec.task_id} (${activeExec.project || agentState.project})` : `Idle · ${agentState.project}`;
+    const lastActivity = lastEv?.created || activeExec?.completed || activeExec?.started || 'No activity logged';
+
+    return `
+      <div class="p-3.5 rounded-xl bg-bg-tertiary border border-border flex flex-col justify-between gap-2.5 text-xs">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-semibold text-sm text-fg truncate">${escapeHtml(displayName)}</div>
+            <div class="text-[11px] font-mono text-fg-subtle truncate">${escapeHtml(probe.binary || info.binary || key)}</div>
+          </div>
+          <span class="badge ${canon.badgeCls} text-[10px] font-mono flex-shrink-0">${escapeHtml(canon.label)}</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 text-[11px] bg-bg-elevated p-2 rounded-lg border border-border/70">
+          <div class="truncate"><span class="text-fg-subtle">Version:</span> <span class="font-mono text-fg">${escapeHtml(version)}</span></div>
+          <div class="truncate"><span class="text-fg-subtle">Health:</span> <span class="font-mono text-fg">${escapeHtml(canon.health)}</span></div>
+          <div class="col-span-2 truncate"><span class="text-fg-subtle">Model:</span> <span class="font-mono text-primary">${escapeHtml(model)}</span></div>
+          <div class="col-span-2 truncate"><span class="text-fg-subtle">Current:</span> <span class="text-fg">${escapeHtml(currentTaskText)}</span></div>
+          <div class="col-span-2 truncate"><span class="text-fg-subtle">Last Activity:</span> <span class="font-mono text-fg-muted">${escapeHtml(lastActivity)}</span></div>
+        </div>
+
+        <p class="text-[11px] text-fg-muted break-words">${escapeHtml(detail)}</p>
+        <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-fg-subtle pt-1 border-t border-border/60">
+          <span>${info.pid ? `PID ${info.pid}` : 'Credentials Redacted'}</span>
+          <a href="/live-workspace/${encodeURIComponent(agentState.project)}?tab=chat" class="text-primary hover:underline">Open Chat &rarr;</a>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function getAgentRuntimeInfo(agent) {
+  const runnerCurr = agentState.runner?.current_task;
+  const runningList = agentState.runner?.running_executions || [];
+  const wsAgent = agentState.liveWorkspaceAgents[agent.id];
+  const runningExec = runningList.find(r => r.agent_id === agent.id) || (runnerCurr && runnerCurr.agent_id === agent.id ? runnerCurr : null);
+  const lastExec = agentState.projectExecutions.find(ex => ex.agent_id === agent.id);
+  const lastEvent = wsAgent?.last_event || [...agentState.projectEvents].reverse().find(ev => ev.agent_id === agent.id) || null;
+  const enabled = Number(agent.enabled) === 1;
+
+  if (!enabled) {
+    return { state: 'offline', badgeCls: 'badge-neutral', label: 'OFFLINE', detail: 'Agent disabled by toggle', currentTask: null, lastEvent, lastExec };
+  }
+  if (lastExec && lastExec.status === 'failed' && !runningExec) {
+    return { state: 'error', badgeCls: 'badge-error', label: 'ERROR', detail: `Last task #${lastExec.task_id} failed`, currentTask: null, lastEvent, lastExec };
+  }
+  if (runningExec) {
+    return {
+      state: 'busy',
+      badgeCls: 'badge-primary',
+      label: 'BUSY',
+      detail: `Running task #${runningExec.task_id} (${runningExec.project || agentState.project})`,
+      currentTask: runningExec,
+      lastEvent,
+      lastExec
+    };
+  }
+  const live = wsAgent?.live_status;
+  if (live && ['working', 'planning', 'testing'].includes(live.status)) {
+    return {
+      state: 'busy',
+      badgeCls: 'badge-primary',
+      label: String(live.status).toUpperCase(),
+      detail: live.detail || 'Active in workspace',
+      currentTask: wsAgent.current_task || null,
+      lastEvent,
+      lastExec
+    };
+  }
+  const assign = agentState.assignments[agent.id];
+  if (!assign?.provider_id) {
+    return { state: 'unknown', badgeCls: 'badge-warning', label: 'UNKNOWN', detail: 'Assign provider to dispatch tasks', currentTask: null, lastEvent, lastExec };
+  }
+  return { state: 'idle', badgeCls: 'badge-success', label: 'ONLINE · IDLE', detail: lastEvent ? `Last: ${lastEvent.event_type}` : 'Ready for tasks', currentTask: null, lastEvent, lastExec };
+}
+
 function updateCounts() {
-  const active = agentState.agents.filter(a => Number(a.enabled) === 1).length;
-  document.getElementById('activeAgentCount').textContent = `${active} Active`;
-  document.getElementById('totalAgentCount').textContent = `${agentState.agents.length} Total`;
-  document.getElementById('agentCountBadge').textContent = agentState.agents.length;
+  const enabled = agentState.agents.filter(a => Number(a.enabled) === 1).length;
+  const busyCount = agentState.agents.filter(a => getAgentRuntimeInfo(a).state === 'busy').length;
+  const idleCount = Math.max(0, enabled - busyCount);
+
+  document.getElementById('activeAgentCount').textContent = `${enabled} / ${agentState.agents.length}`;
+  document.getElementById('totalAgentCount').textContent = `${agentState.agents.filter(a => !SYSTEM_AGENT_IDS.has(String(a.id).toLowerCase())).length} custom · ${agentState.agents.filter(a => SYSTEM_AGENT_IDS.has(String(a.id).toLowerCase())).length} system`;
+  document.getElementById('busyAgentCount').textContent = String(busyCount);
+  document.getElementById('busyAgentBadge').textContent = String(busyCount);
+  document.getElementById('idleAgentCount').textContent = `${idleCount} idle & ready`;
+  document.getElementById('agentCountBadge').textContent = String(agentState.agents.length);
+
+  const r = agentState.runner;
+  const rBadge = document.getElementById('runnerLiveBadge');
+  const rText = document.getElementById('runnerSummaryText');
+  const rQueue = document.getElementById('runnerQueueText');
+  if (r) {
+    rBadge.className = `badge ${r.running ? 'badge-success' : 'badge-neutral'} text-[10px]`;
+    rBadge.textContent = r.running ? 'Active' : 'Standby';
+    rText.textContent = r.current_task ? `Task #${r.current_task.task_id} · ${r.current_task.agent_id}` : (r.running ? 'Listening for tasks' : 'Runner standby');
+    rQueue.textContent = `Queue: ${r.queue_size || 0} · Running: ${(r.running_executions || []).length}`;
+  } else {
+    rBadge.className = 'badge badge-warning text-[10px]';
+    rBadge.textContent = 'Unknown';
+    rText.textContent = 'Runner unavailable';
+  }
 }
 
 function renderAgentGrid() {
   const grid = document.getElementById('agentGrid');
   if (!grid) return;
 
+  const q = (document.getElementById('agentSearchInput')?.value || '').trim().toLowerCase();
+  const filter = document.getElementById('agentStatusFilter')?.value || 'all';
+
+  const filtered = agentState.agents.filter(agent => {
+    const enabled = Number(agent.enabled) === 1;
+    const isSystem = SYSTEM_AGENT_IDS.has(String(agent.id).toLowerCase());
+    const rt = getAgentRuntimeInfo(agent);
+    const assign = agentState.assignments[agent.id];
+
+    if (filter === 'busy' && rt.state !== 'busy') return false;
+    if (filter === 'idle' && (rt.state !== 'idle' || !enabled)) return false;
+    if (filter === 'enabled' && !enabled) return false;
+    if (filter === 'disabled' && enabled) return false;
+    if (filter === 'custom' && isSystem) return false;
+    if (filter === 'system' && !isSystem) return false;
+
+    if (q) {
+      const hay = `${agent.id} ${agent.name} ${agent.role} ${agent.model || ''} ${assign?.provider_id || ''} ${assign?.model || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
   if (agentState.agents.length === 0) {
-    grid.innerHTML = `
-      <div class="col-span-full empty-state">
-        <p class="empty-state-title">No agents found</p>
-        <p class="empty-state-description mb-0">Agents are initialized automatically by the backend.</p>
-      </div>
-    `;
+    grid.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+      kind: 'empty',
+      title: 'No agents configured',
+      detail: 'Create a custom agent to start orchestrating tasks.',
+      retryOnClick: 'openCreateAgentModal()',
+      retryLabel: 'New Agent'
+    })}</div>`;
     return;
   }
 
-  grid.innerHTML = agentState.agents.map(agent => {
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+      kind: 'empty',
+      title: 'No agents match filter',
+      detail: 'Try clearing your search or switching the status filter.'
+    })}</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(agent => {
     const enabled = Number(agent.enabled) === 1;
+    const isSystem = SYSTEM_AGENT_IDS.has(String(agent.id).toLowerCase());
     const assign = agentState.assignments[agent.id];
     const providerLabel = assign?.provider_id || 'Unassigned';
     const modelLabel = assign?.model || agent.model || 'Default';
+    const rt = getAgentRuntimeInfo(agent);
+    const invitedInProject = Boolean(agentState.liveWorkspaceAgents[agent.id]);
 
     return `
-      <article class="card p-4 flex flex-col gap-3.5">
+      <article class="card p-3.5 flex flex-col gap-3">
         <div class="flex items-start justify-between gap-2">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-10 h-10 rounded-lg bg-primary-subtle border border-primary-border flex items-center justify-center text-primary font-display font-bold flex-shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-lg bg-primary-subtle border border-primary-border flex items-center justify-center text-primary font-display font-semibold flex-shrink-0 relative">
               ${escapeHtml((agent.name || 'A').slice(0, 2).toUpperCase())}
+              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-bg-elevated ${rt.state === 'busy' ? 'bg-primary animate-pulse' : enabled ? 'bg-success' : 'bg-fg-subtle'}"></span>
             </div>
             <div class="min-w-0">
-              <h3 class="text-base font-semibold text-fg truncate">${escapeHtml(agent.name)}</h3>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h3 class="text-sm font-semibold text-fg truncate">${escapeHtml(agent.name)}</h3>
+                <span class="badge ${rt.badgeCls} text-[10px] font-mono">${escapeHtml(rt.label)}</span>
+              </div>
               <p class="text-xs text-fg-muted truncate">${escapeHtml(agent.role)}</p>
             </div>
           </div>
-          <button type="button" class="btn btn-ghost btn-icon btn-sm flex-shrink-0" onclick="openAgentModal('${escapeHtml(agent.id)}')" aria-label="Configure ${escapeHtml(agent.name)}" title="Configure">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          </button>
+          <span class="badge ${isSystem ? 'badge-neutral' : 'badge-primary'} text-[10px] flex-shrink-0">${isSystem ? 'System' : 'Custom'}</span>
         </div>
 
-        <div class="space-y-2 text-xs">
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border">
-            <span class="text-fg-muted">Provider</span>
-            <span class="font-mono text-fg truncate">${escapeHtml(providerLabel)}</span>
+        <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Runtime</span>
+            <span class="font-mono text-fg truncate">${escapeHtml(rt.detail)}</span>
           </div>
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border">
-            <span class="text-fg-muted">Model</span>
+          ${rt.currentTask ? `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-fg-subtle">Current Task</span>
+              <a href="/task-execution" class="font-mono text-primary hover:underline truncate">#${rt.currentTask.task_id}</a>
+            </div>
+          ` : ''}
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Provider</span>
+            <span class="font-mono ${assign?.provider_id ? 'text-fg' : 'text-warning-fg'} truncate">${escapeHtml(providerLabel)}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Model</span>
             <span class="font-mono text-primary truncate">${escapeHtml(modelLabel)}</span>
           </div>
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border">
-            <span class="text-fg-muted">Temp / Tokens</span>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Temp · Tokens</span>
             <span class="font-mono text-fg">${Number(agent.temperature ?? 0.7).toFixed(1)} · ${agent.max_tokens ?? 4096}</span>
           </div>
         </div>
 
-        <div class="flex items-center justify-between pt-2 border-t border-border">
-          <span class="text-xs ${enabled ? 'text-success' : 'text-fg-subtle'} font-medium">${enabled ? 'Enabled' : 'Disabled'}</span>
-          <button type="button" role="switch" aria-checked="${enabled}" class="switch" onclick="toggleAgentActive('${escapeHtml(agent.id)}')" aria-label="Toggle ${escapeHtml(agent.name)}">
-            <span class="switch-thumb"></span>
-          </button>
+        <div class="flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-border">
+          <div class="flex items-center gap-1 flex-wrap">
+            <button type="button" class="btn btn-primary btn-sm px-2" data-agent-action="detail" data-agent-id="${escapeHtml(agent.id)}" title="Inspect profile &amp; assign task">Inspect</button>
+            <button type="button" class="btn btn-secondary btn-sm px-2" data-agent-action="edit" data-agent-id="${escapeHtml(agent.id)}" title="Configure agent">Edit</button>
+            <button type="button" class="btn btn-ghost btn-sm px-2" data-agent-action="duplicate" data-agent-id="${escapeHtml(agent.id)}" title="Duplicate as custom agent">Clone</button>
+            <button type="button" class="btn btn-ghost btn-sm px-2" data-agent-action="logs" data-agent-id="${escapeHtml(agent.id)}" title="Inspect live logs">Logs</button>
+            ${!isSystem ? `<button type="button" class="btn btn-ghost btn-sm px-2 text-error" data-agent-action="delete" data-agent-id="${escapeHtml(agent.id)}" title="Delete custom agent">Del</button>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${invitedInProject ? '<span class="text-[10px] font-mono text-primary">Crew</span>' : ''}
+            <button type="button" role="switch" aria-checked="${enabled}" class="switch" data-agent-action="toggle" data-agent-id="${escapeHtml(agent.id)}" aria-label="Toggle ${escapeHtml(agent.name)}">
+              <span class="switch-thumb"></span>
+            </button>
+          </div>
         </div>
       </article>
     `;
   }).join('');
+
+  grid.querySelectorAll('button[data-agent-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.agentAction;
+      const id = btn.dataset.agentId;
+      if (action === 'detail') openAgentDetailModal(id);
+      else if (action === 'edit') openAgentModal(id);
+      else if (action === 'duplicate') openDuplicateAgentModal(id);
+      else if (action === 'logs') openAgentLogsModal(id);
+      else if (action === 'delete') openDeleteAgentModal(id);
+      else if (action === 'toggle') toggleAgentActive(id);
+    });
+  });
+}
+
+function closeAgentDetailModal() {
+  document.getElementById('agentDetailModal')?.classList.remove('open');
+}
+
+function openAgentDetailModal(agentId) {
+  const agent = agentState.agents.find(a => a.id === agentId);
+  if (!agent) return;
+  const rt = getAgentRuntimeInfo(agent);
+  const assign = agentState.assignments[agent.id] || {};
+  const recentEvs = [...agentState.projectEvents].filter(ev => ev.agent_id === agentId).slice(-6).reverse();
+  const titleEl = document.getElementById('agentDetailTitle');
+  const subEl = document.getElementById('agentDetailSubtitle');
+  const bodyEl = document.getElementById('agentDetailBody');
+  if (titleEl) titleEl.textContent = `${agent.name} (${agent.role})`;
+  if (subEl) subEl.textContent = `ID: ${agent.id} · Scope: ${agentState.project}`;
+
+  const statusHtml = window.AI_TEAM?.renderStatusBadge
+    ? window.AI_TEAM.renderStatusBadge(rt.state, rt.label)
+    : `<span class="badge ${rt.badgeCls}">${escapeHtml(rt.label)}</span>`;
+
+  bodyEl.innerHTML = `
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-fg">Availability &amp; Health</span>
+          ${statusHtml}
+        </div>
+        <div class="text-fg-muted">${escapeHtml(rt.detail)}</div>
+        <div class="font-mono text-[11px] text-fg-subtle">Provider: ${escapeHtml(assign.provider_id || 'Unassigned')} · Model: ${escapeHtml(assign.model || agent.model || 'Default')}</div>
+        <div class="font-mono text-[11px] text-fg-subtle">Temp: ${Number(agent.temperature ?? 0.7).toFixed(1)} · Max Tokens: ${agent.max_tokens ?? 4096}</div>
+      </div>
+
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border space-y-1.5">
+        <div class="font-semibold text-fg">Capability Profile</div>
+        <p class="text-fg-muted break-words">${escapeHtml(agent.system_prompt || 'Uses role default engineering system prompt.')}</p>
+      </div>
+    </div>
+
+    <form class="p-3 rounded-lg border border-border bg-bg space-y-2.5" onsubmit="assignTaskFromDetail(event, '${escapeHtml(agent.id)}')">
+      <div class="font-semibold text-fg">Assign &amp; Dispatch Task in ${escapeHtml(agentState.project)}</div>
+      <textarea id="agentAssignTaskPrompt" rows="2" class="form-input text-xs" placeholder="Describe task for ${escapeHtml(agent.name)}..." required></textarea>
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <label class="inline-flex items-center gap-1.5 text-fg-muted cursor-pointer">
+          <input type="checkbox" id="agentAssignAutoStart" checked class="w-4 h-4 accent-primary-solid">
+          <span>Immediately start execution if provider is ready</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Assign Task</button>
+      </div>
+    </form>
+
+    <div class="space-y-1.5">
+      <div class="font-semibold text-fg">Recent Activity in ${escapeHtml(agentState.project)}</div>
+      ${recentEvs.length ? recentEvs.map(ev => `
+        <div class="px-2.5 py-1.5 rounded border border-border bg-bg font-mono text-[11px] flex items-center justify-between gap-2">
+          <span class="truncate text-fg">${escapeHtml(ev.event_type)}</span>
+          <span class="text-fg-subtle flex-shrink-0">${escapeHtml(ev.created || '')}</span>
+        </div>
+      `).join('') : '<div class="text-fg-subtle">No recent project events recorded for this agent.</div>'}
+    </div>
+  `;
+  document.getElementById('agentDetailModal').classList.add('open');
+}
+
+async function assignTaskFromDetail(e, agentId) {
+  e.preventDefault();
+  const prompt = (document.getElementById('agentAssignTaskPrompt')?.value || '').trim();
+  const autoStart = Boolean(document.getElementById('agentAssignAutoStart')?.checked);
+  if (!prompt) return;
+  try {
+    const createRes = await fetch('/api/task', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: agentState.project || 'General', task: prompt })
+    });
+    const created = await createRes.json().catch(() => ({}));
+    if (!createRes.ok) throw new Error(created.error || 'Failed to create task');
+
+    if (autoStart) {
+      const tasksRes = await fetch('/api/tasks');
+      const allTasks = await tasksRes.json().catch(() => []);
+      const matched = (Array.isArray(allTasks) ? allTasks : []).find(t => t.project === (agentState.project || 'General') && String(t.task).trim() === prompt);
+      if (matched) {
+        const startRes = await fetch(`/api/live-workspace/task/${matched.id}/start?project=${encodeURIComponent(agentState.project || 'General')}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agent_id: agentId })
+        });
+        if (!startRes.ok) {
+          const sd = await startRes.json().catch(() => ({}));
+          window.AI_TEAM.showToast(`Task queued (#${matched.id}); dispatch note: ${sd.error || startRes.status}`, 'warning');
+          closeAgentDetailModal();
+          refreshAllAgentsDashboard(false);
+          return;
+        }
+      }
+    }
+    window.AI_TEAM.showToast(`Task assigned to @${agentId}`, 'success');
+    closeAgentDetailModal();
+    refreshAllAgentsDashboard(false);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Task assignment failed', 'error');
+  }
 }
 
 async function toggleAgentActive(agentId) {
@@ -252,12 +964,15 @@ async function toggleAgentActive(agentId) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: agentId })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Toggle failed');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const cls = window.AI_TEAM.classifyApiFailure(null, res.status, data);
+      throw new Error(cls.detail);
+    }
     const agent = agentState.agents.find(a => a.id === agentId);
     if (agent) agent.enabled = data.enabled;
-    renderAgentGrid();
     updateCounts();
+    renderAgentGrid();
     window.AI_TEAM.showToast(`${agent?.name || agentId} ${data.enabled ? 'enabled' : 'disabled'}`, 'success');
   } catch (e) {
     window.AI_TEAM.showToast(e.message || 'Failed to toggle agent', 'error');
@@ -280,16 +995,75 @@ async function loadModelSuggestions(providerId) {
   } catch {}
 }
 
+function openCreateAgentModal(prefill = null) {
+  agentState.editingAgent = null;
+  document.getElementById('agentForm').reset();
+  document.getElementById('agentMode').value = 'create';
+  document.getElementById('agentModalTitle').textContent = prefill ? `Duplicate ${prefill.sourceName}` : 'New Custom Agent';
+  document.getElementById('saveAgentBtnLabel').textContent = prefill ? 'Create Duplicate' : 'Create Agent';
+  document.getElementById('agentEditIdentity').classList.add('hidden');
+  document.getElementById('agentEditEnabledWrap').classList.add('hidden');
+  document.getElementById('agentCreateIdGroup').classList.remove('hidden');
+
+  const idInput = document.getElementById('agentIdInput');
+  idInput.required = true;
+  idInput.value = prefill?.id || '';
+  document.getElementById('agentNameInput').value = prefill?.name || '';
+  document.getElementById('agentRoleInput').value = prefill?.role || '';
+  document.getElementById('agentProvider').value = prefill?.provider_id || '';
+  document.getElementById('agentModel').value = prefill?.model || '';
+  document.getElementById('agentTemperature').value = prefill?.temperature ?? 0.7;
+  document.getElementById('temperatureValue').textContent = Number(prefill?.temperature ?? 0.7).toFixed(1);
+  document.getElementById('agentMaxTokens').value = prefill?.max_tokens ?? 4096;
+  document.getElementById('agentModelSuggestions').innerHTML = '';
+  if (prefill?.provider_id) loadModelSuggestions(prefill.provider_id);
+
+  document.getElementById('agentModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  idInput.focus();
+}
+
+function openDuplicateAgentModal(agentId) {
+  const agent = agentState.agents.find(a => a.id === agentId);
+  if (!agent) return;
+  const assign = agentState.assignments[agent.id];
+  let candidateId = `${agent.id}_copy`.replace(/[^a-z0-9_-]/g, '_');
+  let counter = 2;
+  const existingIds = new Set(agentState.agents.map(a => a.id));
+  while (existingIds.has(candidateId)) {
+    candidateId = `${agent.id}_v${counter++}`;
+  }
+  openCreateAgentModal({
+    sourceName: agent.name,
+    id: candidateId,
+    name: `${agent.name} Copy`,
+    role: agent.role || '',
+    provider_id: assign?.provider_id || '',
+    model: assign?.model || agent.model || '',
+    temperature: agent.temperature ?? 0.7,
+    max_tokens: agent.max_tokens ?? 4096
+  });
+}
+
 function openAgentModal(agentId) {
   const agent = agentState.agents.find(a => a.id === agentId);
   if (!agent) return;
   agentState.editingAgent = agent;
   const assign = agentState.assignments[agent.id];
 
-  document.getElementById('agentId').value = agent.id;
+  document.getElementById('agentMode').value = 'edit';
+  document.getElementById('agentModalTitle').textContent = 'Configure Agent';
+  document.getElementById('saveAgentBtnLabel').textContent = 'Save Changes';
+  document.getElementById('agentEditIdentity').classList.remove('hidden');
+  document.getElementById('agentEditEnabledWrap').classList.remove('hidden');
+  document.getElementById('agentCreateIdGroup').classList.add('hidden');
+  document.getElementById('agentIdInput').required = false;
+
   document.getElementById('agentDisplayName').textContent = agent.name;
   document.getElementById('agentDisplayRole').textContent = agent.role;
   document.getElementById('agentDisplayId').textContent = agent.id;
+  document.getElementById('agentNameInput').value = agent.name || '';
+  document.getElementById('agentRoleInput').value = agent.role || '';
 
   const providerId = assign?.provider_id || '';
   document.getElementById('agentProvider').value = providerId;
@@ -297,6 +1071,7 @@ function openAgentModal(agentId) {
   document.getElementById('agentTemperature').value = agent.temperature ?? 0.7;
   document.getElementById('temperatureValue').textContent = Number(agent.temperature ?? 0.7).toFixed(1);
   document.getElementById('agentMaxTokens').value = agent.max_tokens ?? 4096;
+  document.getElementById('agentEnabledCheckbox').checked = Number(agent.enabled) === 1;
 
   loadModelSuggestions(providerId);
 
@@ -310,7 +1085,165 @@ function closeAgentModal() {
   agentState.editingAgent = null;
 }
 
+async function openAgentLogsModal(agentId) {
+  const agent = agentState.agents.find(a => a.id === agentId);
+  if (!agent) return;
+  agentState.logsAgentId = agentId;
+  document.getElementById('agentLogsTitle').textContent = `${agent.name} · Execution & Event Logs`;
+  document.getElementById('agentLogsSubtitle').textContent = `Agent ID: ${agent.id} · Project scope: ${agentState.project}`;
+  const body = document.getElementById('agentLogsBody');
+  body.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading agent logs...' });
+  document.getElementById('agentLogsModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  await refreshAgentLogsModal();
+}
+
+async function refreshAgentLogsModal() {
+  const agentId = agentState.logsAgentId;
+  if (!agentId) return;
+  const agent = agentState.agents.find(a => a.id === agentId);
+  const body = document.getElementById('agentLogsBody');
+  const proj = encodeURIComponent(agentState.project);
+
+  try {
+    const [evRes, execRes, tlRes] = await Promise.all([
+      fetch(`/api/live-workspace/events?project=${proj}&limit=150`),
+      fetch(`/api/live-workspace/task-executions?project=${proj}&limit=50`),
+      fetch(`/api/timeline?project=${proj}&limit=100`)
+    ]);
+    if (!evRes.ok && !execRes.ok) {
+      throw new Error(`Logs API error (HTTP ${evRes.status})`);
+    }
+    const evData = evRes.ok ? await evRes.json().catch(() => ({})) : {};
+    const execData = execRes.ok ? await execRes.json().catch(() => ({})) : {};
+    const tlData = tlRes.ok ? await tlRes.json().catch(() => ({})) : {};
+
+    const events = (evData.events || []).filter(e => e.agent_id === agentId).slice().reverse();
+    const execs = (execData.executions || []).filter(e => e.agent_id === agentId);
+    const tl = (tlData.events || []).filter(e => {
+      const text = `${e.title || ''} ${e.detail || ''}`.toLowerCase();
+      return text.includes(agentId.toLowerCase()) || (agent?.name && text.includes(agent.name.toLowerCase()));
+    });
+
+    if (!events.length && !execs.length && !tl.length) {
+      body.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: 'empty',
+        title: `No logs recorded for ${agent?.name || agentId}`,
+        detail: `No executions, workspace events, or timeline entries matched this agent in project "${agentState.project}".`,
+        ctaHref: `/live-workspace/${encodeURIComponent(agentState.project)}`,
+        ctaLabel: 'Open Workspace'
+      });
+      return;
+    }
+
+    body.innerHTML = `
+      ${execs.length ? `
+      <div class="space-y-2">
+        <div class="text-xs font-medium text-fg-muted">Task executions (${execs.length})</div>
+        <div class="space-y-2 max-h-48 overflow-y-auto">
+          ${execs.map(ex => `
+            <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border text-xs space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-fg">Task #${ex.task_id} · Exec #${ex.id}</span>
+                <span class="badge ${ex.status === 'completed' ? 'badge-success' : ex.status === 'failed' || ex.status === 'cancelled' ? 'badge-error' : 'badge-primary'} text-[10px]">${escapeHtml(ex.status)}</span>
+              </div>
+              <div class="text-[11px] font-mono text-fg-subtle">${escapeHtml(ex.started || '')}${ex.completed ? ` → ${escapeHtml(ex.completed)}` : ''}</div>
+              ${ex.error ? `<div class="text-error-fg font-mono break-words">${escapeHtml(ex.error)}</div>` : ''}
+              ${ex.output ? `<pre class="p-2 rounded bg-bg border border-border text-[11px] overflow-x-auto max-h-24">${escapeHtml(String(ex.output).slice(0, 600))}</pre>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>` : ''}
+      ${events.length ? `
+      <div class="space-y-2">
+        <div class="text-xs font-medium text-fg-muted">Agent events (${events.length})</div>
+        <div class="space-y-1.5 max-h-56 overflow-y-auto">
+          ${events.map(ev => `
+            <div class="p-2 rounded-lg bg-bg-tertiary border border-border text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-primary">${escapeHtml(ev.event_type)}</span>
+                <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(ev.created || '')}</span>
+              </div>
+              <div class="text-[11px] font-mono text-fg-muted mt-1 break-words">${escapeHtml(JSON.stringify(ev.payload || {}))}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>` : ''}
+      ${tl.length ? `
+      <div class="space-y-2">
+        <div class="text-xs font-medium text-fg-muted">Timeline mentions (${tl.length})</div>
+        <div class="space-y-1.5 max-h-40 overflow-y-auto">
+          ${tl.map(ev => `
+            <div class="p-2 rounded-lg bg-bg-tertiary border border-border text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-fg">${escapeHtml(ev.title)}</span>
+                <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(ev.created || '')}</span>
+              </div>
+              <div class="text-fg-muted mt-0.5 break-words">${escapeHtml(ev.detail || '')}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>` : ''}
+    `;
+  } catch (err) {
+    const cls = window.AI_TEAM.classifyApiFailure(err, 0, {});
+    body.innerHTML = window.AI_TEAM.renderStateBox({
+      kind: cls.kind,
+      title: cls.title,
+      detail: cls.detail,
+      retryOnClick: 'refreshAgentLogsModal()'
+    });
+  }
+}
+
+function closeAgentLogsModal() {
+  document.getElementById('agentLogsModal').classList.remove('open');
+  document.body.style.overflow = '';
+  agentState.logsAgentId = null;
+}
+
+function openDeleteAgentModal(agentId) {
+  const agent = agentState.agents.find(a => a.id === agentId);
+  if (!agent) return;
+  agentState.pendingDeleteId = agent.id;
+  document.getElementById('deleteAgentLabel').textContent = `${agent.name} (${agent.id})`;
+  document.getElementById('deleteAgentModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDeleteAgentModal() {
+  document.getElementById('deleteAgentModal').classList.remove('open');
+  document.body.style.overflow = '';
+  agentState.pendingDeleteId = null;
+}
+
+async function confirmDeleteAgent() {
+  const id = agentState.pendingDeleteId;
+  if (!id) return;
+  const btn = document.getElementById('confirmDeleteAgentBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/agents/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to delete agent');
+    closeDeleteAgentModal();
+    await refreshAllAgentsDashboard(false);
+    window.AI_TEAM.showToast(data.message || `Deleted agent ${id}`, 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Delete failed', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function setupListeners() {
+  document.getElementById('agentScopeProject').addEventListener('change', (e) => {
+    agentState.project = e.target.value || 'General';
+    loadAgentsAndRuntime(false);
+  });
+
+  document.getElementById('refreshAgentLogsBtn').addEventListener('click', refreshAgentLogsModal);
+
   document.getElementById('agentTemperature').addEventListener('input', (e) => {
     document.getElementById('temperatureValue').textContent = parseFloat(e.target.value).toFixed(1);
   });
@@ -322,29 +1255,57 @@ function setupListeners() {
   document.getElementById('agentModal').addEventListener('click', (e) => {
     if (e.target.id === 'agentModal') closeAgentModal();
   });
+  document.getElementById('agentLogsModal').addEventListener('click', (e) => {
+    if (e.target.id === 'agentLogsModal') closeAgentLogsModal();
+  });
+  document.getElementById('deleteAgentModal').addEventListener('click', (e) => {
+    if (e.target.id === 'deleteAgentModal') closeDeleteAgentModal();
+  });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.getElementById('agentModal').classList.contains('open')) {
+    if (e.key === 'Escape') {
       closeAgentModal();
+      closeAgentLogsModal();
+      closeDeleteAgentModal();
     }
   });
 
   document.getElementById('agentForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const id = document.getElementById('agentId').value;
+    const mode = document.getElementById('agentMode').value;
+    const isCreate = mode === 'create';
+    const id = isCreate
+      ? document.getElementById('agentIdInput').value.trim().toLowerCase()
+      : (agentState.editingAgent?.id || '');
+    const name = document.getElementById('agentNameInput').value.trim();
+    const role = document.getElementById('agentRoleInput').value.trim();
     const providerId = document.getElementById('agentProvider').value;
     const model = document.getElementById('agentModel').value.trim();
     const temperature = parseFloat(document.getElementById('agentTemperature').value);
     const maxTokens = parseInt(document.getElementById('agentMaxTokens').value, 10);
+    const enabled = document.getElementById('agentEnabledCheckbox').checked;
+
+    const saveBtn = document.getElementById('saveAgentBtn');
+    saveBtn.disabled = true;
 
     try {
-      const modelRes = await fetch('/api/agents/update-model', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, model, temperature, max_tokens: maxTokens })
-      });
-      const modelData = await modelRes.json();
-      if (!modelRes.ok) throw new Error(modelData.error || 'Failed to update model settings');
+      if (isCreate) {
+        const createRes = await fetch('/api/agents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, name, role, model, temperature, max_tokens: maxTokens })
+        });
+        const createData = await createRes.json().catch(() => ({}));
+        if (!createRes.ok) throw new Error(createData.error || 'Failed to create agent');
+      } else {
+        const updateRes = await fetch(`/api/agents/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, role, model, temperature, max_tokens: maxTokens, enabled })
+        });
+        const updateData = await updateRes.json().catch(() => ({}));
+        if (!updateRes.ok) throw new Error(updateData.error || 'Failed to update agent');
+      }
 
       if (providerId) {
         const assignRes = await fetch(`/api/agents/${encodeURIComponent(id)}/provider`, {
@@ -352,17 +1313,20 @@ function setupListeners() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ provider_id: providerId, model })
         });
-        const assignData = await assignRes.json();
+        const assignData = await assignRes.json().catch(() => ({}));
         if (!assignRes.ok) throw new Error(assignData.error || 'Failed to assign provider');
-      } else if (agentState.assignments[id]) {
-        await fetch(`/api/agents/${encodeURIComponent(id)}/provider`, { method: 'DELETE' });
+      } else if (!isCreate && agentState.assignments[id]) {
+        const rmRes = await fetch(`/api/agents/${encodeURIComponent(id)}/provider`, { method: 'DELETE' });
+        if (!rmRes.ok) throw new Error('Failed to remove provider assignment');
       }
 
-      await Promise.all([loadAssignments(), loadAgents()]);
+      await refreshAllAgentsDashboard(false);
       closeAgentModal();
-      window.AI_TEAM.showToast('Agent configuration saved', 'success');
+      window.AI_TEAM.showToast(isCreate ? `Agent "${name}" created` : 'Agent configuration saved', 'success');
     } catch (err) {
       window.AI_TEAM.showToast(err.message || 'Save failed', 'error');
+    } finally {
+      saveBtn.disabled = false;
     }
   });
 }

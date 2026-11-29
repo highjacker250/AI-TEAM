@@ -1,203 +1,683 @@
 {% extends "base.html" %}
+{% from "partials/aria_mascot.html" import render_aria %}
 
-{% block title %}Pipeline Initialization — AI-TEAM{% endblock %}
+{% block title %}New Project Flow — AI-TEAM{% endblock %}
+
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ New Project Flow</span>
+{% endblock %}
 
 {% block content %}
-<div class="flex flex-col gap-6">
+<div class="flex flex-col gap-5 max-w-6xl mx-auto">
   <!-- Header -->
-  <div class="page-header mb-0">
-    <div class="page-header-row">
-      <div>
-        <h1 class="page-title">Pipeline Initialization</h1>
-        <p class="page-description">Define project specification, allocate agents, and create tasks in the backend.</p>
+  <div class="hud-stage p-4 sm:p-5 mb-0">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-center gap-4 min-w-0">
+        {{ render_aria(uid='onboarding', size_class='w-16 h-18 hidden sm:flex flex-shrink-0', show_particles=false) }}
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="hud-chip">Sector 02 // Mission Init</span>
+          </div>
+          <h1 class="page-title">New Project Flow</h1>
+          <p class="page-description">Guided pipeline from Idea &rarr; Requirements &rarr; Architecture Blueprint &rarr; Task Board using live backend endpoints.</p>
+        </div>
       </div>
-      <button id="launchPipelineBtn" type="button" class="btn btn-primary btn-sm" onclick="launchPipelineHandler()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <span>Initialize Pipeline</span>
-      </button>
+      <a href="/projects" class="btn btn-secondary btn-sm flex-shrink-0 self-start sm:self-auto">Browse Projects</a>
     </div>
   </div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-    <!-- Left: Identity & Specification -->
-    <div class="lg:col-span-7 flex flex-col gap-5">
-      <section class="card p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-fg">Project Identity</h2>
-          <span class="badge badge-primary">Required</span>
-        </div>
-        <div>
-          <label for="projectName" class="form-label">Project Name</label>
-          <input type="text" id="projectName" class="form-input" placeholder="e.g., workspace-v3" maxlength="64">
-        </div>
-        <div>
-          <label for="projectSpecText" class="form-label">Task Specification</label>
-          <textarea id="projectSpecText" class="form-input form-textarea" rows="5" placeholder="Describe the implementation tasks for the allocated agents..."></textarea>
-        </div>
-        <div>
-          <label for="specFileInput" class="form-label">Optional Spec Files (.md, .txt, .json)</label>
-          <input type="file" id="specFileInput" class="form-input" accept=".md,.txt,.json,.yaml,.yml" multiple>
-          <div id="specFileList" class="mt-2 space-y-1.5 text-xs text-fg-muted"></div>
-        </div>
-      </section>
+  <!-- Stepper Bar -->
+  <nav aria-label="New project steps" class="card p-2 sm:p-3">
+    <ol class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="wizardStepper">
+      <li>
+        <button type="button" data-step="1" onclick="goStep(1)" class="step-pill w-full min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 border-primary bg-primary-subtle text-fg">
+          <span class="w-6 h-6 rounded-full bg-primary text-primary-fg text-xs font-mono font-semibold tabular-nums flex items-center justify-center flex-shrink-0">1</span>
+          <span class="text-xs font-semibold truncate">Idea &amp; Stack</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" data-step="2" onclick="goStep(2)" class="step-pill w-full min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 border-border bg-bg-tertiary text-fg-muted">
+          <span class="w-6 h-6 rounded-full bg-bg-elevated border border-border text-xs font-mono font-semibold tabular-nums flex items-center justify-center flex-shrink-0">2</span>
+          <span class="text-xs font-semibold truncate">Requirements &amp; Crew</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" data-step="3" onclick="goStep(3)" class="step-pill w-full min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 border-border bg-bg-tertiary text-fg-muted">
+          <span class="w-6 h-6 rounded-full bg-bg-elevated border border-border text-xs font-mono font-semibold tabular-nums flex items-center justify-center flex-shrink-0">3</span>
+          <span class="text-xs font-semibold truncate">Blueprint</span>
+        </button>
+      </li>
+      <li>
+        <button type="button" data-step="4" onclick="goStep(4)" class="step-pill w-full min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 border-border bg-bg-tertiary text-fg-muted">
+          <span class="w-6 h-6 rounded-full bg-bg-elevated border border-border text-xs font-mono font-semibold tabular-nums flex items-center justify-center flex-shrink-0">4</span>
+          <span class="text-xs font-semibold truncate">Task Board</span>
+        </button>
+      </li>
+    </ol>
+  </nav>
+
+  <!-- STEP 1: IDEA -->
+  <section id="stepPanel1" class="card p-4 sm:p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base sm:text-lg font-display font-semibold text-fg">1. Project Idea &amp; Identity</h2>
+        <p class="text-xs text-fg-muted">Describe what you want to build and optionally consult the stack recommender.</p>
+      </div>
+      <span class="badge badge-primary">Step 1 of 4</span>
     </div>
 
-    <!-- Right: Touch-Friendly Agent Allocation -->
-    <div class="lg:col-span-5 flex flex-col gap-5">
-      <section class="card p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-fg">Available Agents</h2>
-          <span class="badge badge-neutral" id="agentCount">0</span>
-        </div>
-        <p class="text-xs text-fg-muted">Tap an agent to allocate or remove it from this pipeline.</p>
-        <div id="agentPool" class="space-y-2 max-h-72 overflow-y-auto">
-          <div class="text-xs text-fg-muted py-4 text-center">Loading agents...</div>
-        </div>
-      </section>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label for="projectName" class="form-label">Project Name *</label>
+        <input type="text" id="projectName" class="form-input" placeholder="e.g., store-platform-v1" maxlength="64">
+        <p class="text-[11px] text-fg-muted mt-1">Used as the isolated workspace folder &amp; project scope ID.</p>
+      </div>
+      <div>
+        <label for="projectTypeHint" class="form-label">Target Platform</label>
+        <select id="projectTypeHint" class="form-select">
+          <option value="">Auto-detect from idea</option>
+          <option value="web app">Web Application</option>
+          <option value="api">Backend / REST API</option>
+          <option value="mobile">Mobile App</option>
+          <option value="dashboard">Admin Dashboard</option>
+        </select>
+      </div>
+    </div>
 
-      <section class="card p-5 space-y-3">
+    <div>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+        <label for="ideaPrompt" class="form-label mb-0">Software Idea *</label>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" class="btn btn-ghost btn-sm text-xs" onclick="applyPreset('saas')">SaaS Preset</button>
+          <button type="button" class="btn btn-ghost btn-sm text-xs" onclick="applyPreset('api')">API Preset</button>
+          <button type="button" class="btn btn-ghost btn-sm text-xs" onclick="applyPreset('bot')">Automation Preset</button>
+        </div>
+      </div>
+      <textarea id="ideaPrompt" class="form-input form-textarea" rows="4" placeholder="Explain the user problem, core workflows, reference differences, and custom constraints..."></textarea>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" id="recommendStackBtn" class="btn btn-secondary btn-sm" onclick="fetchStackRecommendation()">Suggest Stack (Recommender)</button>
+      <span class="text-xs text-fg-muted">Calls real <code>POST /api/project-recommender</code> (offline heuristics).</span>
+    </div>
+    <div id="stackRecommendationBox" class="hidden"></div>
+
+    <div class="flex justify-end pt-3 border-t border-border">
+      <button type="button" class="btn btn-primary min-h-[44px]" onclick="goStep(2)">Next: Requirements &amp; Crew &rarr;</button>
+    </div>
+  </section>
+
+  <!-- STEP 2: REQUIREMENTS & AGENT CREW -->
+  <section id="stepPanel2" class="hidden card p-4 sm:p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base sm:text-lg font-display font-semibold text-fg">2. Requirements, Spec Files &amp; Crew</h2>
+        <p class="text-xs text-fg-muted">Refine acceptance criteria, attach reference files, and assign agents.</p>
+      </div>
+      <span class="badge badge-primary">Step 2 of 4</span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 space-y-4">
+        <div>
+          <label for="reqAcceptance" class="form-label">Requirements &amp; Acceptance Criteria</label>
+          <textarea id="reqAcceptance" class="form-input form-textarea" rows="5" placeholder="- Authentication &amp; role checks&#10;- Mobile responsive views (Android 360px+)&#10;- Automated tests for critical paths"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="plannerProvider" class="form-label">Planner Provider (Optional)</label>
+            <select id="plannerProvider" class="form-select">
+              <option value="">Atlas Default Assignment</option>
+            </select>
+          </div>
+          <div>
+            <label for="plannerModel" class="form-label">Planner Model Override</label>
+            <input type="text" id="plannerModel" class="form-input" placeholder="Leave blank for default">
+          </div>
+        </div>
+        <div>
+          <label for="specFileInput" class="form-label">Optional Spec Files (.md, .txt, .json, .yaml)</label>
+          <input type="file" id="specFileInput" class="form-input" accept=".md,.txt,.json,.yaml,.yml" multiple>
+          <div id="specFileList" class="mt-2 space-y-1 text-xs text-fg-muted"></div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-fg">Allocated Crew</h2>
+          <h3 class="text-sm font-semibold text-fg">Allocate Agent Crew</h3>
           <span class="badge badge-primary" id="allocatedCount">0 selected</span>
         </div>
-        <div id="allocationList" class="space-y-2 text-xs text-fg-muted">
-          <div class="py-4 text-center">No agents allocated yet.</div>
-        </div>
-      </section>
+        <div id="agentPool" class="space-y-2 max-h-80 overflow-y-auto"></div>
+      </div>
     </div>
-  </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+      <button type="button" class="btn btn-secondary min-h-[44px]" onclick="goStep(1)">&larr; Back to Idea</button>
+      <button type="button" class="btn btn-primary min-h-[44px]" onclick="goStep(3)">Next: Generate Blueprint &rarr;</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: BLUEPRINT -->
+  <section id="stepPanel3" class="hidden card p-4 sm:p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base sm:text-lg font-display font-semibold text-fg">3. Architecture Blueprint Preview</h2>
+        <p class="text-xs text-fg-muted">Calls real <code>POST /api/plan/preview</code> to generate file structure and task breakdown before writing workspace files.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="generateBlueprintBtn" class="btn btn-secondary btn-sm" onclick="generateBlueprint()">Generate Blueprint</button>
+        <span class="badge badge-primary">Step 3 of 4</span>
+      </div>
+    </div>
+
+    <div id="blueprintStatusBox"></div>
+
+    <div id="blueprintPreviewContent" class="hidden space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+          <div class="text-[11px] font-mono uppercase text-fg-muted">Project Type</div>
+          <div id="bpType" class="text-sm font-semibold text-fg mt-0.5">—</div>
+        </div>
+        <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+          <div class="text-[11px] font-mono uppercase text-fg-muted">Complexity</div>
+          <div id="bpComplexity" class="text-sm font-semibold text-fg mt-0.5">—</div>
+        </div>
+        <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+          <div class="text-[11px] font-mono uppercase text-fg-muted">Generator</div>
+          <div id="bpMeta" class="text-sm font-semibold text-primary mt-0.5">—</div>
+        </div>
+      </div>
+
+      <div class="p-4 rounded-xl bg-bg-tertiary border border-border space-y-2 text-xs">
+        <div class="font-semibold text-fg">Architecture Summary</div>
+        <p id="bpSummary" class="text-fg-muted"></p>
+        <div id="bpStack" class="flex flex-wrap gap-1.5 pt-1"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-border bg-bg-tertiary p-3 space-y-2">
+          <div class="text-xs font-semibold text-fg">Planned Files (<span id="bpFilesCount">0</span>)</div>
+          <div id="bpFilesList" class="space-y-1.5 text-xs max-h-60 overflow-y-auto"></div>
+        </div>
+        <div class="rounded-xl border border-border bg-bg-tertiary p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-fg">Tasks to Queue to Task Board (<span id="bpTasksCount">0</span>)</span>
+          </div>
+          <div class="flex gap-1.5">
+            <input type="text" id="bpCustomTaskInput" class="form-input text-xs flex-1" placeholder="Add custom task title...">
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" onclick="addCustomBlueprintTask()">+ Add</button>
+          </div>
+          <div id="bpTasksList" class="space-y-2 text-xs max-h-60 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+      <button type="button" class="btn btn-secondary min-h-[44px]" onclick="goStep(2)">&larr; Back to Requirements</button>
+      <button type="button" class="btn btn-primary min-h-[44px]" onclick="goStep(4)">Next: Confirm &amp; Queue &rarr;</button>
+    </div>
+  </section>
+
+  <!-- STEP 4: QUEUE TO TASK BOARD -->
+  <section id="stepPanel4" class="hidden card p-4 sm:p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-base sm:text-lg font-display font-semibold text-fg">4. Create Project &amp; Dispatch to Task Board</h2>
+        <p class="text-xs text-fg-muted">Creates workspace (<code>POST /api/projects</code>), invites allocated agents, uploads specs, and queues selected tasks (<code>POST /api/task</code>).</p>
+      </div>
+      <span class="badge badge-primary">Step 4 of 4</span>
+    </div>
+
+    <div class="rounded-xl border border-border bg-bg-tertiary p-4 text-xs space-y-2" id="dispatchSummary"></div>
+
+    <div id="dispatchLogBox" class="hidden"></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+      <button type="button" class="btn btn-secondary min-h-[44px]" onclick="goStep(3)">&larr; Back to Blueprint</button>
+      <button type="button" id="launchPipelineBtn" class="btn btn-primary min-h-[44px]" onclick="executeNewProjectFlow()">
+        Create Project &amp; Queue Tasks
+      </button>
+    </div>
+  </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-const pipelineState = { agents: [], allocatedIds: new Set(), specTextFromFile: '' };
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const wizardState = {
+  step: 1,
+  agents: [],
+  cliStatuses: {},
+  allocatedIds: new Set(),
+  specTextFromFile: '',
+  blueprint: null,
+  plannedTasks: [],
+  existingProjects: ['General']
+};
+
+const IDEA_PRESETS = {
+  saas: {
+    name: 'saas-workspace',
+    prompt: 'Build a multi-tenant web SaaS application with user authentication, project workspaces, role permissions, billing webhooks, and automated regression tests.'
+  },
+  api: {
+    name: 'fastapi-service',
+    prompt: 'Build a FastAPI REST backend with SQLite/PostgreSQL schema migrations, structured JSON error contracts, rate limiting, health check endpoint, and pytest coverage.'
+  },
+  bot: {
+    name: 'ops-automation-bot',
+    prompt: 'Build a Python CLI + webhook automation worker that monitors repository events, runs validation checks safely, and posts verified audit summaries.'
+  }
+};
 
 document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('specFileInput').addEventListener('change', (e) => {
     const files = Array.from(e.target.files || []);
-    document.getElementById('specFileList').innerHTML = files.map(f => `<div class="font-mono">${escapeHtml(f.name)} (${f.size} B)</div>`).join('');
+    document.getElementById('specFileList').innerHTML = files.map(f => `<div class="font-mono">${esc(f.name)} (${f.size} B)</div>`).join('');
     if (files[0]) {
       const reader = new FileReader();
       reader.onload = (ev) => {
-        pipelineState.specTextFromFile = String(ev.target.result || '');
-        const specInput = document.getElementById('projectSpecText');
-        if (!specInput.value.trim()) specInput.value = pipelineState.specTextFromFile.slice(0, 2000);
+        wizardState.specTextFromFile = String(ev.target.result || '');
+        const reqEl = document.getElementById('reqAcceptance');
+        if (!reqEl.value.trim()) reqEl.value = wizardState.specTextFromFile.slice(0, 2000);
       };
       reader.readAsText(files[0]);
     }
   });
-  await loadAgents();
+
+  document.getElementById('ideaPrompt').addEventListener('blur', () => {
+    const nameEl = document.getElementById('projectName');
+    const idea = document.getElementById('ideaPrompt').value.trim();
+    if (!nameEl.value.trim() && idea) {
+      const slug = idea.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join('-');
+      if (slug) nameEl.value = slug.slice(0, 48);
+    }
+  });
+
+  await Promise.all([loadAgentsAndStatuses(), loadProviders(), loadExistingProjects()]);
 });
 
-async function loadAgents() {
+function applyPreset(key) {
+  const p = IDEA_PRESETS[key];
+  if (!p) return;
+  if (!document.getElementById('projectName').value.trim()) {
+    document.getElementById('projectName').value = p.name;
+  }
+  document.getElementById('ideaPrompt').value = p.prompt;
+}
+
+function goStep(stepNum) {
+  if (stepNum > 1) {
+    const name = document.getElementById('projectName').value.trim();
+    const idea = document.getElementById('ideaPrompt').value.trim();
+    if (!name || !idea) {
+      window.AI_TEAM.showToast('Project Name and Software Idea are required first', 'warning');
+      return;
+    }
+  }
+  wizardState.step = stepNum;
+  [1, 2, 3, 4].forEach(n => {
+    document.getElementById(`stepPanel${n}`).classList.toggle('hidden', n !== stepNum);
+  });
+  document.querySelectorAll('#wizardStepper .step-pill').forEach(btn => {
+    const s = Number(btn.dataset.step);
+    const badge = btn.querySelector('span');
+    if (s === stepNum) {
+      btn.className = 'step-pill w-full min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 border-primary bg-primary-subtle text-fg';
+      if (badge) badge.className = 'w-6 h-6 rounded-full bg-primary text-primary-fg text-xs font-mono font-semibold tabular-nums flex items-center justify-center flex-shrink-0';
+    } else if (s < stepNum) {
+      btn.className = 'step-pill w-full min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 border-success/40 bg-success-subtle text-fg';
+      if (badge) badge.className = 'w-6 h-6 rounded-full bg-success text-primary-fg text-xs font-mono font-semibold tabular-nums flex items-center justify-center flex-shrink-0';
+    } else {
+      btn.className = 'step-pill w-full min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 border-border bg-bg-tertiary text-fg-muted';
+      if (badge) badge.className = 'w-6 h-6 rounded-full bg-bg-elevated border border-border text-xs font-mono font-semibold tabular-nums flex items-center justify-center flex-shrink-0';
+    }
+  });
+
+  if (stepNum === 3 && !wizardState.blueprint) {
+    generateBlueprint();
+  }
+  if (stepNum === 4) {
+    renderDispatchSummary();
+  }
+}
+
+async function loadExistingProjects() {
   try {
-    const res = await fetch('/api/agents');
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
     const data = await res.json();
-    pipelineState.agents = Array.isArray(data) ? data : [];
-    document.getElementById('agentCount').textContent = pipelineState.agents.length;
+    if (Array.isArray(data) && data.length) wizardState.existingProjects = data;
+  } catch (_) {}
+}
+
+async function loadProviders() {
+  const sel = document.getElementById('plannerProvider');
+  try {
+    const res = await fetch('/api/providers');
+    if (!res.ok) return;
+    const list = await res.json();
+    const providers = Array.isArray(list) ? list : (list.providers || []);
+    providers.forEach(p => {
+      if (p.enabled === false) return;
+      const opt = document.createElement('option');
+      opt.value = p.id || p.provider_id || '';
+      opt.textContent = `${p.name || opt.value} (${p.status || 'configured'})`;
+      if (opt.value) sel.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function loadAgentsAndStatuses() {
+  const pool = document.getElementById('agentPool');
+  pool.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading agent fleet...' });
+  try {
+    const [aRes, sRes] = await Promise.all([fetch('/api/agents'), fetch('/api/agents/status')]);
+    const aData = aRes.ok ? await aRes.json().catch(() => []) : [];
+    const sData = sRes.ok ? await sRes.json().catch(() => ({})) : {};
+    wizardState.agents = Array.isArray(aData) ? aData : (aData.agents || []);
+    (sData.agents || []).forEach(st => { wizardState.cliStatuses[st.key] = st; });
     renderPool();
-  } catch {
-    document.getElementById('agentPool').innerHTML = '<div class="text-error text-xs">Failed to load agents</div>';
+  } catch (err) {
+    pool.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(err, 0, null));
   }
 }
 
 function renderPool() {
   const pool = document.getElementById('agentPool');
-  pool.innerHTML = pipelineState.agents.map(a => {
-    const selected = pipelineState.allocatedIds.has(a.id);
+  document.getElementById('allocatedCount').textContent = `${wizardState.allocatedIds.size} selected`;
+  if (!wizardState.agents.length) {
+    pool.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No agents configured in /api/agents' });
+    return;
+  }
+  pool.innerHTML = wizardState.agents.map(a => {
+    const selected = wizardState.allocatedIds.has(a.id);
+    const cli = wizardState.cliStatuses[a.id];
+    const cliBadge = cli ? `<span class="badge ${cli.status === 'READY' ? 'badge-success' : 'badge-warning'} text-[10px]">${esc(cli.status)}</span>` : '';
     return `
-      <button type="button" onclick="toggleAgent('${escapeHtml(a.id)}')"
-        class="w-full text-left p-3 rounded-lg border ${selected ? 'bg-primary-subtle border-primary-border' : 'bg-bg-tertiary border-border'} hover:border-primary-border flex items-center justify-between gap-2 transition-colors">
+      <button type="button" onclick="toggleAgent('${esc(a.id)}')"
+        class="w-full min-h-[44px] text-left p-3 rounded-lg border ${selected ? 'bg-primary-subtle border-primary-border' : 'bg-bg-tertiary border-border'} hover:border-primary-border flex items-center justify-between gap-2 transition-colors">
         <div class="min-w-0">
-          <div class="font-semibold text-sm text-fg truncate">${escapeHtml(a.name)}</div>
-          <div class="text-xs text-fg-muted truncate">${escapeHtml(a.role)}</div>
+          <div class="font-semibold text-sm text-fg truncate">${esc(a.name || a.id)}</div>
+          <div class="text-xs text-fg-muted truncate">${esc(a.role || '')}</div>
         </div>
-        <span class="badge ${selected ? 'badge-primary' : 'badge-neutral'}">${selected ? 'Allocated' : 'Tap to add'}</span>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          ${cliBadge}
+          <span class="badge ${selected ? 'badge-primary' : 'badge-neutral'}">${selected ? 'Selected' : 'Add'}</span>
+        </div>
       </button>
     `;
   }).join('');
-  renderAllocated();
 }
 
 function toggleAgent(id) {
-  if (pipelineState.allocatedIds.has(id)) pipelineState.allocatedIds.delete(id);
-  else pipelineState.allocatedIds.add(id);
+  if (wizardState.allocatedIds.has(id)) wizardState.allocatedIds.delete(id);
+  else wizardState.allocatedIds.add(id);
   renderPool();
 }
 
-function renderAllocated() {
-  const list = document.getElementById('allocationList');
-  document.getElementById('allocatedCount').textContent = `${pipelineState.allocatedIds.size} selected`;
-  if (pipelineState.allocatedIds.size === 0) {
-    list.innerHTML = '<div class="py-4 text-center text-fg-subtle">Tap agents above to allocate them.</div>';
+async function fetchStackRecommendation() {
+  const box = document.getElementById('stackRecommendationBox');
+  const reqText = document.getElementById('ideaPrompt').value.trim();
+  const pt = document.getElementById('projectTypeHint').value;
+  if (!reqText) {
+    window.AI_TEAM.showToast('Describe your software idea first', 'warning');
     return;
   }
-  list.innerHTML = Array.from(pipelineState.allocatedIds).map((id, idx) => {
-    const a = pipelineState.agents.find(x => x.id === id);
-    return `
-      <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
-        <span class="text-fg font-medium">${idx + 1}. ${escapeHtml(a?.name || id)} (${escapeHtml(a?.role || '')})</span>
-        <button type="button" class="btn btn-ghost btn-sm text-error" onclick="toggleAgent('${escapeHtml(id)}')">Remove</button>
+  box.classList.remove('hidden');
+  box.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Querying /api/project-recommender...' });
+  try {
+    const res = await fetch('/api/project-recommender', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ request: reqText, project_type: pt })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      box.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(null, res.status, d));
+      return;
+    }
+    box.innerHTML = `
+      <div class="rounded-xl border border-primary/40 bg-bg-tertiary p-3.5 text-xs space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <strong class="text-fg">Suggested Stack: ${esc((d.stack || []).join(' + ') || d.project_type)}</strong>
+          <span class="badge badge-warning">${d.verified ? 'Verified' : 'Offline Heuristic · UNVERIFIED'}</span>
+        </div>
+        ${(d.why || []).length ? `<ul class="list-disc ml-4 text-fg-muted space-y-0.5">${d.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+        ${(d.compatibility_notes || []).length ? `<div class="text-warning-fg">${esc(d.compatibility_notes.join(' · '))}</div>` : ''}
       </div>
     `;
-  }).join('');
+  } catch (err) {
+    box.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(err, 0, null));
+  }
 }
 
-async function launchPipelineHandler() {
+function buildCombinedPrompt() {
   const name = document.getElementById('projectName').value.trim();
-  const spec = document.getElementById('projectSpecText').value.trim();
-  if (!name) {
-    window.AI_TEAM.showToast('Project name is required', 'warning');
-    document.getElementById('projectName').focus();
-    return;
-  }
-  if (!spec) {
-    window.AI_TEAM.showToast('Task specification is required', 'warning');
-    document.getElementById('projectSpecText').focus();
-    return;
-  }
+  const idea = document.getElementById('ideaPrompt').value.trim();
+  const reqs = document.getElementById('reqAcceptance').value.trim();
+  const ptype = document.getElementById('projectTypeHint').value;
+  const parts = [`Project: ${name}`, `Idea: ${idea}`];
+  if (ptype) parts.push(`Target Platform: ${ptype}`);
+  if (reqs) parts.push(`Requirements & Acceptance Criteria:\n${reqs}`);
+  return parts.join('\n\n');
+}
 
-  const btn = document.getElementById('launchPipelineBtn');
-  btn.disabled = true;
+async function generateBlueprint() {
+  const statusBox = document.getElementById('blueprintStatusBox');
+  const contentBox = document.getElementById('blueprintPreviewContent');
+  const prompt = buildCombinedPrompt();
+  const providerId = document.getElementById('plannerProvider').value;
+  const model = document.getElementById('plannerModel').value.trim();
+  const previewScope = wizardState.existingProjects[0] || 'General';
+
+  statusBox.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Generating blueprint via POST /api/plan/preview...' });
+  contentBox.classList.add('hidden');
 
   try {
+    const res = await fetch('/api/plan/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, project: previewScope, provider_id: providerId, model })
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      wizardState.plannedTasks = [{
+        title: `Implement ${document.getElementById('projectName').value.trim()}`,
+        description: buildCombinedPrompt(),
+        agent: Array.from(wizardState.allocatedIds)[0] || '',
+        priority: 'high',
+        include: true
+      }];
+      statusBox.innerHTML = window.AI_TEAM.renderStateBox({
+        ...window.AI_TEAM.classifyApiFailure(null, res.status, payload),
+        title: `Blueprint Planner Unavailable (HTTP ${res.status})`,
+        detail: `${payload.error || 'Could not generate AI blueprint.'} You can still proceed directly to Step 4 to queue your manual Requirements task cleanly (nothing faked).`,
+        retryOnClick: 'generateBlueprint()'
+      });
+      renderBlueprintTasks();
+      contentBox.classList.remove('hidden');
+      document.getElementById('bpType').textContent = document.getElementById('projectTypeHint').value || 'Unspecified';
+      document.getElementById('bpComplexity').textContent = 'Manual';
+      document.getElementById('bpMeta').textContent = 'Unavailable (Manual Task Mode)';
+      document.getElementById('bpSummary').textContent = document.getElementById('ideaPrompt').value.trim();
+      document.getElementById('bpFilesList').innerHTML = '<div class="text-fg-muted">No generated file breakdown available without planner provider.</div>';
+      return;
+    }
+
+    const bp = payload.data || {};
+    const meta = payload.meta || {};
+    wizardState.blueprint = bp;
+
+    const rawTasks = Array.isArray(bp.tasks) && bp.tasks.length ? bp.tasks : [{
+      title: `Build ${document.getElementById('projectName').value.trim()}`,
+      description: bp.summary || document.getElementById('ideaPrompt').value.trim(),
+      agent: Array.from(wizardState.allocatedIds)[0] || '',
+      priority: 'high'
+    }];
+    wizardState.plannedTasks = rawTasks.map(t => ({
+      title: t.title || 'Implementation task',
+      description: t.description || '',
+      agent: t.agent || '',
+      priority: t.priority || 'medium',
+      include: true
+    }));
+
+    statusBox.innerHTML = meta.generated_by === 'fallback'
+      ? `<div class="rounded-lg border border-warning/40 bg-warning-subtle px-3 py-2 text-xs text-warning-fg">${esc(meta.note || 'Planner provider failed; heuristic fallback plan returned.')}</div>`
+      : '';
+
+    document.getElementById('bpType').textContent = bp.project_type || 'other';
+    document.getElementById('bpComplexity').textContent = bp.complexity || 'medium';
+    document.getElementById('bpMeta').textContent = `${meta.generated_by || 'atlas'} (${meta.provider || 'default'})`;
+    document.getElementById('bpSummary').textContent = bp.summary || 'No summary returned.';
+    document.getElementById('bpStack').innerHTML = (bp.tech_stack || []).map(s => `<span class="badge badge-info">${esc(s)}</span>`).join('');
+
+    const files = bp.files || [];
+    document.getElementById('bpFilesCount').textContent = files.length;
+    document.getElementById('bpFilesList').innerHTML = files.length
+      ? files.map(f => `<div class="p-2 rounded bg-bg-elevated border border-border"><div class="font-mono text-fg">${esc(f.path)}</div><div class="text-fg-muted">${esc(f.description || '')}</div></div>`).join('')
+      : '<div class="text-fg-muted">No files listed in preview.</div>';
+
+    renderBlueprintTasks();
+    contentBox.classList.remove('hidden');
+  } catch (err) {
+    statusBox.innerHTML = window.AI_TEAM.renderStateBox({ ...window.AI_TEAM.classifyApiFailure(err, 0, null), retryOnClick: 'generateBlueprint()' });
+  }
+}
+
+function renderBlueprintTasks() {
+  const list = document.getElementById('bpTasksList');
+  document.getElementById('bpTasksCount').textContent = wizardState.plannedTasks.filter(t => t.include).length;
+  list.innerHTML = wizardState.plannedTasks.map((t, idx) => `
+    <label class="flex items-start gap-2 p-2 rounded bg-bg-elevated border border-border cursor-pointer">
+      <input type="checkbox" ${t.include ? 'checked' : ''} onchange="toggleBlueprintTask(${idx}, this.checked)" class="mt-0.5">
+      <div class="min-w-0 flex-1">
+        <div class="font-medium text-fg">${esc(t.title)}</div>
+        ${t.description ? `<div class="text-fg-muted mt-0.5">${esc(t.description)}</div>` : ''}
+      </div>
+    </label>
+  `).join('');
+}
+
+function toggleBlueprintTask(idx, checked) {
+  if (wizardState.plannedTasks[idx]) wizardState.plannedTasks[idx].include = checked;
+  document.getElementById('bpTasksCount').textContent = wizardState.plannedTasks.filter(t => t.include).length;
+}
+
+function addCustomBlueprintTask() {
+  const inp = document.getElementById('bpCustomTaskInput');
+  const title = (inp?.value || '').trim();
+  if (!title) {
+    window.AI_TEAM?.showToast?.('Enter a task title first', 'warning');
+    inp?.focus();
+    return;
+  }
+  wizardState.plannedTasks.push({ title, description: '', agent: '', priority: 'medium', include: true });
+  inp.value = '';
+  renderBlueprintTasks();
+}
+
+function renderDispatchSummary() {
+  const name = document.getElementById('projectName').value.trim();
+  const tasksToQueue = wizardState.plannedTasks.filter(t => t.include);
+  const specFiles = document.getElementById('specFileInput').files?.length || 0;
+  document.getElementById('dispatchSummary').innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div><span class="text-fg-muted">Project:</span> <strong class="font-mono text-fg">${esc(name)}</strong></div>
+      <div><span class="text-fg-muted">Agents Allocated:</span> <strong class="text-fg">${wizardState.allocatedIds.size}</strong></div>
+      <div><span class="text-fg-muted">Tasks to Queue:</span> <strong class="text-primary">${tasksToQueue.length || 1}</strong></div>
+      <div><span class="text-fg-muted">Spec Files:</span> <strong class="text-fg">${specFiles}</strong></div>
+    </div>
+  `;
+}
+
+async function executeNewProjectFlow() {
+  const name = document.getElementById('projectName').value.trim();
+  const idea = document.getElementById('ideaPrompt').value.trim();
+  const btn = document.getElementById('launchPipelineBtn');
+  const logBox = document.getElementById('dispatchLogBox');
+  if (!name || !idea) {
+    window.AI_TEAM.showToast('Project Name & Idea required', 'warning');
+    return;
+  }
+
+  btn.disabled = true;
+  logBox.classList.remove('hidden');
+  logBox.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: `Creating "${name}" & queuing tasks...` });
+
+  const stepsLog = [];
+  try {
+    // 1. Create Project Workspace
     const projRes = await fetch('/api/projects', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, description: spec.slice(0, 180) })
+      body: JSON.stringify({ name, description: idea.slice(0, 180) })
     });
-    const projData = await projRes.json();
-    if (!projRes.ok && projRes.status !== 409) throw new Error(projData.error || 'Failed to create project');
+    const projData = await projRes.json().catch(() => ({}));
+    if (!projRes.ok && projRes.status !== 409) {
+      throw new Error(projData.error || `POST /api/projects failed (${projRes.status})`);
+    }
+    stepsLog.push(`Project "${name}": ${projRes.status === 409 ? 'exists (reused)' : 'created'}`);
 
-    for (const agentId of pipelineState.allocatedIds) {
-      await fetch('/api/live-workspace/agents/invite', {
+    // 2. Invite Allocated Agents
+    for (const agentId of wizardState.allocatedIds) {
+      const invRes = await fetch('/api/live-workspace/agents/invite', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ project: name, agent_id: agentId })
       });
+      stepsLog.push(`Invited agent "${agentId}": HTTP ${invRes.status}`);
     }
 
-    const taskRes = await fetch('/api/task', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project: name, task: spec })
-    });
-    const taskData = await taskRes.json();
-    if (!taskRes.ok) throw new Error(taskData.error || 'Failed to queue task');
+    // 3. Upload Spec Files
+    const specFiles = document.getElementById('specFileInput').files;
+    if (specFiles && specFiles.length > 0) {
+      const fd = new FormData();
+      fd.append('project', name);
+      Array.from(specFiles).forEach(f => fd.append('files', f));
+      const upRes = await fetch('/api/upload', { method: 'POST', body: fd });
+      stepsLog.push(`Uploaded ${specFiles.length} spec file(s): HTTP ${upRes.status}`);
+    }
 
-    window.AI_TEAM.showToast(`Pipeline initialized for "${name}"`, 'success');
-    window.location.href = `/live-workspace/${encodeURIComponent(name)}`;
+    // 4. Queue Selected Tasks to Task Board (/api/task)
+    const selectedTasks = wizardState.plannedTasks.filter(t => t.include);
+    const toQueue = selectedTasks.length ? selectedTasks : [{ title: idea.slice(0, 80), description: buildCombinedPrompt() }];
+    let queuedCount = 0;
+    for (const t of toQueue) {
+      const taskText = t.description ? `${t.title}\n\n${t.description}` : t.title;
+      const tRes = await fetch('/api/task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project: name, task: taskText })
+      });
+      if (!tRes.ok) {
+        const td = await tRes.json().catch(() => ({}));
+        throw new Error(td.error || `POST /api/task failed (${tRes.status})`);
+      }
+      queuedCount++;
+    }
+    stepsLog.push(`Queued ${queuedCount} task(s) to Task Board (/api/task)`);
+
+    logBox.innerHTML = `
+      <div class="rounded-xl border border-success/40 bg-success-subtle p-4 space-y-3 text-xs">
+        <div class="font-semibold text-success-fg text-sm">New Project Flow Completed</div>
+        <ul class="list-disc ml-4 text-fg space-y-0.5">${stepsLog.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <a href="/task-execution" class="btn btn-primary btn-sm">Open Task Board</a>
+          <a href="/live-workspace/${encodeURIComponent(name)}" class="btn btn-secondary btn-sm">Open Playground</a>
+          <a href="/team-chat" class="btn btn-outline btn-sm">Open War Room</a>
+        </div>
+      </div>
+    `;
+    window.AI_TEAM.showToast(`Created "${name}" with ${queuedCount} task(s)`, 'success');
   } catch (err) {
-    window.AI_TEAM.showToast(err.message, 'error');
+    logBox.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'error', title: 'Project Flow Failed', detail: err.message });
     btn.disabled = false;
   }
-}
-
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = String(text ?? '');
-  return div.innerHTML;
 }
 </script>
 {% endblock %}

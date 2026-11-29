@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Playground - AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Modular Playground</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+  <!-- Header / Consolidation -->
+  <div class="card border-brand-500/40 bg-bg-elevated">
+    <div class="card-body py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge badge-info">Modular View</span>
+        <select id="pg-project" class="form-select text-xs w-auto min-w-[140px]" aria-label="Project">
+          <option value="General">General</option>
+        </select>
+        <select id="pg-agent" class="form-select text-xs w-auto min-w-[140px]" aria-label="Agent">
+          <option value="">Auto Agent</option>
+        </select>
+        <button id="pg-reload" type="button" class="btn btn-secondary btn-sm">Reload</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="/live-workspace" class="btn btn-primary btn-sm">Open Full IDE &amp; PTY (/live-workspace)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <aside class="lg:col-span-3 card">
+      <div class="card-header">
+        <h2 class="text-xs font-display font-semibold text-fg">Workspace Files</h2>
+      </div>
+      <div id="pg-files" class="card-body text-xs space-y-1 max-h-[420px] overflow-y-auto"></div>
+    </aside>
+
+    <section class="lg:col-span-6 card flex flex-col">
+      <div class="card-header">
+        <h2 class="text-sm font-display font-semibold text-fg">Task Dispatch &amp; Output</h2>
+        <span id="pg-status" class="badge badge-neutral">Idle</span>
+      </div>
+      <div class="card-body space-y-3 flex-1">
+        <textarea id="pg-task" rows="3" class="form-input" placeholder="Describe engineering task for project..."></textarea>
+        <div class="flex items-center gap-2">
+          <button id="pg-run" type="button" class="btn btn-primary btn-sm">Submit Task</button>
+          <button id="pg-cancel" type="button" class="btn btn-danger btn-sm hidden">Cancel Execution</button>
+        </div>
+        <pre id="pg-output" class="bg-bg-tertiary border border-border rounded-lg p-3 text-xs font-mono text-fg whitespace-pre-wrap break-words min-h-[160px]">No execution started. Output streams from real backend runs.</pre>
+      </div>
+    </section>
+
+    <aside class="lg:col-span-3 card">
+      <div class="card-header">
+        <h2 class="text-xs font-display font-semibold text-fg">Runtime &amp; PTY</h2>
+      </div>
+      <div class="card-body text-xs text-fg-muted space-y-3">
+        <p>Interactive PTY terminal, Git diff viewer, and multi-file editing live inside the primary IDE workspace.</p>
+        <a href="/live-workspace" class="btn btn-secondary btn-sm w-full justify-center">Launch Live Terminal</a>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let activeExecutionId = null;
+
+async function loadProjects() {
+  const sel = document.getElementById('pg-project');
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.projects || []);
+    sel.innerHTML = '<option value="General">General</option>';
+    list.forEach(p => {
+      const name = typeof p === 'string' ? p : (p.name || p.project || '');
+      if (!name || name === 'General') return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function loadAgents() {
+  const sel = document.getElementById('pg-agent');
+  try {
+    const res = await fetch('/api/agents');
+    if (!res.ok) return;
+    const list = await res.json();
+    const agents = Array.isArray(list) ? list : (list.agents || []);
+    sel.innerHTML = '<option value="">Auto Agent</option>';
+    agents.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = a.name || a.id;
+      sel.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function loadFiles() {
+  const project = document.getElementById('pg-project').value || 'General';
+  const box = document.getElementById('pg-files');
+  box.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading files...' });
+  try {
+    const res = await fetch('/api/workspace/files?project=' + encodeURIComponent(project));
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      box.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(null, res.status, data));
+      return;
+    }
+    const files = data.files || [];
+    if (!files.length) {
+      box.innerHTML = '<div class="text-fg-muted">No workspace files yet.</div>';
+      return;
+    }
+    box.innerHTML = files.map(f => {
+      const label = typeof f === 'string' ? f : (f.path || f.name || JSON.stringify(f));
+      return `<div class="font-mono text-fg truncate py-0.5" title="${esc(label)}">${esc(label)}</div>`;
+    }).join('');
+  } catch (e) {
+    box.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+}
+
+async function submitTask() {
+  const project = document.getElementById('pg-project').value || 'General';
+  const agentId = document.getElementById('pg-agent').value;
+  const message = document.getElementById('pg-task').value.trim();
+  const out = document.getElementById('pg-output');
+  const st = document.getElementById('pg-status');
+  const cancelBtn = document.getElementById('pg-cancel');
+  if (!message) {
+    window.AI_TEAM.showToast('Enter task instructions', 'warning');
+    return;
+  }
+
+  st.className = 'badge badge-info';
+  st.textContent = 'Submitting...';
+  out.textContent = 'Dispatching to /api/workspace/chat...';
+  try {
+    const res = await fetch('/api/workspace/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project, message, agent_id: agentId || undefined, dispatch_task: Boolean(agentId) })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      st.className = 'badge badge-error';
+      st.textContent = `HTTP ${res.status}`;
+      out.textContent = d.error || 'Dispatch failed';
+      return;
+    }
+    activeExecutionId = d.task_id ?? null;
+    st.className = 'badge badge-success';
+    st.textContent = d.dispatched ? 'Dispatched' : 'Saved';
+    cancelBtn.classList.toggle('hidden', !activeExecutionId);
+    out.textContent = JSON.stringify(d, null, 2);
+  } catch (e) {
+    st.className = 'badge badge-error';
+    st.textContent = 'Error';
+    out.textContent = e.message || 'Network error';
+  }
+}
+
+async function cancelExecution() {
+  if (!activeExecutionId) return;
+  const project = document.getElementById('pg-project').value || 'General';
+  try {
+    const res = await fetch(`/api/live-workspace/task/${encodeURIComponent(activeExecutionId)}/cancel?project=${encodeURIComponent(project)}`, { method: 'POST' });
+    document.getElementById('pg-status').textContent = res.ok ? 'Cancelled' : 'Cancel Failed';
+    document.getElementById('pg-cancel').classList.add('hidden');
+  } catch (_) {}
+}
+
+document.getElementById('pg-project').addEventListener('change', loadFiles);
+document.getElementById('pg-reload').addEventListener('click', () => { loadFiles(); loadAgents(); });
+document.getElementById('pg-run').addEventListener('click', submitTask);
+document.getElementById('pg-cancel').addEventListener('click', cancelExecution);
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadProjects();
+  loadAgents();
+  loadFiles();
+});
+</script>
+{% endblock %}

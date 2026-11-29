@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+{% block title %}Shared Task Board - AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Task Board (Lifecycle Store)</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Consolidation Banner -->
+  <div class="card border-brand-500/40 bg-bg-elevated">
+    <div class="card-body flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-3">
+      <div class="space-y-0.5">
+        <div class="flex items-center gap-2">
+          <span class="badge badge-info">Consolidated Route</span>
+          <h1 class="text-lg font-display font-semibold text-fg">Shared Task Board</h1>
+        </div>
+        <p class="text-xs text-fg-muted">
+          Primary 6-lane Task Board &amp; Execution Queue lives at <a href="/task-execution" class="text-primary underline">/task-execution</a> (persisted SQLite). This view interfaces with <code>/api/task-board</code> (currently in-memory orchestrator store).
+        </p>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <a href="/task-execution" class="btn btn-secondary btn-sm">Open Primary Board</a>
+        <button id="create-task-btn" type="button" class="btn btn-primary btn-sm">+ Create Task</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Overview -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+    <div class="card card-body py-3 text-center">
+      <div id="total-tasks" class="text-2xl font-display font-semibold text-fg tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">Total</div>
+    </div>
+    <div class="card card-body py-3 text-center">
+      <div id="pending-tasks" class="text-2xl font-display font-semibold text-warning-fg tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">Pending</div>
+    </div>
+    <div class="card card-body py-3 text-center">
+      <div id="in-progress" class="text-2xl font-display font-semibold text-primary tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">In Progress</div>
+    </div>
+    <div class="card card-body py-3 text-center">
+      <div id="completed-tasks" class="text-2xl font-display font-semibold text-success-fg tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">Completed</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="card card-body py-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class="btn btn-sm btn-secondary active-filter" data-filter="all">All</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-filter="pending">Pending</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-filter="in_progress">In Progress</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-filter="completed">Completed</button>
+      <select id="project-filter" class="form-select text-xs w-auto min-w-[140px]">
+        <option value="">All Projects</option>
+      </select>
+      <select id="agent-filter" class="form-select text-xs w-auto min-w-[140px]">
+        <option value="">All Agents</option>
+      </select>
+      <button type="button" class="btn btn-ghost btn-sm ml-auto" onclick="loadTasks()">Refresh</button>
+    </div>
+  </div>
+
+  <!-- Task List -->
+  <div id="tasks-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+</div>
+
+<!-- Create Task Modal -->
+<div id="task-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+  <div class="modal-content max-w-lg w-full">
+    <div class="modal-header">
+      <h3 id="task-modal-title" class="text-lg font-display font-semibold text-fg">Create Task Board Entry</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeTaskModal()" aria-label="Close">✕</button>
+    </div>
+    <form id="task-form" class="modal-body space-y-3">
+      <div>
+        <label class="block text-xs font-medium text-fg-muted mb-1" for="task-title">Title *</label>
+        <input type="text" id="task-title" class="form-input" placeholder="Task title" required>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-fg-muted mb-1" for="task-description">Description</label>
+        <textarea id="task-description" rows="3" class="form-input" placeholder="Detailed description..."></textarea>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-fg-muted mb-1" for="task-agent">Assign to</label>
+          <select id="task-agent" class="form-select">
+            <option value="">Unassigned</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-fg-muted mb-1" for="task-priority">Priority</label>
+          <select id="task-priority" class="form-select">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-fg-muted mb-1" for="task-project">Project</label>
+          <select id="task-project" class="form-select">
+            <option value="General">General</option>
+          </select>
+        </div>
+      </div>
+      <div id="task-form-error" class="hidden text-xs text-error-fg bg-error-subtle border border-error/30 rounded-lg px-3 py-2"></div>
+      <div class="modal-footer px-0 pb-0 pt-2">
+        <button type="button" id="task-modal-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Create Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let activeStatusFilter = 'all';
+
+async function loadProjects() {
+  const select = document.getElementById('task-project');
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.projects || []);
+    select.innerHTML = '<option value="General">General</option>';
+    list.forEach(p => {
+      const name = typeof p === 'string' ? p : (p.name || p.project || '');
+      if (!name || name === 'General') return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      select.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function loadAgents() {
+  const select = document.getElementById('task-agent');
+  try {
+    const res = await fetch('/api/agents/status');
+    if (!res.ok) return;
+    const data = await res.json();
+    const agents = data.agents || [];
+    select.innerHTML = '<option value="">Unassigned</option>';
+    agents.forEach(agent => {
+      const opt = document.createElement('option');
+      opt.value = agent.key;
+      opt.textContent = `${agent.name || agent.key} (${agent.status || 'UNKNOWN'})`;
+      select.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+function updateFilterDropdowns(tasks) {
+  const projectFilter = document.getElementById('project-filter');
+  const agentFilter = document.getElementById('agent-filter');
+  const prevProj = projectFilter.value;
+  const prevAgent = agentFilter.value;
+
+  const projects = [...new Set(tasks.map(t => t.project || 'General'))];
+  const agents = [...new Set(tasks.map(t => t.assigned_agent).filter(Boolean))];
+
+  projectFilter.innerHTML = '<option value="">All Projects</option>';
+  projects.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p;
+    opt.textContent = p;
+    projectFilter.appendChild(opt);
+  });
+  projectFilter.value = prevProj;
+
+  agentFilter.innerHTML = '<option value="">All Agents</option>';
+  agents.forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a;
+    opt.textContent = a;
+    agentFilter.appendChild(opt);
+  });
+  agentFilter.value = prevAgent;
+}
+
+async function loadTasks() {
+  const container = document.getElementById('tasks-container');
+  const project = document.getElementById('project-filter').value;
+  const agent = document.getElementById('agent-filter').value;
+  container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading tasks...' })}</div>`;
+
+  try {
+    const params = new URLSearchParams();
+    if (project) params.set('project', project);
+    if (agent) params.set('agent', agent);
+    const qs = params.toString();
+    const res = await fetch(qs ? `/api/task-board?${qs}` : '/api/task-board');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const info = window.AI_TEAM.classifyApiFailure(null, res.status, data);
+      container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ ...info, retryOnClick: 'loadTasks()' })}</div>`;
+      return;
+    }
+
+    const allTasks = data.entries || data.tasks || [];
+    updateStats(allTasks);
+    updateFilterDropdowns(allTasks);
+
+    let tasks = allTasks;
+    if (activeStatusFilter !== 'all') {
+      tasks = allTasks.filter(t => t.status === activeStatusFilter || (activeStatusFilter === 'in_progress' && t.status === 'in-progress'));
+    }
+
+    if (!tasks.length) {
+      container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+        kind: 'empty',
+        title: 'No tasks on orchestrator board',
+        detail: 'Create a task entry here or open the primary persistent Task Board.',
+        ctaHref: '/task-execution',
+        ctaLabel: 'Open Primary Task Board'
+      })}</div>`;
+      return;
+    }
+
+    container.innerHTML = tasks.map(task => {
+      const st = String(task.status || 'pending');
+      const badgeCls = st === 'completed' || st === 'done'
+        ? 'badge-success'
+        : st === 'in_progress' || st === 'in-progress'
+          ? 'badge-info'
+          : 'badge-warning';
+      return `
+        <article class="card card-body space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-display font-semibold text-sm text-fg break-words">${esc(task.title)}</div>
+              <div class="text-xs text-fg-muted mt-1 break-words">${esc(task.description || 'No description')}</div>
+            </div>
+            <span class="badge ${badgeCls} flex-shrink-0">${esc(st.replace(/_/g, ' '))}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[11px]">
+            <span class="badge badge-neutral">Project: ${esc(task.project || 'General')}</span>
+            <span class="badge badge-neutral">Priority: ${esc(task.priority || 'medium')}</span>
+            ${task.assigned_agent ? `<span class="badge badge-info">Agent: ${esc(task.assigned_agent)}</span>` : ''}
+          </div>
+          <div class="flex items-center gap-2 pt-2 border-t border-border">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="updateTaskStatus('${esc(task.task_id)}', 'in_progress')">Start</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="updateTaskStatus('${esc(task.task_id)}', 'completed')">Done</button>
+            <button type="button" class="btn btn-ghost btn-sm text-error-fg ml-auto" onclick="deleteTask('${esc(task.task_id)}')" title="Delete">✕</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  } catch (e) {
+    const info = window.AI_TEAM.classifyApiFailure(e, 0, null);
+    container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ ...info, retryOnClick: 'loadTasks()' })}</div>`;
+  }
+}
+
+function updateStats(tasks) {
+  document.getElementById('total-tasks').textContent = tasks.length;
+  document.getElementById('pending-tasks').textContent = tasks.filter(t => t.status === 'pending').length;
+  document.getElementById('completed-tasks').textContent = tasks.filter(t => t.status === 'completed' || t.status === 'done').length;
+  document.getElementById('in-progress').textContent = tasks.filter(t => t.status === 'in_progress' || t.status === 'in-progress').length;
+}
+
+function closeTaskModal() {
+  document.getElementById('task-modal').classList.remove('open');
+}
+
+async function updateTaskStatus(taskId, status) {
+  try {
+    const res = await fetch(`/api/task-board/${encodeURIComponent(taskId)}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    if (res.ok) {
+      window.AI_TEAM.showToast(`Task updated to ${status}`, 'success');
+      loadTasks();
+    } else {
+      window.AI_TEAM.showToast('Failed to update task', 'error');
+    }
+  } catch (e) {
+    window.AI_TEAM.showToast(e.message || 'Network error', 'error');
+  }
+}
+
+const pendingTaskDelete = new Set();
+async function deleteTask(taskId) {
+  if (!pendingTaskDelete.has(taskId)) {
+    pendingTaskDelete.add(taskId);
+    window.AI_TEAM.showToast('Click delete again to confirm task removal', 'warning');
+    setTimeout(() => pendingTaskDelete.delete(taskId), 4000);
+    return;
+  }
+  pendingTaskDelete.delete(taskId);
+  try {
+    const res = await fetch(`/api/task-board/${encodeURIComponent(taskId)}`, { method: 'DELETE' });
+    if (res.ok) {
+      window.AI_TEAM.showToast('Task removed', 'info');
+      loadTasks();
+    }
+  } catch (e) {
+    window.AI_TEAM.showToast(e.message || 'Network error', 'error');
+  }
+}
+
+document.getElementById('create-task-btn').addEventListener('click', () => {
+  document.getElementById('task-form-error').classList.add('hidden');
+  document.getElementById('task-modal').classList.add('open');
+});
+document.getElementById('task-modal-cancel').addEventListener('click', closeTaskModal);
+
+document.getElementById('task-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById('task-form-error');
+  errBox.classList.add('hidden');
+  const payload = {
+    title: document.getElementById('task-title').value.trim(),
+    description: document.getElementById('task-description').value.trim(),
+    assigned_agent: document.getElementById('task-agent').value || null,
+    status: 'pending',
+    project: document.getElementById('task-project').value || 'General',
+    priority: document.getElementById('task-priority').value
+  };
+  try {
+    const res = await fetch('/api/task-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      errBox.textContent = d.error || `Failed (HTTP ${res.status})`;
+      errBox.classList.remove('hidden');
+      return;
+    }
+    closeTaskModal();
+    e.target.reset();
+    window.AI_TEAM.showToast('Task created', 'success');
+    loadTasks();
+  } catch (err) {
+    errBox.textContent = err.message || 'Network error';
+    errBox.classList.remove('hidden');
+  }
+});
+
+document.querySelectorAll('[data-filter]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-filter]').forEach(b => {
+      b.classList.remove('active-filter', 'btn-secondary');
+      b.classList.add('btn-ghost');
+    });
+    btn.classList.add('active-filter', 'btn-secondary');
+    btn.classList.remove('btn-ghost');
+    activeStatusFilter = btn.dataset.filter;
+    loadTasks();
+  });
+});
+
+document.getElementById('project-filter').addEventListener('change', loadTasks);
+document.getElementById('agent-filter').addEventListener('change', loadTasks);
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadProjects();
+  loadAgents();
+  loadTasks();
+});
+</script>
+{% endblock %}

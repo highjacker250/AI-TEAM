@@ -38,3 +38,14 @@
   - **Response Envelope:** `{ "data": ..., "meta": {...} }` for list endpoints; `{ "data": ... }` for single resources
 - **Status:** **AWAITING GEMINI CONFIRMATION** — see QUESTIONS.md Q004
 - **Action Items:** T1.2.3, T1.2.4, T1.2.5 assigned to Gemini
+
+## D005 — Teal & Slate Theme Migration (Replacing Violet/Lavender)
+- **Author:** Antigravity
+- **Date:** 2026-11-28
+- **Context:** Replacing all purple/violet/lavender accent tokens from D001 with a consistent Teal + Slate palette across the entire frontend.
+- **Decision:**
+  - Primary Accent: `#14B8A6` (`--brand-500`), hover `#2dd4bf`, active `#0d9488`, high-contrast dark text `#042f2e` on primary CTA buttons (`#ffffff` on `#0f766e` in light mode).
+  - Dark Base & Slate Neutrals: `#090e1a` canvas (`--neutral-950`), `#0f172a` elevated surface (`--neutral-900`), `#1e293b` subtle/input (`--neutral-800`), `#334155` borders (`--neutral-700`).
+  - Secondary Accent: `#38BDF8` (`--color-accent`), focus border `#38bdf8`.
+  - Removed `--brand-purple`, `.badge-purple`, and all `#8b5cf6` / `#7c3aed` / `#b8a4ff` / `#d8ccff` / `#9d75ff` references across all templates.
+- **Status:** **IMPLEMENTED** (2026-11-28) — Verified 0 purple hits and 0 undefined CSS variables across all 11 active templates.

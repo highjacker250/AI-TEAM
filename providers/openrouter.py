@@ -14,6 +14,7 @@ from .base import (
     CompletionRequest,
     CompletionResponse,
     ProviderRegistry,
+    parse_rate_limit_headers,
 )
 
 
@@ -22,8 +23,12 @@ class OpenRouterProvider(BaseProvider):
 
     PROVIDER_ID = "openrouter"
     PROVIDER_NAME = "OpenRouter"
+    PROVIDER_CATEGORY = "llm"
     DEFAULT_MODEL = "anthropic/claude-3.5-sonnet"
     DEFAULT_TIMEOUT = 60000  # Longer timeout for potential model routing
+    DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
+    SUPPORTS_QUOTA_API = True
+    SUPPORTS_DYNAMIC_MODELS = True
 
     # Fallback models - verified working models on OpenRouter
     FALLBACK_MODELS = [
@@ -211,6 +216,9 @@ class OpenRouterProvider(BaseProvider):
                 description=description,
                 max_tokens=min(context_length, 32768),  # Cap at reasonable max
                 supports_streaming=True,  # OpenRouter supports streaming for chat completions
+                context_length=context_length if isinstance(context_length, int) else None,
+                pricing_input=float(pricing.get("prompt")) * 1_000_000 if pricing.get("prompt") else None,
+                pricing_output=float(pricing.get("completion")) * 1_000_000 if pricing.get("completion") else None,
             ))
 
         return all_models
@@ -257,6 +265,35 @@ class OpenRouterProvider(BaseProvider):
             return False, f"Model '{model_id}' not available. Available models: {', '.join(available[:20])}{'...' if len(available) > 20 else ''}"
         return True, ""
 
+    def fetch_official_quota(self) -> Dict[str, Any]:
+        valid, msg = self.validate_config()
+        if not valid:
+            return {"quota_source": "UNAVAILABLE", "message": msg}
+        try:
+            resp = requests.get(
+                f"{self._api_base}/auth/key",
+                headers=self._get_headers(),
+                timeout=self.get_timeout_seconds(),
+            )
+            if resp.status_code == 200:
+                data = (resp.json() or {}).get("data") or {}
+                rl = data.get("rate_limit") or {}
+                return {
+                    "quota_source": "OFFICIAL DATA",
+                    "limit": data.get("limit"),
+                    "limit_remaining": data.get("limit_remaining"),
+                    "usage": data.get("usage"),
+                    "usage_daily": data.get("usage_daily"),
+                    "usage_weekly": data.get("usage_weekly"),
+                    "usage_monthly": data.get("usage_monthly"),
+                    "is_free_tier": data.get("is_free_tier"),
+                    "rate_limit": rl,
+                    "label": data.get("label"),
+                }
+        except Exception:
+            pass
+        return {"quota_source": "UNAVAILABLE", "message": "Quota information unavailable through API"}
+
     def test_connection(self) -> TestResult:
         """
         Test connection by making an authenticated API call.
@@ -299,6 +336,16 @@ class OpenRouterProvider(BaseProvider):
                     message=f"Authentication verified. Key: {label}",
                     latency_ms=latency,
                     model_tested=self.config.default_model or self.DEFAULT_MODEL,
+                    http_status=200,
+                    rate_limit_info=parse_rate_limit_headers(response.headers) or None,
+                    quota_info={
+                        "quota_source": "OFFICIAL DATA",
+                        "limit": data.get("limit"),
+                        "limit_remaining": data.get("limit_remaining"),
+                        "usage": data.get("usage"),
+                        "usage_daily": data.get("usage_daily"),
+                        "is_free_tier": data.get("is_free_tier"),
+                    },
                 )
             elif response.status_code in (401, 403):
                 error_msg, error_type = self._handle_error(response)
@@ -529,11 +576,19 @@ class OpenRouterProvider(BaseProvider):
                     content = choices[0].get("message", {}).get("content", "")
 
                     usage = data.get("usage", {})
+                    pt = usage.get("prompt_tokens")
+                    ct = usage.get("completion_tokens")
+                    tt = usage.get("total_tokens")
+                    usage_avail = pt is not None or ct is not None or tt is not None
                     usage_dict = {
-                        "prompt_tokens": usage.get("prompt_tokens", 0),
-                        "completion_tokens": usage.get("completion_tokens", 0),
-                        "total_tokens": usage.get("total_tokens", 0),
-                    }
+                        "prompt_tokens": int(pt) if pt is not None else 0,
+                        "completion_tokens": int(ct) if ct is not None else 0,
+                        "total_tokens": int(tt) if tt is not None else 0,
+                    } if usage_avail else None
+                    p_det = usage.get("prompt_tokens_details") or {}
+                    c_det = usage.get("completion_tokens_details") or {}
+                    cached_tok = p_det.get("cached_tokens") if isinstance(p_det, dict) else None
+                    reason_tok = c_det.get("reasoning_tokens") if isinstance(c_det, dict) else None
 
                     return CompletionResponse(
                         success=True,
@@ -541,6 +596,11 @@ class OpenRouterProvider(BaseProvider):
                         model=model,
                         latency_ms=latency,
                         usage=usage_dict,
+                        http_status=response.status_code,
+                        cached_tokens=int(cached_tok) if cached_tok is not None else None,
+                        reasoning_tokens=int(reason_tok) if reason_tok is not None else None,
+                        rate_limit_headers=parse_rate_limit_headers(response.headers) or None,
+                        usage_available=usage_avail,
                     )
                 else:
                     return CompletionResponse(

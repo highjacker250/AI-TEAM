@@ -1,19 +1,24 @@
 {% extends "base.html" %}
+{% from "partials/aria_mascot.html" import render_aria %}
 
 {% block title %}Projects — AI-TEAM{% endblock %}
 
 {% block content %}
 <div class="flex flex-col gap-6">
   <!-- Header -->
-  <div class="page-header mb-0">
-    <div class="page-header-row">
+  <div class="hud-stage p-4 sm:p-5 mb-0">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative page-header-row">
       <div>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="hud-chip">Sector 03 // Repository Deck</span>
+        </div>
         <h1 class="page-title">Projects</h1>
         <p class="page-description">Manage AI-TEAM projects, task progress, and workspace lifecycles.</p>
       </div>
       <div class="flex items-center gap-2 flex-wrap">
         <label class="inline-flex items-center gap-2 text-xs text-fg-muted cursor-pointer px-2.5 py-1.5 rounded-lg bg-bg-elevated border border-border">
-          <input type="checkbox" id="includeArchivedToggle" class="accent-[#8b5cf6]" onchange="loadProjects()">
+          <input type="checkbox" id="includeArchivedToggle" class="accent-primary-solid" onchange="loadProjects()">
           <span>Show archived</span>
         </label>
         <button class="btn btn-primary btn-sm" type="button" onclick="openProjectModal()">
@@ -25,6 +30,11 @@
       </div>
     </div>
   </div>
+
+  <!-- Hidden Reusable ARIA Empty State Template -->
+  <template id="projectsEmptyAriaTpl">
+    {{ render_aria(uid='empty_proj', size_class='w-28 h-32 mx-auto mb-2', show_particles=false, decorative=true) }}
+  </template>
 
   <!-- Search & Filters -->
   <div class="card p-4">
@@ -80,6 +90,48 @@
     </form>
   </div>
 </div>
+
+<!-- Rename Project Modal -->
+<div class="modal-overlay" id="renameProjectModal" role="dialog" aria-modal="true" aria-labelledby="renameProjectTitle">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="renameProjectTitle">Rename Project</h2>
+      <button class="modal-close" type="button" onclick="closeRenameModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="renameProjectForm" class="modal-body space-y-4">
+      <input type="hidden" id="renameOldName">
+      <div>
+        <label class="form-label" for="renameNewName">New Project Name</label>
+        <input type="text" id="renameNewName" class="form-input" required maxlength="64">
+      </div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary" onclick="closeRenameModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Name</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete Project Confirmation Modal -->
+<div class="modal-overlay" id="deleteProjectModal" role="dialog" aria-modal="true" aria-labelledby="deleteProjectTitle">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="deleteProjectTitle">Delete Project</h2>
+      <button class="modal-close" type="button" onclick="closeDeleteModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body space-y-3">
+      <p class="text-sm text-fg-muted">Permanently delete <strong class="font-mono text-fg" id="deleteProjectNameLabel"></strong> and all associated tasks, chat messages, and timeline events? This cannot be undone.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeDeleteModal()">Cancel</button>
+      <button type="button" class="btn btn-error" id="confirmDeleteProjectBtn" onclick="confirmDeleteProject()">Delete Permanently</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -87,19 +139,29 @@
 let allProjects = [];
 let currentFilter = 'all';
 let searchQuery = '';
+let pendingDeleteProject = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   initSearch();
   initFilterChips();
   document.getElementById('newProjectForm').addEventListener('submit', createProjectSubmit);
-  document.getElementById('newProjectModal').addEventListener('click', (e) => {
-    if (e.target.id === 'newProjectModal') closeProjectModal();
+  document.getElementById('renameProjectForm').addEventListener('submit', renameProjectSubmit);
+  ['newProjectModal', 'renameProjectModal', 'deleteProjectModal'].forEach(id => {
+    document.getElementById(id).addEventListener('click', (e) => {
+      if (e.target.id === id) closeAllProjectModals();
+    });
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeProjectModal();
+    if (e.key === 'Escape') closeAllProjectModals();
   });
   loadProjects();
 });
+
+function closeAllProjectModals() {
+  closeProjectModal();
+  closeRenameModal();
+  closeDeleteModal();
+}
 
 function initSearch() {
   const input = document.getElementById('projectSearchInput');
@@ -133,15 +195,21 @@ function initFilterChips() {
 async function loadProjects() {
   const includeArchived = document.getElementById('includeArchivedToggle').checked;
   const container = document.getElementById('projectsContainer');
+  if (container && window.AI_TEAM?.renderStateBox) {
+    container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading Projects...', detail: 'Fetching project library and task counts.' })}</div>`;
+  }
   try {
     const [activeRes, allRes, tasksRes] = await Promise.all([
       fetch('/api/projects'),
       fetch(`/api/projects?include_archived=${includeArchived}`),
       fetch('/api/tasks')
     ]);
+    if (!activeRes.ok || !allRes.ok) {
+      throw Object.assign(new Error(`HTTP ${!activeRes.ok ? activeRes.status : allRes.status}`), { httpStatus: !activeRes.ok ? activeRes.status : allRes.status });
+    }
     const activeNames = new Set(await activeRes.json());
     const projectNames = await allRes.json();
-    const tasks = await tasksRes.json();
+    const tasks = tasksRes.ok ? await tasksRes.json() : [];
     const taskList = Array.isArray(tasks) ? tasks : [];
 
     allProjects = (Array.isArray(projectNames) ? projectNames : []).map(name => {
@@ -163,7 +231,12 @@ async function loadProjects() {
     renderProjects();
   } catch (err) {
     console.error('Failed to load projects:', err);
-    container.innerHTML = `<div class="col-span-full empty-state"><p class="empty-state-title">Failed to load projects</p></div>`;
+    if (window.AI_TEAM?.classifyApiFailure && window.AI_TEAM?.renderStateBox) {
+      const info = window.AI_TEAM.classifyApiFailure(err, err.httpStatus || 0, {});
+      container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: info.kind, title: info.title, detail: info.detail, retryOnClick: 'loadProjects()' })}</div>`;
+    } else {
+      container.innerHTML = `<div class="col-span-full empty-state"><p class="empty-state-title">Failed to load projects</p></div>`;
+    }
   }
 }
 
@@ -187,16 +260,16 @@ function renderProjects() {
   }
 
   if (filtered.length === 0) {
+    const ariaMarkup = document.getElementById('projectsEmptyAriaTpl')?.innerHTML || '';
     container.innerHTML = `
       <div class="col-span-full card empty-state">
-        <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/>
-        </svg>
+        ${ariaMarkup}
         <p class="empty-state-title">No matching projects</p>
-        <p class="empty-state-description">Create a new project or clear your search filter.</p>
+        <p class="empty-state-description">Create a new project or clear your search filter to unlock an orbital workspace.</p>
         <button type="button" class="btn btn-primary btn-sm" onclick="openProjectModal()">Create Project</button>
       </div>
     `;
+    window.AI_TEAM_MOTION?.refreshRigs?.();
     return;
   }
 
@@ -205,7 +278,7 @@ function renderProjects() {
     const latest = p.tasks[0]?.task || 'No tasks queued yet';
     const badgeCls = p.status === 'archived' ? 'badge-neutral' : p.status === 'completed' ? 'badge-success' : 'badge-primary';
     return `
-      <article class="card p-5 flex flex-col gap-3.5" role="listitem">
+      <article class="card spotlight-card p-5 flex flex-col gap-3.5" role="listitem">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <h3 class="font-display font-semibold text-lg text-fg truncate">${escapeHtml(p.name)}</h3>
@@ -225,14 +298,25 @@ function renderProjects() {
         </div>
 
         <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-border flex-wrap">
-          ${p.name !== 'General' && !p.isArchived ? `<button type="button" class="btn btn-ghost btn-sm" onclick="renameProject('${escapeHtml(p.name)}')">Rename</button>` : ''}
-          ${p.name !== 'General' && !p.isArchived ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveProject('${escapeHtml(p.name)}')">Archive</button>` : ''}
-          ${p.isArchived ? `<button type="button" class="btn btn-outline btn-sm" onclick="restoreProject('${escapeHtml(p.name)}')">Restore</button>` : ''}
-          ${p.name !== 'General' ? `<button type="button" class="btn btn-ghost btn-sm text-error" onclick="deleteProject('${escapeHtml(p.name)}')">Delete</button>` : ''}
+          ${p.name !== 'General' && !p.isArchived ? `<button type="button" class="btn btn-ghost btn-sm" data-proj-action="rename" data-proj-name="${escapeHtml(p.name)}">Rename</button>` : ''}
+          ${p.name !== 'General' && !p.isArchived ? `<button type="button" class="btn btn-ghost btn-sm" data-proj-action="archive" data-proj-name="${escapeHtml(p.name)}">Archive</button>` : ''}
+          ${p.isArchived ? `<button type="button" class="btn btn-outline btn-sm" data-proj-action="restore" data-proj-name="${escapeHtml(p.name)}">Restore</button>` : ''}
+          ${p.name !== 'General' ? `<button type="button" class="btn btn-ghost btn-sm text-error" data-proj-action="delete" data-proj-name="${escapeHtml(p.name)}">Delete</button>` : ''}
         </div>
       </article>
     `;
   }).join('');
+
+  container.querySelectorAll('button[data-proj-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.projAction;
+      const name = btn.dataset.projName || '';
+      if (action === 'rename') renameProject(name);
+      else if (action === 'archive') archiveProject(name);
+      else if (action === 'restore') restoreProject(name);
+      else if (action === 'delete') deleteProject(name);
+    });
+  });
 }
 
 function openProjectModal() {
@@ -261,24 +345,43 @@ async function createProjectSubmit(e) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to create project');
     closeProjectModal();
-    await loadProjects();
-    window.AI_TEAM.showToast(`Project "${name}" created`, 'success');
+    window.AI_TEAM.showToast(`Project "${name}" created — opening workspace...`, 'success');
+    window.location.href = `/live-workspace/${encodeURIComponent(name)}`;
   } catch (err) {
     window.AI_TEAM.showToast(err.message, 'error');
   }
 }
 
-async function renameProject(oldName) {
-  const newName = prompt(`Rename project "${oldName}" to:`, oldName);
-  if (!newName || newName.trim() === oldName) return;
+function renameProject(oldName) {
+  document.getElementById('renameOldName').value = oldName;
+  document.getElementById('renameNewName').value = oldName;
+  document.getElementById('renameProjectModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('renameNewName').focus();
+}
+
+function closeRenameModal() {
+  document.getElementById('renameProjectModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+async function renameProjectSubmit(e) {
+  e.preventDefault();
+  const oldName = document.getElementById('renameOldName').value;
+  const newName = document.getElementById('renameNewName').value.trim();
+  if (!newName || newName === oldName) {
+    closeRenameModal();
+    return;
+  }
   try {
     const res = await fetch('/api/projects/rename', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ oldName, newName: newName.trim() })
+      body: JSON.stringify({ oldName, newName })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Rename failed');
+    closeRenameModal();
     await loadProjects();
     window.AI_TEAM.showToast('Project renamed', 'success');
   } catch (err) {
@@ -318,8 +421,22 @@ async function restoreProject(name) {
   }
 }
 
-async function deleteProject(name) {
-  if (!confirm(`Permanently delete "${name}" and all its tasks, chat, and timeline events?`)) return;
+function deleteProject(name) {
+  pendingDeleteProject = name;
+  document.getElementById('deleteProjectNameLabel').textContent = name;
+  document.getElementById('deleteProjectModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDeleteModal() {
+  document.getElementById('deleteProjectModal').classList.remove('open');
+  document.body.style.overflow = '';
+  pendingDeleteProject = null;
+}
+
+async function confirmDeleteProject() {
+  const name = pendingDeleteProject;
+  if (!name) return;
   try {
     const res = await fetch('/api/projects/delete', {
       method: 'POST',
@@ -328,6 +445,7 @@ async function deleteProject(name) {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Delete failed');
+    closeDeleteModal();
     await loadProjects();
     window.AI_TEAM.showToast(`Deleted "${name}"`, 'success');
   } catch (err) {

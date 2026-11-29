@@ -1,0 +1,195 @@
+{% macro render_aria(uid='main', size_class='w-48 h-52 sm:w-60 sm:h-64', show_particles=true, decorative=false) %}
+<div class="aria-stage {{ size_class }}" data-aria-rig="{{ uid }}"{% if decorative %} aria-hidden="true"{% else %} role="img" aria-label="ARIA-09 AI-TEAM tactical navigator companion"{% endif %}>
+  <svg class="aria-svg w-full h-full" viewBox="0 0 280 310" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="ariaAura_{{ uid }}" cx="50%" cy="46%" r="50%">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="#259df4" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#080c1c" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="ariaHair_{{ uid }}" x1="70" y1="30" x2="210" y2="210" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#f8fbff"/>
+        <stop offset="52%" stop-color="#d2e8ff"/>
+        <stop offset="100%" stop-color="#6cb8f5"/>
+      </linearGradient>
+      <linearGradient id="ariaCoat_{{ uid }}" x1="76" y1="158" x2="204" y2="298" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#141c3c"/>
+        <stop offset="55%" stop-color="#0b1128"/>
+        <stop offset="100%" stop-color="#060916"/>
+      </linearGradient>
+      <linearGradient id="ariaCore_{{ uid }}" x1="128" y1="206" x2="152" y2="232" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#e0f2fe"/>
+        <stop offset="50%" stop-color="#38bdf8"/>
+        <stop offset="100%" stop-color="#1d7ed8"/>
+      </linearGradient>
+      <linearGradient id="ariaSkin_{{ uid }}" x1="140" y1="78" x2="140" y2="162" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#fff2ec"/>
+        <stop offset="78%" stop-color="#fde4d9"/>
+        <stop offset="100%" stop-color="#ebc6c2"/>
+      </linearGradient>
+      <linearGradient id="ariaIris_{{ uid }}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0284c7"/>
+        <stop offset="48%" stop-color="#38bdf8"/>
+        <stop offset="86%" stop-color="#bae6fd"/>
+        <stop offset="100%" stop-color="#ffffff"/>
+      </linearGradient>
+      <linearGradient id="ariaScarf_{{ uid }}" x1="140" y1="172" x2="140" y2="292" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.62"/>
+        <stop offset="60%" stop-color="#60a5fa" stop-opacity="0.32"/>
+        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Atmospheric Halo Plate -->
+    <circle cx="140" cy="145" r="118" fill="url(#ariaAura_{{ uid }})"/>
+
+    <!-- Orbital Precision Rings -->
+    <g class="aria-orbit-cw" style="transform-origin: 140px 142px;">
+      <circle cx="140" cy="142" r="108" stroke="#38bdf8" stroke-opacity="0.24" stroke-width="1" stroke-dasharray="14 8 3 8"/>
+      <path d="M140 28 L143 34 L137 34 Z" fill="#56c9ff" fill-opacity="0.72"/>
+      <path d="M140 256 L143 250 L137 250 Z" fill="#8b5cf6" fill-opacity="0.72"/>
+    </g>
+    <g class="aria-orbit-ccw" style="transform-origin: 140px 142px;">
+      <circle cx="140" cy="142" r="90" stroke="#8b5cf6" stroke-opacity="0.24" stroke-width="1" stroke-dasharray="4 10"/>
+    </g>
+
+    {% if show_particles %}
+    <!-- Ambient Energy Motes -->
+    <g class="aria-particles" aria-hidden="true">
+      <circle class="aria-mote" cx="56" cy="112" r="2.2" fill="#56c9ff" fill-opacity="0.75"/>
+      <circle class="aria-mote" cx="222" cy="96" r="1.9" fill="#b794ff" fill-opacity="0.7"/>
+      <circle class="aria-mote" cx="44" cy="198" r="1.8" fill="#56c9ff" fill-opacity="0.55"/>
+      <circle class="aria-mote" cx="236" cy="186" r="2.2" fill="#f472b6" fill-opacity="0.6"/>
+      <circle class="aria-mote" cx="84" cy="48" r="1.6" fill="#7dd3fc" fill-opacity="0.65"/>
+      <circle class="aria-mote" cx="198" cy="54" r="1.7" fill="#a78bfa" fill-opacity="0.65"/>
+    </g>
+    {% endif %}
+
+    <!-- Floating Telemetry Drones -->
+    <g class="aria-drone-left" style="transform-origin: 54px 148px;">
+      <polygon points="54,132 67,145 54,158 41,145" fill="#101836" stroke="#38bdf8" stroke-width="1.3"/>
+      <circle cx="54" cy="145" r="3.6" fill="#56c9ff"/>
+      <circle cx="54" cy="145" r="1.4" fill="#ffffff"/>
+      <path d="M68 145 H80" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2"/>
+    </g>
+    <g class="aria-drone-right" style="transform-origin: 226px 134px;">
+      <polygon points="226,118 239,131 226,144 213,131" fill="#101836" stroke="#8b5cf6" stroke-width="1.3"/>
+      <circle cx="226" cy="131" r="3.6" fill="#b794ff"/>
+      <circle cx="226" cy="131" r="1.4" fill="#ffffff"/>
+      <path d="M212 131 H200" stroke="#8b5cf6" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="2 2"/>
+    </g>
+
+    <!-- Main Levitation Character Rig -->
+    <g class="aria-float" style="transform-origin: 140px 180px;">
+      <!-- Back Hair & Flowing Ends -->
+      <g class="aria-backhair" style="transform-origin: 140px 85px;">
+        <path d="M90 88 C74 114 70 156 80 184 C91 174 98 164 102 152 L178 152 C182 164 189 174 200 184 C210 156 206 114 190 88 C178 52 160 40 140 40 C120 40 102 52 90 88 Z" fill="url(#ariaHair_{{ uid }})" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.1"/>
+        <!-- Back Hair Rim Highlights -->
+        <path d="M84 128 C78 148 80 166 86 176" stroke="#56c9ff" stroke-opacity="0.42" stroke-width="1.4" stroke-linecap="round"/>
+        <path d="M196 128 C202 148 200 166 194 176" stroke="#8b5cf6" stroke-opacity="0.42" stroke-width="1.4" stroke-linecap="round"/>
+      </g>
+
+      <!-- Hologram Energy Scarf Tails -->
+      <g class="aria-scarf-left" style="transform-origin: 112px 190px;">
+        <path d="M114 184 C96 218 82 256 76 286 L104 282 C108 250 116 218 124 190 Z" fill="url(#ariaScarf_{{ uid }})" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1"/>
+      </g>
+      <g class="aria-scarf-right" style="transform-origin: 168px 190px;">
+        <path d="M166 184 C184 218 198 256 204 286 L176 282 C172 250 164 218 156 190 Z" fill="url(#ariaScarf_{{ uid }})" stroke="#8b5cf6" stroke-opacity="0.35" stroke-width="1"/>
+      </g>
+
+      <!-- Structured High-Collar Commander Coat -->
+      <g class="aria-coat">
+        <!-- Neck -->
+        <path d="M130 144 L130 168 Q140 174 150 168 L150 144 Z" fill="url(#ariaSkin_{{ uid }})"/>
+        <path d="M130 146 Q140 156 150 146 L150 153 Q140 160 130 153 Z" fill="#d9a5b8" fill-opacity="0.45"/>
+        <!-- Shoulders & Torso Coat -->
+        <path d="M84 286 L95 194 C98 175 112 164 126 162 L140 176 L154 162 C168 164 182 175 185 194 L196 286 Z" fill="url(#ariaCoat_{{ uid }})" stroke="#56c9ff" stroke-opacity="0.42" stroke-width="1.25"/>
+        <!-- Silver / Navy Lapels & Collar -->
+        <path d="M115 162 L125 188 L140 198 L155 188 L165 162 C158 156 149 156 140 164 C131 156 122 156 115 162 Z" fill="#1e2959" stroke="#7dd3fc" stroke-opacity="0.55" stroke-width="1.15"/>
+        <!-- Collar Accent Piping -->
+        <path d="M98 202 L120 194 M182 202 L160 194" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M110 258 H170" stroke="#8b5cf6" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="6 4"/>
+        <!-- Sapphire OS Chest Core Emblem -->
+        <g class="aria-core-glow" style="transform-origin: 140px 218px;">
+          <polygon points="140,204 153,218 140,232 127,218" fill="url(#ariaCore_{{ uid }})" stroke="#eef3ff" stroke-opacity="0.85" stroke-width="1"/>
+          <polygon points="140,209 148,218 140,227 132,218" fill="#ffffff" fill-opacity="0.35"/>
+        </g>
+      </g>
+
+      <!-- Head & Expressive Anime Face Group -->
+      <g class="aria-head" style="transform-origin: 140px 124px;">
+        <!-- Ear Cybernetic Headset Anchors -->
+        <rect x="92" y="108" width="9" height="22" rx="4" fill="#151f3d" stroke="#38bdf8" stroke-width="1.2"/>
+        <circle cx="96.5" cy="119" r="2.2" fill="#56c9ff"/>
+        <rect x="179" y="108" width="9" height="22" rx="4" fill="#151f3d" stroke="#8b5cf6" stroke-width="1.2"/>
+        <circle cx="183.5" cy="119" r="2.2" fill="#f472b6"/>
+
+        <!-- Headband / Tactical Arch -->
+        <path d="M96 108 C97 64 116 44 140 44 C164 44 183 64 184 108" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="2" fill="none"/>
+
+        <!-- Chin / Face Plate -->
+        <path d="M101 94 C100 124 106 142 124 152 C132 156.5 148 156.5 156 152 C174 142 180 124 179 94 C178 66 161 56 140 56 C119 56 102 66 101 94 Z" fill="url(#ariaSkin_{{ uid }})"/>
+
+        <!-- Subtle Hair Cast Shadow on Forehead -->
+        <path d="M103 88 Q140 100 177 88 Q175 68 140 64 Q105 68 103 88 Z" fill="#cfa2b6" fill-opacity="0.22"/>
+
+        <!-- Soft Anime Blush Hints -->
+        <ellipse cx="114" cy="126" rx="6.5" ry="2.6" fill="#f472b6" fill-opacity="0.16"/>
+        <ellipse cx="166" cy="126" rx="6.5" ry="2.6" fill="#f472b6" fill-opacity="0.16"/>
+
+        <!-- Nose & Gentle Calm Smile -->
+        <path d="M139.5 123 L138.5 127" stroke="#c8968a" stroke-width="1.2" stroke-linecap="round"/>
+        <path d="M134.5 137.5 Q140 140.5 145.5 137.5" stroke="#a66f68" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+
+        <!-- Eyes Open Layer -->
+        <g class="aria-eyes-open">
+          <!-- Left Eye -->
+          <path d="M110 112 Q120 105 129 112 Q128 124 119 124 Q111 124 110 112 Z" fill="#ffffff"/>
+          <g class="aria-eyes-pupils">
+            <ellipse cx="120" cy="115.5" rx="6.2" ry="7.4" fill="url(#ariaIris_{{ uid }})"/>
+            <ellipse cx="120" cy="115.5" rx="2.7" ry="3.4" fill="#071533"/>
+            <circle cx="117.5" cy="112.4" r="2.1" fill="#ffffff"/>
+            <circle cx="122.4" cy="119" r="1.05" fill="#ffffff" fill-opacity="0.9"/>
+          </g>
+          <path d="M108.5 112.5 Q120 104 130.5 112" stroke="#131938" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M111 103.5 Q120 101 128 104.5" stroke="#222d66" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+
+          <!-- Right Eye -->
+          <path d="M151 112 Q160 105 170 112 Q169 124 161 124 Q152 124 151 112 Z" fill="#ffffff"/>
+          <g class="aria-eyes-pupils">
+            <ellipse cx="160" cy="115.5" rx="6.2" ry="7.4" fill="url(#ariaIris_{{ uid }})"/>
+            <ellipse cx="160" cy="115.5" rx="2.7" ry="3.4" fill="#071533"/>
+            <circle cx="157.5" cy="112.4" r="2.1" fill="#ffffff"/>
+            <circle cx="162.4" cy="119" r="1.05" fill="#ffffff" fill-opacity="0.9"/>
+          </g>
+          <path d="M149.5 112 Q160 104 171.5 112.5" stroke="#131938" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+          <path d="M152 104.5 Q160 101 169 103.5" stroke="#222d66" stroke-width="1.35" stroke-linecap="round" fill="none"/>
+        </g>
+
+        <!-- Anatomical Blink Eyelids Layer (hidden until blink frames) -->
+        <g class="aria-eyelids" opacity="0">
+          <path d="M109 114 Q120 120 130 114" stroke="#131938" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+          <path d="M150 114 Q160 120 171 114" stroke="#131938" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+        </g>
+
+        <!-- Translucent Temple Visor Shard (signature futuristic touch, leaves eyes crystal clear) -->
+        <path d="M174 109 L196 105 L199 115 L175 117 Z" fill="#38bdf8" fill-opacity="0.22" stroke="#56c9ff" stroke-opacity="0.7" stroke-width="0.9"/>
+
+        <!-- Crown & Layered Asymmetric Front Bangs -->
+        <g class="aria-frontbangs">
+          <path d="M98 94 C98 62 117 44 140 44 C163 44 182 62 182 94 C174 82 167 78 161 95 C156 80 148 76 141 97 C134 78 124 80 118 96 C112 81 104 83 98 94 Z" fill="url(#ariaHair_{{ uid }})" stroke="#38bdf8" stroke-opacity="0.32" stroke-width="1"/>
+          <!-- Hair Crown Sheen Arc -->
+          <path d="M116 66 Q140 58 164 66" stroke="#56c9ff" stroke-opacity="0.42" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <!-- Cybernetic Diamond Hairpins -->
+          <polygon points="108,82 114,85 108,88 102,85" fill="#56c9ff"/>
+          <polygon points="116,78 120,80.5 116,83 112,80.5" fill="#8b5cf6"/>
+        </g>
+
+        <!-- Front Framing Side-Locks -->
+        <path class="aria-sidelock-l" style="transform-origin: 100px 92px;" d="M101 88 C94 114 95 142 104 166 C108 144 109 118 106 94 Z" fill="url(#ariaHair_{{ uid }})"/>
+        <path class="aria-sidelock-r" style="transform-origin: 180px 92px;" d="M179 88 C186 114 185 142 176 166 C172 144 171 118 174 94 Z" fill="url(#ariaHair_{{ uid }})"/>
+      </g>
+    </g>
+  </svg>
+</div>
+{% endmacro %}

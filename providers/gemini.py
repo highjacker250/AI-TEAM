@@ -14,6 +14,7 @@ from .base import (
     CompletionRequest,
     CompletionResponse,
     ProviderRegistry,
+    parse_rate_limit_headers,
 )
 
 
@@ -22,8 +23,11 @@ class GeminiProvider(BaseProvider):
 
     PROVIDER_ID = "gemini"
     PROVIDER_NAME = "Google Gemini"
+    PROVIDER_CATEGORY = "llm"
     DEFAULT_MODEL = "gemini-1.5-flash"
     DEFAULT_TIMEOUT = 30000
+    DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+    SUPPORTS_DYNAMIC_MODELS = True
 
     # Minimal fallback for when API is unreachable - only currently verified models
     # This is NOT a comprehensive list, only a safety net
@@ -258,6 +262,9 @@ class GeminiProvider(BaseProvider):
                     message=f"Connected successfully. {len(available_models)} text-generation models available.",
                     latency_ms=latency,
                     model_tested=self.config.default_model or self.DEFAULT_MODEL,
+                    http_status=200,
+                    rate_limit_info=parse_rate_limit_headers(response.headers) or None,
+                    models_count=len(available_models),
                 )
             else:
                 error_msg, error_type = self._handle_error(response)
@@ -357,11 +364,17 @@ class GeminiProvider(BaseProvider):
                     content = "".join(p.get("text", "") for p in content_parts)
 
                     usage = data.get("usageMetadata", {})
+                    pt = usage.get("promptTokenCount")
+                    ct = usage.get("candidatesTokenCount")
+                    tt = usage.get("totalTokenCount")
+                    usage_avail = pt is not None or ct is not None or tt is not None
                     usage_dict = {
-                        "prompt_tokens": usage.get("promptTokenCount", 0),
-                        "completion_tokens": usage.get("candidatesTokenCount", 0),
-                        "total_tokens": usage.get("totalTokenCount", 0),
-                    }
+                        "prompt_tokens": int(pt) if pt is not None else 0,
+                        "completion_tokens": int(ct) if ct is not None else 0,
+                        "total_tokens": int(tt) if tt is not None else 0,
+                    } if usage_avail else None
+                    cached_tok = usage.get("cachedContentTokenCount")
+                    reason_tok = usage.get("thoughtsTokenCount")
 
                     return CompletionResponse(
                         success=True,
@@ -369,6 +382,11 @@ class GeminiProvider(BaseProvider):
                         model=model,
                         latency_ms=latency,
                         usage=usage_dict,
+                        http_status=response.status_code,
+                        cached_tokens=int(cached_tok) if cached_tok is not None else None,
+                        reasoning_tokens=int(reason_tok) if reason_tok is not None else None,
+                        rate_limit_headers=parse_rate_limit_headers(response.headers) or None,
+                        usage_available=usage_avail,
                     )
                 else:
                     return CompletionResponse(

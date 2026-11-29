@@ -1,0 +1,492 @@
+{% extends "base.html" %}
+{% block title %}Skills &amp; Permissions Center — AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Skills Center</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Header + Project Scope -->
+  <div class="hud-stage p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="hud-chip hud-chip-violet">Sector 09 // Skills &amp; MCP Permissions</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-display font-semibold text-fg">Skills Center</h1>
+      <p class="text-xs sm:text-sm text-fg-muted mt-0.5">
+        Choose which tools and skills agents can use for each project. Pick <strong>Auto</strong> to let AI-TEAM choose only when a task needs it.
+      </p>
+    </div>
+    <div class="relative flex flex-wrap items-center gap-2">
+      <select id="skills-scope-select" class="form-select text-xs min-h-[40px] w-auto" aria-label="Skill policy scope">
+        <option value="project">Scope: Project</option>
+        <option value="global">Scope: Global</option>
+        <option value="agent">Scope: Agent</option>
+        <option value="task">Scope: Task</option>
+      </select>
+      <select id="skills-project-select" class="form-select text-xs min-h-[40px] w-auto min-w-[150px]" aria-label="Project scope">
+        <option value="General">Project: General</option>
+      </select>
+      <button type="button" class="btn btn-secondary btn-sm min-h-[40px]" onclick="refreshAll()">Refresh</button>
+    </div>
+  </div>
+
+  <!-- Honest Backend Contract Notice -->
+  <div id="policy-contract-banner" class="rounded-xl border border-info/30 bg-bg-elevated px-4 py-3 text-xs text-fg-muted flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div>
+      <strong class="text-fg">Per-Project ON / OFF / AUTO Policy:</strong> Reading live catalog from <code>GET /api/skills</code> &amp; <code>/api/skills/validation-status</code>. Saving project-level policy switches (<code>PUT /api/projects/&lt;id&gt;/skills/&lt;name&gt;/policy</code>) is <span class="badge badge-warning">Backend Pending (Contract 2)</span>.
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+    <div class="card card-body py-3">
+      <div class="text-xs font-medium text-fg-muted">Total Skills</div>
+      <div id="stat-total" class="text-2xl font-display font-semibold text-fg tabular-nums mt-0.5">0</div>
+    </div>
+    <div class="card card-body py-3">
+      <div class="text-xs font-medium text-fg-muted">Verified Safe</div>
+      <div id="stat-verified" class="text-2xl font-display font-semibold text-success-fg tabular-nums mt-0.5">0</div>
+    </div>
+    <div class="card card-body py-3">
+      <div class="text-xs font-medium text-fg-muted">Unverified / Untrusted</div>
+      <div id="stat-untrusted" class="text-2xl font-display font-semibold text-warning-fg tabular-nums mt-0.5">0</div>
+    </div>
+    <div class="card card-body py-3">
+      <div class="text-xs text-fg-muted">Safety Check</div>
+      <div id="stat-audit" class="text-sm font-display font-semibold text-fg mt-1.5">Checking...</div>
+    </div>
+  </div>
+
+  <!-- Security Audit Banner -->
+  <div id="validation-banner" class="hidden"></div>
+
+  <!-- Tabs + Content -->
+  <div class="card">
+    <div class="card-header flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" role="tablist">
+        <button type="button" class="btn btn-sm btn-secondary tab-btn active" data-tab="all">All Skills</button>
+        <button type="button" class="btn btn-sm btn-ghost tab-btn" data-tab="verified">Verified Only</button>
+        <button type="button" class="btn btn-sm btn-ghost tab-btn" data-tab="mcp">MCP &amp; Tools Hub</button>
+        <button type="button" class="btn btn-sm btn-ghost tab-btn" data-tab="import">Add / Import Skill</button>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div id="skill-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+      <div id="mcp-center-host" class="hidden"></div>
+
+      <!-- Import Form -->
+      <div id="import-panel" class="hidden max-w-xl space-y-4">
+        <div class="rounded-lg border border-warning/40 bg-warning-subtle px-3.5 py-2.5 text-xs text-warning-fg space-y-1">
+          <div class="font-semibold">Unverified / Imported = Untrusted by Default</div>
+          <p>Any skill you import starts as <strong>Unverified / Untrusted</strong>. Dangerous access (<code>shell</code>, <code>network</code>, <code>filesystem</code>, <code>secrets</code>, <code>admin</code>, <code>root</code>) is blocked automatically by the server.</p>
+        </div>
+        <form id="skill-import-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-fg-muted mb-1" for="imp-name">Skill Name *</label>
+            <input id="imp-name" name="name" type="text" class="form-input" placeholder="e.g. schema-linter" required>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-fg-muted mb-1" for="imp-desc">What does this skill do? (Simple summary)</label>
+            <textarea id="imp-desc" name="description" rows="2" class="form-input" placeholder="Helps agents check database schemas cleanly..."></textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-fg-muted mb-1" for="imp-cat">Category</label>
+              <select id="imp-cat" name="category" class="form-select">
+                <option value="dev">Development</option>
+                <option value="system">System</option>
+                <option value="ui">UI/UX</option>
+                <option value="knowledge">Knowledge</option>
+                <option value="testing">Testing</option>
+                <option value="documentation">Documentation</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-fg-muted mb-1" for="imp-repo">Source Link (optional)</label>
+              <input id="imp-repo" name="repo_url" type="url" class="form-input" placeholder="https://github.com/...">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-fg-muted mb-1" for="imp-perms">Requested Permissions (comma-separated, safe labels only)</label>
+            <input id="imp-perms" name="permissions" type="text" class="form-input" placeholder="e.g. read_docs, format_json">
+          </div>
+          <div id="import-feedback" class="hidden text-xs rounded-lg px-3 py-2"></div>
+          <button type="submit" class="btn btn-primary btn-sm min-h-[40px]">Check Safety &amp; Import</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Inspect-Before-Enable Modal -->
+<div id="skills-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="skill-modal-title">
+  <div class="modal-content max-w-lg w-full">
+    <div class="modal-header">
+      <h3 id="skill-modal-title" class="text-lg font-display font-semibold text-fg">Inspect Permissions Before Enabling</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeSkillModal()" aria-label="Close">✕</button>
+    </div>
+    <div id="modal-body" class="modal-body space-y-3 text-xs"></div>
+    <div class="modal-footer flex-wrap gap-2">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeSkillModal()">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/mcp-center.js') }}"></script>
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let currentTab = 'all';
+let currentProject = 'General';
+let cachedSkills = [];
+
+const PERMISSION_EXPLAIN = [
+  { key: 'shell', label: 'Run Shell Commands', desc: 'Can execute terminal commands on your device.' },
+  { key: 'filesystem', label: 'Edit / Read Files', desc: 'Can inspect or modify project files.' },
+  { key: 'network', label: 'Internet / Network Access', desc: 'Can send data to external websites or APIs.' },
+  { key: 'secrets', label: 'Access Passwords / API Keys', desc: 'Can read sensitive tokens or .env values.' }
+];
+
+function refreshAll() {
+  loadValidationStatus();
+  if (currentTab !== 'import') loadSkillsData(currentTab);
+}
+
+async function loadProjects() {
+  const sel = document.getElementById('skills-project-select');
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.projects || []);
+    sel.innerHTML = '';
+    (list.length ? list : ['General']).forEach(p => {
+      const name = typeof p === 'string' ? p : (p.name || p.project || '');
+      if (!name) return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = `Project: ${name}`;
+      sel.appendChild(opt);
+    });
+    const globalProj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : '';
+    if (globalProj && Array.from(sel.options).some(o => o.value === globalProj)) sel.value = globalProj;
+    currentProject = sel.value || 'General';
+  } catch (_) {}
+}
+
+window.addEventListener('ai-team:project-changed', (e) => {
+  const next = e.detail?.project;
+  const sel = document.getElementById('skills-project-select');
+  if (next && next !== currentProject) {
+    currentProject = next;
+    if (sel && Array.from(sel.options).some(o => o.value === next)) sel.value = next;
+    if (currentTab !== 'import') loadSkillsData(currentTab);
+  }
+});
+
+async function loadValidationStatus() {
+  const auditEl = document.getElementById('stat-audit');
+  const bannerEl = document.getElementById('validation-banner');
+  try {
+    const res = await fetch('/api/skills/validation-status');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      auditEl.textContent = 'Unavailable';
+      return;
+    }
+    const allSafe = Boolean(data.all_safe);
+    const needsReview = data.needs_review || [];
+    auditEl.innerHTML = allSafe
+      ? '<span class="badge badge-success">All Safe</span>'
+      : `<span class="badge badge-error">${needsReview.length} Need Review</span>`;
+
+    if (!allSafe && needsReview.length) {
+      bannerEl.className = 'rounded-xl border border-error/40 bg-error-subtle px-4 py-3 text-xs text-error-fg';
+      bannerEl.textContent = `Safety warning: review permissions on ${needsReview.join(', ')} before enabling.`;
+      bannerEl.classList.remove('hidden');
+    } else {
+      bannerEl.classList.add('hidden');
+    }
+  } catch (_) {
+    auditEl.textContent = 'Offline';
+  }
+}
+
+function summarizePermissions(skill) {
+  const raw = Array.isArray(skill.permissions) ? skill.permissions.map(x => String(x).toLowerCase()) : [];
+  const obj = typeof skill.permissions === 'object' && !Array.isArray(skill.permissions) ? skill.permissions : null;
+  return PERMISSION_EXPLAIN.map(item => {
+    const allowed = obj ? Boolean(obj[item.key]) : raw.includes(item.key);
+    return { ...item, allowed };
+  });
+}
+
+async function loadSkillsData(tab = 'all') {
+  const listEl = document.getElementById('skill-list');
+  const mcpHost = document.getElementById('mcp-center-host');
+  const importPanel = document.getElementById('import-panel');
+  if (tab === 'mcp') {
+    listEl.classList.add('hidden');
+    importPanel.classList.add('hidden');
+    mcpHost?.classList.remove('hidden');
+    if (window.AI_TEAM_MCP?.mount) {
+      await window.AI_TEAM_MCP.mount(mcpHost, { project: currentProject });
+    }
+    return;
+  }
+  mcpHost?.classList.add('hidden');
+  listEl.classList.remove('hidden');
+  importPanel.classList.add('hidden');
+  listEl.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading skills & safety status...' });
+
+  try {
+    const url = tab === 'verified' ? '/api/skills?verified=true' : '/api/skills';
+    const res = await fetch(url);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const info = window.AI_TEAM.classifyApiFailure(null, res.status, data);
+      listEl.innerHTML = window.AI_TEAM.renderStateBox({ ...info, retryOnClick: `loadSkillsData('${esc(tab)}')` });
+      return;
+    }
+
+    let skills = data.skills || [];
+    if (tab === 'all') {
+      cachedSkills = skills;
+      const verifiedCount = data.verified_count ?? skills.filter(s => s.verified).length;
+      document.getElementById('stat-total').textContent = data.total ?? skills.length;
+      document.getElementById('stat-verified').textContent = verifiedCount;
+      document.getElementById('stat-untrusted').textContent = Math.max(0, skills.length - verifiedCount);
+    }
+    if (tab === 'mcp') {
+      skills = skills.filter(s => s.type === 'mcp');
+    }
+
+    if (!skills.length) {
+      listEl.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: 'empty',
+        title: tab === 'mcp' ? 'No MCP tools reported in /api/skills yet' : 'No skills found',
+        detail: tab === 'mcp' ? 'Backend /api/mcp/* routes are pending Claude integration.' : 'Switch filter or import a custom skill.'
+      });
+      return;
+    }
+
+    listEl.innerHTML = skills.map(skill => {
+      const isTrusted = Boolean(skill.verified);
+      const trustBadge = isTrusted
+        ? '<span class="badge badge-success flex-shrink-0">Verified Safe</span>'
+        : '<span class="badge badge-warning flex-shrink-0">Unverified · Untrusted</span>';
+      const perms = summarizePermissions(skill);
+      const defaultMode = skill.enabled ? 'AUTO' : 'OFF';
+      return `
+        <article class="rounded-xl border ${isTrusted ? 'border-border' : 'border-warning/40'} bg-bg-elevated p-4 flex flex-col justify-between gap-3">
+          <div class="space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-display font-semibold text-sm text-fg truncate">${esc(skill.name || 'Unnamed')}</h3>
+                <div class="text-[11px] text-fg-muted">${esc(skill.category || 'dev')} · ${esc(skill.type || 'skill')} · v${esc(skill.version || '1.0')}</div>
+              </div>
+              ${trustBadge}
+            </div>
+            <p class="text-xs text-fg-muted break-words">${esc(skill.description || 'No plain description available.')}</p>
+
+            <!-- Permission Summary Chips -->
+            <div class="rounded-lg bg-bg-tertiary border border-border p-2 space-y-1">
+              <div class="text-xs font-medium text-fg-muted">Permissions</div>
+              <div class="flex flex-wrap gap-1">
+                ${perms.map(p => `<span class="badge ${p.allowed ? 'badge-warning' : 'badge-neutral'} text-[10px]" title="${esc(p.desc)}">${esc(p.key)}: ${p.allowed ? 'YES' : 'NO'}</span>`).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-border">
+            <!-- Per-Project ON / OFF / AUTO Policy Control -->
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] text-fg-muted">In <strong>${esc(currentProject)}</strong>:</span>
+              <div class="inline-flex rounded-lg border border-border bg-bg-tertiary p-0.5 text-[11px]" role="group" aria-label="Skill mode for ${esc(skill.name)}">
+                <button type="button" class="px-2 py-1 rounded ${defaultMode === 'ON' ? 'bg-primary text-primary-fg font-semibold' : 'text-fg-muted hover:text-fg'}" onclick="requestPolicyChange('${esc(skill.name)}', 'ON', ${isTrusted})">ON</button>
+                <button type="button" class="px-2 py-1 rounded ${defaultMode === 'AUTO' ? 'bg-primary text-primary-fg font-semibold' : 'text-fg-muted hover:text-fg'}" onclick="requestPolicyChange('${esc(skill.name)}', 'AUTO', ${isTrusted})" title="System picks automatically by task and project">AUTO</button>
+                <button type="button" class="px-2 py-1 rounded ${defaultMode === 'OFF' ? 'bg-bg-elevated text-fg font-semibold' : 'text-fg-muted hover:text-fg'}" onclick="requestPolicyChange('${esc(skill.name)}', 'OFF', ${isTrusted})">OFF</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] text-fg-subtle">${isTrusted ? 'Verified built-in' : 'Untrusted until reviewed'}</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="inspectBeforeEnable('${esc(skill.name)}')">Inspect Permissions</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  } catch (err) {
+    const info = window.AI_TEAM.classifyApiFailure(err, 0, null);
+    listEl.innerHTML = window.AI_TEAM.renderStateBox({ ...info, retryOnClick: `loadSkillsData('${esc(tab)}')` });
+  }
+}
+
+async function requestPolicyChange(skillName, mode, isTrusted) {
+  if (!isTrusted && mode !== 'OFF') {
+    await inspectBeforeEnable(skillName, mode);
+    return;
+  }
+  await sendPolicyUpdate(skillName, mode, false);
+}
+
+async function sendPolicyUpdate(skillName, mode, inspectedAck) {
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(currentProject)}/skills/${encodeURIComponent(skillName)}/policy`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: currentProject, mode, inspected_ack: inspectedAck })
+    });
+    if (res.status === 404 || res.status === 405) {
+      window.AI_TEAM.showToast(`Per-project ${mode} policy API is backend pending (Contract 2).`, 'warning');
+      return;
+    }
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      window.AI_TEAM.showToast(d.error || `Policy update failed (${res.status})`, 'error');
+      return;
+    }
+    window.AI_TEAM.showToast(`${skillName} set to ${mode} in ${currentProject}`, 'success');
+    loadSkillsData(currentTab);
+  } catch (e) {
+    window.AI_TEAM.showToast(e.message || 'Network error', 'error');
+  }
+}
+
+async function inspectBeforeEnable(name, pendingMode = null) {
+  const modal = document.getElementById('skills-modal');
+  const body = document.getElementById('modal-body');
+  document.getElementById('skill-modal-title').textContent = `Inspect Before Enable: ${name}`;
+  body.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading permission summary...' });
+  modal.classList.add('open');
+
+  try {
+    const res = await fetch('/api/skills/' + encodeURIComponent(name));
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      body.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'error', title: 'Lookup failed', detail: payload.error || `HTTP ${res.status}` });
+      return;
+    }
+    const skill = payload.data || {};
+    const isTrusted = Boolean(skill.verified);
+    const perms = summarizePermissions(skill);
+
+    body.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="badge ${isTrusted ? 'badge-success' : 'badge-warning'}">${isTrusted ? 'Verified Skill' : 'Unverified / Imported = Untrusted'}</span>
+        <span class="text-fg-muted">Project: <strong>${esc(currentProject)}</strong></span>
+      </div>
+      <p class="text-fg-muted">${esc(skill.description || 'No description provided.')}</p>
+      <div class="space-y-2">
+        <div class="font-semibold text-fg">What this skill asks to access:</div>
+        ${perms.map(p => `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-bg-tertiary border border-border">
+            <div>
+              <div class="font-medium text-fg">${esc(p.label)} (<code>${esc(p.key)}</code>)</div>
+              <div class="text-fg-muted">${esc(p.desc)}</div>
+            </div>
+            <span class="badge ${p.allowed ? 'badge-warning' : 'badge-success'} flex-shrink-0">${p.allowed ? 'Requested' : 'Blocked'}</span>
+          </div>
+        `).join('')}
+      </div>
+      <div class="rounded-lg bg-bg-tertiary border border-border p-2.5 text-fg-muted">
+        <strong>AUTO mode explained:</strong> When set to <code>AUTO</code>, agents only use this skill if your task clearly needs it for this project.
+      </div>
+      ${pendingMode ? `
+        <div class="pt-2 border-t border-border flex items-center justify-between gap-2">
+          <span class="text-warning-fg">Confirm inspection to try setting <strong>${esc(pendingMode)}</strong>:</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeSkillModal(); sendPolicyUpdate('${esc(name)}', '${esc(pendingMode)}', true)">Confirm &amp; Set ${esc(pendingMode)}</button>
+        </div>
+      ` : ''}
+    `;
+  } catch (err) {
+    body.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(err, 0, null));
+  }
+}
+
+function closeSkillModal() {
+  document.getElementById('skills-modal').classList.remove('open');
+}
+
+document.getElementById('skills-project-select').addEventListener('change', (e) => {
+  currentProject = e.target.value || 'General';
+  if (currentTab !== 'import') loadSkillsData(currentTab);
+});
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => {
+      b.classList.remove('active', 'btn-secondary');
+      b.classList.add('btn-ghost');
+    });
+    btn.classList.add('active', 'btn-secondary');
+    btn.classList.remove('btn-ghost');
+    currentTab = btn.dataset.tab;
+    if (currentTab === 'import') {
+      document.getElementById('skill-list').classList.add('hidden');
+      document.getElementById('mcp-center-host')?.classList.add('hidden');
+      document.getElementById('import-panel').classList.remove('hidden');
+    } else {
+      loadSkillsData(currentTab);
+    }
+  });
+});
+
+document.getElementById('skill-import-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fb = document.getElementById('import-feedback');
+  fb.classList.add('hidden');
+  const permsRaw = document.getElementById('imp-perms').value.trim();
+  const permissions = permsRaw ? permsRaw.split(',').map(p => p.trim()).filter(Boolean) : [];
+  const payload = {
+    name: document.getElementById('imp-name').value.trim(),
+    description: document.getElementById('imp-desc').value.trim(),
+    category: document.getElementById('imp-cat').value,
+    repo_url: document.getElementById('imp-repo').value.trim(),
+    permissions
+  };
+
+  try {
+    const res = await fetch('/api/skills/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      fb.className = 'text-xs rounded-lg px-3 py-2 border border-error/40 bg-error-subtle text-error-fg';
+      fb.textContent = d.error || `Validation rejected (HTTP ${res.status})`;
+      fb.classList.remove('hidden');
+      return;
+    }
+    fb.className = 'text-xs rounded-lg px-3 py-2 border border-success/40 bg-success-subtle text-success-fg';
+    fb.textContent = d.note || 'Imported with restricted permissions (Unverified / Untrusted).';
+    fb.classList.remove('hidden');
+    e.target.reset();
+    loadValidationStatus();
+  } catch (err) {
+    fb.className = 'text-xs rounded-lg px-3 py-2 border border-error/40 bg-error-subtle text-error-fg';
+    fb.textContent = err.message || 'Network error';
+    fb.classList.remove('hidden');
+  }
+});
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadProjects();
+  const qTab = new URLSearchParams(window.location.search).get('tab');
+  if (qTab && ['all', 'verified', 'mcp', 'import'].includes(qTab)) {
+    const matchBtn = document.querySelector(`.tab-btn[data-tab="${qTab}"]`);
+    if (matchBtn) {
+      matchBtn.click();
+      loadValidationStatus();
+      return;
+    }
+  }
+  refreshAll();
+});
+</script>
+{% endblock %}

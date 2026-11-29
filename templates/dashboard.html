@@ -1,37 +1,68 @@
 {% extends "base.html" %}
+{% from "partials/aria_mascot.html" import render_aria %}
 
-{% block title %}AI-TEAM — Workspace Home{% endblock %}
+{% block title %}AI-TEAM — Orbital Command Center{% endblock %}
 
 {% block content %}
-<div class="flex flex-col gap-8">
-  <!-- Hero & Central Prompt Builder -->
-  <section class="pt-4 sm:pt-8" aria-labelledby="hero-title">
-    <div class="max-w-4xl mx-auto">
-      <div class="flex justify-center mb-4">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-subtle border border-primary-border text-primary text-xs font-mono">
-          <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span>
-          <span>AI-TEAM Command Center</span>
+<div class="flex flex-col gap-6">
+  <!-- Cinematic Orbital Command Stage + Prompt Launcher -->
+  <section class="pt-1 sm:pt-2 space-y-5 max-w-6xl w-full mx-auto" aria-labelledby="hero-title">
+    <div class="hud-stage p-5 sm:p-7">
+      <div class="hud-grid-bg" aria-hidden="true"></div>
+      <div class="relative grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <div class="lg:col-span-7 space-y-4 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="hud-chip">
+              <span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>
+              <span>Sector 01 // Orbital Command</span>
+            </span>
+            <span class="hud-chip hud-chip-violet">ARIA-09 Navigator</span>
+          </div>
+
+          <div class="space-y-2">
+            <h1 id="hero-title" class="font-display font-semibold text-2xl sm:text-3xl lg:text-4xl tracking-tight text-fg leading-tight">
+              Direct an autonomous <span class="text-primary">AI engineering squadron</span>
+            </h1>
+            <p class="text-sm sm:text-base text-fg-muted max-w-2xl">
+              Initialize a project workspace, assign your CLI and API crew, and dispatch real tasks directly to the local orchestrator.
+            </p>
+          </div>
+
+          <div class="aria-dialogue-pill flex items-start gap-2.5 text-xs">
+            <span class="font-mono font-semibold text-accent-text flex-shrink-0">ARIA-09 &rsaquo;</span>
+            <span id="ariaHeroDialogue" class="text-fg-muted leading-relaxed">Connecting to local AI-TEAM orchestrator telemetry...</span>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap pt-1">
+            <a href="/pipeline-init" class="btn btn-primary btn-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Guided New Flow</span>
+            </a>
+            <a href="/live-workspace" class="btn btn-secondary btn-sm">Open Workspace</a>
+            <a href="/task-execution" class="btn btn-secondary btn-sm">Task Board</a>
+            <a href="/team-chat" class="btn btn-ghost btn-sm">War Room &rarr;</a>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col items-center justify-center relative">
+          {{ render_aria(uid='hero', size_class='w-44 h-48 sm:w-56 sm:h-60', show_particles=true) }}
+          <div class="flex items-center gap-2 text-[11px] font-mono text-fg-subtle -mt-1">
+            <span class="px-2 py-0.5 rounded border border-border bg-bg-elevated/80">Unit ARIA-09</span>
+            <span class="text-primary">Telemetry Synced</span>
+          </div>
         </div>
       </div>
+    </div>
 
-      <header class="text-center mb-6 sm:mb-8">
-        <h1 id="hero-title" class="font-display font-bold text-3xl sm:text-4xl lg:text-5xl tracking-tight text-fg mb-3">
-          Build software with <span class="gradient-text">an AI team</span>
-        </h1>
-        <p class="text-sm sm:text-base text-fg-muted max-w-2xl mx-auto">
-          Initialize a project workspace, assign your agent crew, and queue tasks directly to the local orchestrator.
-        </p>
-      </header>
-
-      <!-- Prompt Builder Card -->
-      <div class="card overflow-hidden">
-        <div class="card-body p-4 sm:p-6">
+    <!-- Prompt Builder Card -->
+    <div class="card spotlight-card overflow-hidden">
+        <div class="card-body p-4 sm:p-5">
           <form id="promptBuilderForm" class="space-y-4" novalidate>
             <div>
               <div class="flex items-center justify-between gap-2 mb-2">
                 <label for="projectPrompt" class="form-label mb-0">What do you want to build?</label>
                 <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-fg-subtle">
-                  <kbd class="px-1.5 py-0.5 bg-bg-tertiary border border-border rounded">⌘</kbd>+<kbd class="px-1.5 py-0.5 bg-bg-tertiary border border-border rounded">Enter</kbd> to launch
+                  <kbd class="keycap">⌘</kbd><kbd class="keycap">Enter</kbd> to launch
                 </span>
               </div>
               <textarea
@@ -45,7 +76,7 @@
 
             <!-- Quick Template Chips -->
             <div>
-              <span class="block text-xs font-mono uppercase tracking-wider text-fg-subtle mb-2">Starter Specs</span>
+              <span class="block text-xs font-medium text-fg-muted mb-2">Starter specs</span>
               <div class="flex flex-wrap gap-2" id="templateChips">
                 <button type="button" class="btn btn-secondary btn-sm" data-template="saas">SaaS Starter</button>
                 <button type="button" class="btn btn-secondary btn-sm" data-template="dashboard">Admin Dashboard</button>
@@ -118,32 +149,153 @@
     </div>
   </section>
 
+  <!-- Live IST Clock, Date & Server Telemetry -->
+  <section aria-label="Live time and server telemetry" class="card spotlight-card p-4 max-w-6xl w-full mx-auto">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-center tabular-nums">
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+        <div class="text-xs font-medium text-fg-muted">India Standard Time</div>
+        <div class="text-lg font-mono font-semibold text-primary mt-0.5" id="dashIstClock">--:--:-- IST</div>
+      </div>
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+        <div class="text-xs font-medium text-fg-muted">Date (Asia/Kolkata)</div>
+        <div class="text-sm font-medium text-fg mt-1 truncate" id="dashIstDate">Loading date...</div>
+      </div>
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-medium text-fg-muted">Server &amp; API Status</div>
+          <div class="flex items-center gap-2 mt-1">
+            <span class="w-2 h-2 rounded-full bg-fg-subtle flex-shrink-0" id="dashServerDot"></span>
+            <span class="text-sm font-semibold text-fg" id="dashServerState">Checking...</span>
+          </div>
+        </div>
+        <span class="badge badge-neutral font-mono" id="dashDbBadge">DB: —</span>
+      </div>
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-medium text-fg-muted">Health Ping</div>
+          <div class="text-lg font-mono font-semibold text-fg mt-0.5" id="dashServerLatency">—</div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" id="dashPingNowBtn" onclick="triggerManualPing()">Ping</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Live System Summary Strip -->
-  <section aria-label="Workspace overview" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-    <a href="/projects" class="card card-interactive p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Projects</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statProjects">—</div>
+  <section aria-label="Workspace overview" data-motion="reveal" class="motion-stagger grid grid-cols-2 lg:grid-cols-4 gap-3 max-w-6xl w-full mx-auto tabular-nums">
+    <a href="/projects" class="card spotlight-card card-interactive p-4">
+      <span class="text-xs font-medium text-fg-muted">Projects</span>
+      <div class="text-2xl font-display font-semibold text-fg mt-1" id="statProjects">—</div>
       <span class="text-xs text-primary mt-1 inline-block">Open library &rarr;</span>
     </a>
-    <a href="/task-execution" class="card card-interactive p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Tasks</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statTasks">—</div>
+    <a href="/task-execution" class="card spotlight-card card-interactive p-4">
+      <span class="text-xs font-medium text-fg-muted">Tasks</span>
+      <div class="text-2xl font-display font-semibold text-fg mt-1" id="statTasks">—</div>
       <span class="text-xs text-primary mt-1 inline-block">View execution &rarr;</span>
     </a>
-    <a href="/agent-config" class="card card-interactive p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Active Agents</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statAgents">—</div>
+    <a href="/agent-config" class="card spotlight-card card-interactive p-4">
+      <span class="text-xs font-medium text-fg-muted">Active Agents</span>
+      <div class="text-2xl font-display font-semibold text-fg mt-1" id="statAgents">—</div>
       <span class="text-xs text-primary mt-1 inline-block">Configure fleet &rarr;</span>
     </a>
-    <a href="/settings" class="card card-interactive p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Providers</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statProviders">—</div>
+    <a href="/settings" class="card spotlight-card card-interactive p-4">
+      <span class="text-xs font-medium text-fg-muted">Providers</span>
+      <div class="text-2xl font-display font-semibold text-fg mt-1" id="statProviders">—</div>
       <span class="text-xs text-primary mt-1 inline-block">Manage keys &rarr;</span>
     </a>
   </section>
 
+  <!-- Start-Everything Runtime Control Panel -->
+  <section aria-labelledby="startEverythingTitle" data-motion="reveal" class="card spotlight-card p-4 sm:p-5 space-y-4 max-w-6xl w-full mx-auto">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 id="startEverythingTitle" class="text-base sm:text-lg font-display font-semibold text-fg">Start-Everything Control Panel</h2>
+          <span id="seContractBadge" class="badge badge-warning text-[11px]">Start/Stop Backend Pending (Contract 7)</span>
+        </div>
+        <p class="text-xs text-fg-muted mt-0.5">Start the website once in Termux and inspect server, runner, and agent runtime status here. Start/Stop buttons remain disabled until Contract 7 lands.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" id="seStartAllBtn" class="btn btn-primary btn-sm" disabled title="Contract 7 /system/agents/start-all pending" onclick="triggerBulkRuntime('start-all')">Start All Agents</button>
+        <button type="button" id="seStopAllBtn" class="btn btn-danger btn-sm" disabled title="Contract 7 /system/agents/stop-all pending" onclick="triggerBulkRuntime('stop-all')">Stop All</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs tabular-nums">
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+        <span class="text-fg-muted">Web Server + DB</span>
+        <span id="seServerPill" class="badge badge-neutral">Checking...</span>
+      </div>
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+        <span class="text-fg-muted">Background Runner</span>
+        <span id="seRunnerPill" class="badge badge-neutral">Checking...</span>
+      </div>
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+        <span class="text-fg-muted">Agents Running / Stopped</span>
+        <span id="seAgentsSummaryPill" class="font-mono font-semibold text-fg">—</span>
+      </div>
+    </div>
+
+    <div id="seAgentsList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+      <div class="col-span-full text-fg-muted py-2">Loading agent runtime states...</div>
+    </div>
+  </section>
+
+  <!-- Live Activity, Decisions & Failures Feed + Quick Navigation -->
+  <section aria-labelledby="dashFeedTitle" data-motion="reveal" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start max-w-6xl w-full mx-auto">
+    <div class="card p-4 sm:p-5 lg:col-span-7 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h2 id="dashFeedTitle" class="text-base sm:text-lg font-display font-semibold text-fg">Recent Activity, Tasks &amp; Failures</h2>
+          <p class="text-xs text-fg-muted">Real workspace events, recent failed/active tasks, and Council status (no simulated feed).</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <a href="/task-execution" class="btn btn-secondary btn-sm">Task Board</a>
+          <a href="/activity" class="btn btn-ghost btn-sm">All Logs &rarr;</a>
+        </div>
+      </div>
+      <div id="dashRecentFeed" class="space-y-2 max-h-72 overflow-y-auto text-xs">
+        <div class="text-fg-muted py-3">Loading live workspace feed...</div>
+      </div>
+    </div>
+
+    <div class="card p-4 sm:p-5 lg:col-span-5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-display font-semibold text-fg">Decisions &amp; Platform Hubs</h2>
+          <p class="text-xs text-fg-muted">Recent project decisions and direct platform launchers.</p>
+        </div>
+        <a href="/team-chat" class="btn btn-ghost btn-sm">War Room &rarr;</a>
+      </div>
+      <div id="dashDecisionsBox" class="rounded-lg border border-border bg-bg-tertiary p-3 text-xs space-y-1.5">
+        <div class="text-fg-muted">Checking project councils...</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+        <a href="/live-workspace?tab=git" class="btn btn-secondary btn-sm justify-start">Git Center</a>
+        <a href="/live-workspace?tab=tests" class="btn btn-secondary btn-sm justify-start">Test Center</a>
+        <a href="/skills?tab=mcp" class="btn btn-secondary btn-sm justify-start">MCP &amp; Tools</a>
+        <a href="/live-workspace?tab=labs" class="btn btn-secondary btn-sm justify-start">Browser &amp; Inspector</a>
+        <a href="/repository-center" class="btn btn-secondary btn-sm justify-start">Repo Library</a>
+        <a href="/settings?tab=cloud" class="btn btn-secondary btn-sm justify-start">Cloud &amp; Deploy</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Project Workspaces Quick Access -->
+  <section aria-labelledby="workspaces-title" data-motion="reveal" class="max-w-6xl w-full mx-auto">
+    <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+      <div>
+        <h2 id="workspaces-title" class="text-xl font-display font-semibold text-fg">Project Workspaces</h2>
+        <p class="text-sm text-fg-muted">Jump straight into any project's unified workspace, team chat, terminal, files, and preview.</p>
+      </div>
+      <a href="/projects" class="btn btn-secondary btn-sm">All Projects</a>
+    </div>
+    <div id="homeProjectsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div class="col-span-full card p-6 text-center text-sm text-fg-muted">Loading project workspaces...</div>
+    </div>
+  </section>
+
   <!-- Live Agent Fleet Snapshot -->
-  <section aria-labelledby="agents-title">
+  <section aria-labelledby="agents-title" data-motion="reveal" class="max-w-6xl w-full mx-auto">
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
       <div>
         <h2 id="agents-title" class="text-xl font-display font-semibold text-fg">AI Team Roster</h2>
@@ -189,28 +341,109 @@ const promptInput = document.getElementById('projectPrompt');
 const providerSelect = document.getElementById('providerSelect');
 const modelSelect = document.getElementById('modelSelect');
 
+const dashboardState = {
+  projects: []
+};
+
 document.addEventListener('DOMContentLoaded', () => {
+  initDashboardTelemetry();
   loadDashboardData();
   setupHomeListeners();
 });
 
-async function loadDashboardData() {
+function initDashboardTelemetry() {
+  const applyClock = (parts) => {
+    const c = document.getElementById('dashIstClock');
+    const d = document.getElementById('dashIstDate');
+    if (c) c.textContent = `${parts.timeStr} IST`;
+    if (d) d.textContent = parts.fullDate;
+  };
+  const applyHealth = (h) => {
+    if (!h) return;
+    const dot = document.getElementById('dashServerDot');
+    const st = document.getElementById('dashServerState');
+    const lat = document.getElementById('dashServerLatency');
+    const db = document.getElementById('dashDbBadge');
+    if (dot && st) {
+      if (h.state === 'online') {
+        dot.className = 'w-2 h-2 rounded-full bg-success flex-shrink-0';
+        st.textContent = 'Online (API Ready)';
+      } else if (h.state === 'degraded') {
+        dot.className = 'w-2 h-2 rounded-full bg-warning flex-shrink-0';
+        st.textContent = 'Degraded';
+      } else if (h.state === 'offline') {
+        dot.className = 'w-2 h-2 rounded-full bg-error flex-shrink-0';
+        st.textContent = 'Offline';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-fg-subtle flex-shrink-0';
+        st.textContent = 'Checking...';
+      }
+    }
+    if (lat) lat.textContent = h.latencyMs !== null ? `${h.latencyMs} ms` : '—';
+    if (db) db.textContent = `DB: ${h.database || '—'}`;
+  };
+
+  if (window.AI_TEAM?.formatIstClockParts) applyClock(window.AI_TEAM.formatIstClockParts(new Date()));
+  if (window.AI_TEAM?.getHealthStatus) applyHealth(window.AI_TEAM.getHealthStatus());
+  window.addEventListener('ai-team:clock', (e) => applyClock(e.detail));
+  window.addEventListener('ai-team:health', (e) => applyHealth(e.detail));
+}
+
+async function triggerManualPing() {
+  const btn = document.getElementById('dashPingNowBtn');
+  if (btn) btn.disabled = true;
   try {
-    const [projectsRes, tasksRes, agentsRes, providersRes] = await Promise.all([
+    if (window.AI_TEAM?.refreshHealth) await window.AI_TEAM.refreshHealth();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function loadDashboardData() {
+  const seListEl = document.getElementById('seAgentsList');
+  const projGridEl = document.getElementById('homeProjectsGrid');
+  const agentGridEl = document.getElementById('homeAgentsGrid');
+  if (window.AI_TEAM?.renderStateBox) {
+    if (seListEl && !dashboardState.projects.length) {
+      seListEl.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Checking Agents...', detail: 'Reading runtime, CLI, and server health.' });
+    }
+    if (projGridEl && !dashboardState.projects.length) {
+      projGridEl.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading Projects...', detail: 'Syncing active project workspaces.' })}</div>`;
+    }
+  }
+  try {
+    const activeProj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : 'General';
+    const [projectsRes, tasksRes, agentsRes, providersRes, runnerRes, cliStatusRes, rtControlRes, eventsRes, councilsRes] = await Promise.all([
       fetch('/api/projects'),
       fetch('/api/tasks'),
       fetch('/api/agents'),
-      fetch('/api/providers')
+      fetch('/api/providers'),
+      fetch('/api/live-workspace/runner/status'),
+      fetch('/api/agents/status'),
+      fetch(`/api/projects/${encodeURIComponent(activeProj)}/system/runtime-control`),
+      fetch(`/api/live-workspace/events?project=${encodeURIComponent(activeProj)}&limit=12`),
+      fetch(`/api/projects/${encodeURIComponent(activeProj)}/councils`)
     ]);
+    if (!projectsRes.ok) {
+      throw Object.assign(new Error(`HTTP ${projectsRes.status}`), { httpStatus: projectsRes.status });
+    }
     const projects = await projectsRes.json();
-    const tasks = await tasksRes.json();
-    const agents = await agentsRes.json();
-    const providers = await providersRes.json();
+    const tasks = tasksRes.ok ? await tasksRes.json() : [];
+    const agents = agentsRes.ok ? await agentsRes.json() : [];
+    const providers = providersRes.ok ? await providersRes.json() : [];
+    const runner = runnerRes.ok ? await runnerRes.json().catch(() => null) : null;
+    const cliData = cliStatusRes.ok ? await cliStatusRes.json().catch(() => ({})) : {};
+    const rtControl = rtControlRes.ok ? await rtControlRes.json().catch(() => null) : null;
+    const eventsData = eventsRes.ok ? await eventsRes.json().catch(() => ({})) : {};
+    const councilsData = councilsRes.ok ? await councilsRes.json().catch(() => null) : null;
+    const councilsStatus = councilsRes.status;
 
     const pArr = Array.isArray(projects) ? projects : [];
     const tArr = Array.isArray(tasks) ? tasks : [];
     const aArr = Array.isArray(agents) ? agents : [];
     const provArr = Array.isArray(providers) ? providers : [];
+
+    dashboardState.projects = pArr;
 
     document.getElementById('statProjects').textContent = pArr.length;
     document.getElementById('statTasks').textContent = tArr.length;
@@ -218,14 +451,194 @@ async function loadDashboardData() {
     document.getElementById('statProviders').textContent = provArr.length;
 
     populateProviders(provArr);
+    renderHomeProjects(pArr);
     renderHomeAgents(aArr);
+    renderStartEverythingPanel(aArr, cliData.agents || [], runner, rtControl);
+    renderDashboardFeed(tArr, Array.isArray(eventsData.events) ? eventsData.events : [], activeProj, councilsData, councilsStatus);
   } catch (e) {
     console.error('Failed to load dashboard data:', e);
+    if (window.AI_TEAM?.classifyApiFailure && window.AI_TEAM?.renderStateBox) {
+      const info = window.AI_TEAM.classifyApiFailure(e, e.httpStatus || 0, {});
+      const errHtml = window.AI_TEAM.renderStateBox({ kind: info.kind, title: info.title, detail: info.detail, retryOnClick: 'loadDashboardData()' });
+      if (seListEl) seListEl.innerHTML = errHtml;
+      if (projGridEl) projGridEl.innerHTML = `<div class="col-span-full">${errHtml}</div>`;
+      if (agentGridEl) agentGridEl.innerHTML = `<div class="col-span-full">${errHtml}</div>`;
+    }
   }
 }
 
+function renderDashboardFeed(tasks, events, activeProj, councilsData, councilsStatus) {
+  const feedEl = document.getElementById('dashRecentFeed');
+  const decEl = document.getElementById('dashDecisionsBox');
+  if (feedEl) {
+    const failedOrActive = tasks
+      .filter(t => ['failed', 'running', 'blocked', 'pending'].includes(String(t.status || '').toLowerCase()))
+      .slice(0, 6);
+    const items = [];
+    failedOrActive.forEach(t => {
+      const badge = window.AI_TEAM?.renderStatusBadge
+        ? window.AI_TEAM.renderStatusBadge(t.status || 'pending')
+        : `<span class="badge badge-neutral">${escapeHtml(t.status || 'pending')}</span>`;
+      items.push(`
+        <div class="p-2.5 rounded-lg border border-border bg-bg-tertiary flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${badge}
+              <span class="font-mono text-[11px] text-primary">#${escapeHtml(t.id)} · ${escapeHtml(t.project || 'General')}</span>
+            </div>
+            <p class="text-fg truncate mt-1">${escapeHtml(t.task || 'Untitled task')}</p>
+          </div>
+          <a href="/task-execution" class="btn btn-ghost btn-sm flex-shrink-0">Inspect</a>
+        </div>
+      `);
+    });
+    events.slice(-6).reverse().forEach(ev => {
+      items.push(`
+        <div class="px-2.5 py-2 rounded-lg border border-border bg-bg flex items-center justify-between gap-2 text-[11px]">
+          <span class="font-mono text-fg truncate">[${escapeHtml(ev.agent_id || 'system')}] ${escapeHtml(ev.event_type || 'event')}</span>
+          <span class="font-mono text-fg-subtle flex-shrink-0">${escapeHtml((ev.created || '').slice(-8))}</span>
+        </div>
+      `);
+    });
+    feedEl.innerHTML = items.length
+      ? items.join('')
+      : (window.AI_TEAM?.renderStateBox
+        ? window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No Recent Activity or Failures', detail: `Create a task or run a CLI agent in ${activeProj} to see live progress.` })
+        : '<div class="text-fg-muted">No recent tasks or events.</div>');
+  }
+
+  if (decEl) {
+    if (councilsStatus === 404 || councilsStatus === 405 || councilsStatus === 501 || !councilsData) {
+      decEl.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-fg">Council Decisions (${escapeHtml(activeProj)})</span>
+          ${window.AI_TEAM?.renderStatusBadge ? window.AI_TEAM.renderStatusBadge('backend_pending', 'Contract 1 Pending') : '<span class="badge badge-warning">Pending</span>'}
+        </div>
+        <p class="text-fg-muted">Real Council votes &amp; owner approvals appear once <code>/api/projects/${escapeHtml(activeProj)}/councils</code> lands.</p>
+      `;
+    } else {
+      const list = Array.isArray(councilsData.councils) ? councilsData.councils : [];
+      decEl.innerHTML = list.length
+        ? list.slice(0, 4).map(c => `
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate text-fg">${escapeHtml(c.title)}</span>
+              ${window.AI_TEAM?.renderStatusBadge ? window.AI_TEAM.renderStatusBadge(c.status || 'pending') : escapeHtml(c.status)}
+            </div>
+          `).join('')
+        : `<div class="text-fg-muted">No council proposals opened yet in <strong>${escapeHtml(activeProj)}</strong>.</div>`;
+    }
+  }
+}
+
+function renderStartEverythingPanel(agents, cliAgents, runner, rtControl) {
+  const h = window.AI_TEAM?.getHealthStatus ? window.AI_TEAM.getHealthStatus() : null;
+  const serverPill = document.getElementById('seServerPill');
+  const runnerPill = document.getElementById('seRunnerPill');
+  const sumPill = document.getElementById('seAgentsSummaryPill');
+  const contractBadge = document.getElementById('seContractBadge');
+  const listEl = document.getElementById('seAgentsList');
+  const hasControlContract = Boolean(rtControl && Array.isArray(rtControl.agents));
+
+  document.getElementById('seStartAllBtn').disabled = !hasControlContract;
+  document.getElementById('seStopAllBtn').disabled = !hasControlContract;
+  if (contractBadge) {
+    contractBadge.className = `badge ${hasControlContract ? 'badge-success' : 'badge-warning'} text-[10px]`;
+    contractBadge.textContent = hasControlContract ? 'Contract 7 Live' : 'Start/Stop Backend Pending (Contract 7)';
+  }
+
+  if (serverPill) {
+    const ok = h?.state === 'online';
+    serverPill.className = `badge ${ok ? 'badge-success' : h?.state === 'degraded' ? 'badge-warning' : 'badge-neutral'}`;
+    serverPill.textContent = h?.state ? `${h.state.toUpperCase()} (${h.database || 'db'})` : 'Checking';
+  }
+  if (runnerPill) {
+    const running = Boolean(runner?.running);
+    runnerPill.className = `badge ${running ? 'badge-success' : 'badge-neutral'}`;
+    runnerPill.textContent = running ? `Running (Queue ${runner?.queue_size || 0})` : 'Stopped / Standby';
+  }
+
+  const runningSet = new Set((runner?.running_executions || []).map(r => r.agent_id));
+  const combined = [];
+  agents.forEach(a => {
+    const isRunning = runningSet.has(a.id);
+    combined.push({ id: a.id, name: a.name || a.id, state: isRunning ? 'running' : (Number(a.enabled) === 1 ? 'stopped' : 'disabled') });
+  });
+  cliAgents.forEach(c => {
+    const idx = combined.findIndex(x => x.id === c.key);
+    const cliRunning = c.status === 'READY' || c.status === 'BUSY';
+    if (idx >= 0) combined[idx].cliState = c.status;
+    else combined.push({ id: c.key, name: c.name || c.key, state: cliRunning ? 'running' : 'stopped', cliState: c.status });
+  });
+
+  const runningCount = combined.filter(x => x.state === 'running' || x.cliState === 'READY' || x.cliState === 'BUSY').length;
+  const stoppedCount = Math.max(0, combined.length - runningCount);
+  if (sumPill) sumPill.textContent = `${runningCount} Running / ${stoppedCount} Stopped`;
+
+  if (!combined.length) {
+    listEl.innerHTML = '<div class="col-span-full text-fg-muted">No agents registered.</div>';
+    return;
+  }
+
+  listEl.innerHTML = combined.map(item => {
+    const isUp = item.state === 'running' || item.cliState === 'READY' || item.cliState === 'BUSY';
+    const badgeCls = isUp ? 'badge-success' : item.state === 'disabled' ? 'badge-neutral' : 'badge-warning';
+    const label = isUp ? 'RUNNING' : item.state === 'disabled' ? 'DISABLED' : 'STOPPED';
+    return `
+      <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-medium text-fg truncate">${escapeHtml(item.name)}</div>
+          <div class="text-[10px] font-mono text-fg-muted">${escapeHtml(item.cliState || item.state)}</div>
+        </div>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <span class="badge ${badgeCls} text-[10px]">${label}</span>
+          <button type="button" class="btn btn-secondary btn-sm text-[10px] px-2 py-0.5" ${hasControlContract ? '' : 'disabled'} title="${hasControlContract ? 'Toggle agent' : 'Backend Contract 7 pending'}" onclick="triggerSingleRuntime('${escapeHtml(item.id)}', '${isUp ? 'stop' : 'start'}')">${isUp ? 'Stop' : 'Start'}</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function triggerBulkRuntime(action) {
+  const proj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : 'General';
+  const res = await fetch(`/api/projects/${encodeURIComponent(proj)}/system/agents/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  if (!res.ok) window.AI_TEAM.showToast(`Backend pending (${res.status})`, 'warning');
+  else loadDashboardData();
+}
+
+async function triggerSingleRuntime(agentId, action) {
+  const proj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : 'General';
+  const res = await fetch(`/api/projects/${encodeURIComponent(proj)}/system/agents/${encodeURIComponent(agentId)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  if (!res.ok) window.AI_TEAM.showToast(`Backend pending (${res.status})`, 'warning');
+  else loadDashboardData();
+}
+
+function renderHomeProjects(projects) {
+  const grid = document.getElementById('homeProjectsGrid');
+  if (!grid) return;
+  const list = (projects || []).map(p => (typeof p === 'string' ? p : p?.name)).filter(Boolean);
+  if (!list.length) {
+    grid.innerHTML = window.AI_TEAM?.renderStateBox
+      ? `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No Projects Yet', detail: 'Create a project above to launch its workspace.' })}</div>`
+      : '<div class="col-span-full card p-6 text-center text-sm text-fg-muted">No projects yet. Create one above to launch its workspace.</div>';
+    return;
+  }
+  grid.innerHTML = list.slice(0, 6).map(name => `
+    <a href="/live-workspace/${encodeURIComponent(name)}" class="card card-interactive p-4 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="font-display font-semibold text-fg truncate">${escapeHtml(name)}</div>
+        <div class="text-xs text-fg-muted mt-0.5">Open Workspace IDE · Chat · Terminal · Preview</div>
+      </div>
+      <span class="badge badge-primary flex-shrink-0">Open</span>
+    </a>
+  `).join('');
+}
+
 function populateProviders(providers) {
-  providerSelect.innerHTML = '<option value="">Default / Unset</option>';
+  providerSelect.innerHTML = providers.length
+    ? '<option value="">Auto / Unassigned</option>'
+    : '<option value="">No providers configured</option>';
+  providerSelect.disabled = providers.length === 0;
+  modelSelect.disabled = providers.length === 0;
   providers.forEach(p => {
     const opt = document.createElement('option');
     opt.value = p.id;
@@ -299,42 +712,149 @@ function setupHomeListeners() {
     }
   });
 
-  document.getElementById('previewPlanBtn').addEventListener('click', () => {
+  document.getElementById('previewPlanBtn').addEventListener('click', async () => {
     const prompt = promptInput.value.trim();
     if (!prompt) {
       window.AI_TEAM.showToast('Enter a project description first', 'warning');
       promptInput.focus();
       return;
     }
-    const name = deriveProjectName(document.getElementById('projectName').value, prompt);
-    const stack = document.getElementById('techStack').value || 'Auto-detect';
-    const provider = providerSelect.value || 'Default';
-    const model = modelSelect.value || 'Default';
+    const targetName = deriveProjectName(document.getElementById('projectName').value, prompt);
+    const apiProject = dashboardState.projects.includes(targetName) ? targetName : 'General';
+    const stack = document.getElementById('techStack').value;
+    const fullPrompt = stack ? `[Stack: ${stack}] ${prompt}` : prompt;
+    const providerId = providerSelect.value || '';
+    const model = modelSelect.value || '';
 
-    document.getElementById('briefModalBody').innerHTML = `
-      <div class="space-y-4 text-sm">
-        <div class="grid grid-cols-2 gap-3">
-          <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
-            <div class="text-xs text-fg-muted">Project Name</div>
-            <div class="font-mono font-semibold text-fg mt-0.5">${escapeHtml(name)}</div>
-          </div>
-          <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
-            <div class="text-xs text-fg-muted">Stack / Provider</div>
-            <div class="font-mono text-fg mt-0.5">${escapeHtml(stack)} · ${escapeHtml(provider)}</div>
-          </div>
-        </div>
-        <div>
-          <div class="text-xs font-mono uppercase text-fg-subtle mb-1">Initial Task Specification</div>
-          <div class="p-3 rounded-lg bg-bg-tertiary border border-border whitespace-pre-wrap text-fg">${escapeHtml(prompt)}</div>
-        </div>
-        <p class="text-xs text-fg-muted">Submitting creates the project via <code>POST /api/projects</code> and queues the task via <code>POST /api/task</code> (Model: <code>${escapeHtml(model)}</code>).</p>
+    const previewBtn = document.getElementById('previewPlanBtn');
+    const modalBody = document.getElementById('briefModalBody');
+    previewBtn.disabled = true;
+    modalBody.innerHTML = `
+      <div class="flex items-center justify-center gap-3 py-10 text-sm text-fg-muted">
+        <div class="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin flex-shrink-0"></div>
+        <span>Generating plan preview via <code>POST /api/plan/preview</code>...</span>
       </div>
     `;
     document.getElementById('briefModal').classList.add('open');
+
+    try {
+      const res = await fetch('/api/plan/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: fullPrompt,
+          project: apiProject,
+          provider_id: providerId,
+          model
+        })
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        modalBody.innerHTML = `
+          <div class="space-y-4 text-sm">
+            <div class="p-4 rounded-lg border border-error/40 bg-error-subtle space-y-1.5">
+              <div class="font-semibold text-fg">Plan Preview Unavailable (HTTP ${res.status})</div>
+              <p class="text-fg-muted">${escapeHtml(payload.error || 'Failed to generate plan preview')}</p>
+              ${payload.code ? `<p class="text-xs font-mono text-fg-subtle">Code: ${escapeHtml(payload.code)}</p>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <a href="/agent-config" class="btn btn-secondary btn-sm">Configure Atlas Agent</a>
+              <a href="/settings" class="btn btn-outline btn-sm">Manage Providers</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const plan = payload.data || {};
+      const meta = payload.meta || {};
+      const files = Array.isArray(plan.files) ? plan.files : [];
+      const features = Array.isArray(plan.features) ? plan.features : [];
+      const stackList = Array.isArray(plan.tech_stack) ? plan.tech_stack : [];
+      const warnings = Array.isArray(plan.warnings) ? plan.warnings : [];
+
+      modalBody.innerHTML = `
+        <div class="space-y-4 text-sm">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+              <div class="text-xs text-fg-muted">Target Project</div>
+              <div class="font-mono font-semibold text-fg truncate mt-0.5">${escapeHtml(targetName)}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+              <div class="text-xs text-fg-muted">Type</div>
+              <div class="font-mono text-fg mt-0.5">${escapeHtml(plan.project_type || 'unknown')}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+              <div class="text-xs text-fg-muted">Complexity</div>
+              <div class="font-mono text-fg mt-0.5">${escapeHtml(plan.complexity || 'medium')}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+              <div class="text-xs text-fg-muted">Est. Files</div>
+              <div class="font-mono text-fg mt-0.5">${escapeHtml(String(plan.estimated_files ?? files.length))}</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-medium text-fg-muted mb-1">Summary</div>
+            <div class="p-3 rounded-lg bg-bg-tertiary border border-border text-fg">${escapeHtml(plan.summary || 'No summary returned')}</div>
+          </div>
+
+          ${stackList.length ? `
+          <div>
+            <div class="text-xs font-medium text-fg-muted mb-1.5">Tech stack</div>
+            <div class="flex flex-wrap gap-1.5">${stackList.map(s => `<span class="badge badge-primary">${escapeHtml(s)}</span>`).join('')}</div>
+          </div>` : ''}
+
+          ${features.length ? `
+          <div>
+            <div class="text-xs font-medium text-fg-muted mb-1.5">Planned features</div>
+            <ul class="list-disc pl-5 space-y-1 text-fg-muted">${features.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>
+          </div>` : ''}
+
+          ${files.length ? `
+          <div>
+            <div class="text-xs font-medium text-fg-muted mb-1.5">Planned files</div>
+            <div class="space-y-1.5 max-h-48 overflow-y-auto">
+              ${files.map(f => `
+                <div class="px-3 py-2 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+                  <span class="font-mono text-xs text-primary truncate">${escapeHtml(f.path || '')}</span>
+                  <span class="text-xs text-fg-muted truncate">${escapeHtml(f.description || f.type || '')}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>` : ''}
+
+          ${warnings.length ? `
+          <div class="p-3 rounded-lg border border-warning/40 bg-warning-subtle text-xs text-fg-muted space-y-1">
+            ${warnings.map(w => `<div>• ${escapeHtml(w)}</div>`).join('')}
+          </div>` : ''}
+
+          <div class="text-xs font-mono text-fg-subtle pt-2 border-t border-border">
+            Generated by: ${escapeHtml(meta.generated_by || 'atlas')}${meta.provider ? ` · ${escapeHtml(meta.provider)}` : ''}${meta.model ? ` (${escapeHtml(meta.model)})` : ''}${meta.latency_ms !== undefined ? ` · ${meta.latency_ms}ms` : ''}
+            ${meta.note ? `<div class="mt-1 text-fg-muted">${escapeHtml(meta.note)}</div>` : ''}
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      modalBody.innerHTML = `
+        <div class="p-4 rounded-lg border border-error/40 bg-error-subtle text-sm">
+          <div class="font-semibold text-fg">Failed to Request Plan Preview</div>
+          <p class="text-fg-muted mt-1">${escapeHtml(err.message || 'Network error')}</p>
+        </div>
+      `;
+    } finally {
+      previewBtn.disabled = false;
+    }
   });
 
   document.getElementById('briefModal').addEventListener('click', (e) => {
     if (e.target.id === 'briefModal') closeBriefModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('briefModal').classList.contains('open')) {
+      closeBriefModal();
+    }
   });
 
   form.addEventListener('submit', async (e) => {
@@ -366,34 +886,41 @@ async function submitNewProject() {
 
   const projectName = deriveProjectName(document.getElementById('projectName').value, prompt);
   const stack = document.getElementById('techStack').value;
-  const fullTask = stack ? `[Stack: ${stack}] ${prompt}` : prompt;
+  const fullPrompt = stack ? `[Stack: ${stack}] ${prompt}` : prompt;
+  const providerId = providerSelect.value || '';
+  const model = modelSelect.value || '';
 
   const creatingState = document.getElementById('creatingState');
   const progress = document.getElementById('creatingProgress');
+  const statusText = document.getElementById('creatingStatus');
+  const detailText = document.getElementById('creatingDetail');
   creatingState.classList.remove('hidden');
   document.getElementById('createProjectBtn').disabled = true;
 
   try {
-    progress.style.width = '40%';
-    const projRes = await fetch('/api/projects', {
+    progress.style.width = '20%';
+    statusText.textContent = 'Creating project...';
+    detailText.textContent = 'Initializing workspace and triggering Architect agent';
+
+    const res = await fetch('/api/projects/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: projectName, description: prompt.slice(0, 180) })
+      body: JSON.stringify({
+        prompt: fullPrompt,
+        project_name: projectName,
+        description: prompt.slice(0, 180),
+        provider_id: providerId,
+        model
+      })
     });
-    const projData = await projRes.json();
-    if (!projRes.ok && projRes.status !== 409) {
-      throw new Error(projData.error || 'Failed to create project');
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to create project');
     }
 
     progress.style.width = '80%';
-    document.getElementById('creatingStatus').textContent = 'Queueing initial task...';
-    const taskRes = await fetch('/api/task', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ project: projectName, task: fullTask })
-    });
-    const taskData = await taskRes.json();
-    if (!taskRes.ok) throw new Error(taskData.error || 'Failed to save task');
+    statusText.textContent = 'Project created successfully';
+    detailText.textContent = `Type: ${data.project?.project_type || 'unknown'} · Plan generated by ${data.meta?.generated_by || 'atlas'}`;
 
     progress.style.width = '100%';
     window.AI_TEAM.showToast(`Project "${projectName}" ready`, 'success');

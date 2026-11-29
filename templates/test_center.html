@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Test Center &amp; Observability — AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Test Center</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="hud-stage p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative">
+      <div class="flex items-center gap-2 mb-1"><span class="hud-chip">Engineering Lab // Verification Suite</span></div>
+      <h1 class="text-xl sm:text-2xl font-display font-semibold text-fg">Test Center &amp; Observability</h1>
+      <p class="text-xs sm:text-sm text-fg-muted mt-0.5">
+        Suite selection, real execution progress, exit codes, failure logs, and historical run comparison.
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/live-workspace?tab=tests" class="btn btn-secondary btn-sm">Open in Workspace</a>
+    </div>
+  </div>
+
+  <div id="standaloneTestCenterHost"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/playground-labs.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const host = document.getElementById('standaloneTestCenterHost');
+  const proj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : 'General';
+  window.AI_TEAM_LABS?.mountTestCenter(host, proj);
+});
+</script>
+{% endblock %}

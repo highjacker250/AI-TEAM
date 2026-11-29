@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Terminal Coder AI - AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Terminal Coder (Legacy Alias)</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Consolidation Banner -->
+  <div class="card border-brand-500/40 bg-bg-elevated">
+    <div class="card-body flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-3">
+      <div class="space-y-0.5">
+        <div class="flex items-center gap-2">
+          <span class="badge badge-info">Consolidated Route</span>
+          <h1 class="text-lg font-display font-semibold text-fg">Terminal Coder AI Quick Runner</h1>
+        </div>
+        <p class="text-xs text-fg-muted">
+          Full Engineering Playground (File Explorer, Code Editor, Live Interactive PTY, Preview &amp; Diffs) lives at <a href="/live-workspace" class="text-primary underline">/live-workspace</a>. This quick runner connects directly to <code>POST /api/plan/preview</code> and <code>POST /api/task</code>.
+        </p>
+      </div>
+      <a href="/live-workspace" class="btn btn-primary btn-sm flex-shrink-0">Open Full Playground</a>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div class="card card-body space-y-1.5">
+      <label class="block text-xs font-medium text-fg-muted" for="project-select">Project Workspace</label>
+      <select id="project-select" class="form-select">
+        <option value="General">General</option>
+      </select>
+    </div>
+    <div class="card card-body space-y-1.5">
+      <label class="block text-xs font-medium text-fg-muted" for="agent-select">Assigned Agent</label>
+      <select id="agent-select" class="form-select">
+        <option value="">Auto-select agent</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Task Input -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="text-sm font-display font-semibold text-fg">Engineering Prompt</h2>
+    </div>
+    <div class="card-body space-y-3">
+      <textarea id="task-input" rows="4" class="form-input" placeholder="Describe the feature, refactor, or bugfix you want planned and queued..."></textarea>
+      <div class="flex flex-wrap gap-2">
+        <button id="plan-btn" type="button" class="btn btn-secondary btn-sm">Preview Plan (Atlas)</button>
+        <button id="run-btn" type="button" class="btn btn-primary btn-sm">Queue &amp; Start Task</button>
+        <button id="clear-btn" type="button" class="btn btn-ghost btn-sm ml-auto">Clear Output</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Plan & Task Output -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="text-sm font-display font-semibold text-fg">Execution Output</h2>
+      <span id="run-status" class="badge badge-neutral">Idle</span>
+    </div>
+    <div id="output-content" class="card-body font-mono text-xs text-fg whitespace-pre-wrap break-words min-h-[180px] bg-bg-tertiary rounded-b-xl">
+      Ready. Click "Preview Plan" to generate an architecture breakdown or "Queue &amp; Start Task" to dispatch to the real backend task runner.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function loadProjects() {
+  const select = document.getElementById('project-select');
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.projects || []);
+    select.innerHTML = '<option value="General">General</option>';
+    list.forEach(p => {
+      const name = typeof p === 'string' ? p : (p.name || p.project || '');
+      if (!name || name === 'General') return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      select.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function loadAgents() {
+  const select = document.getElementById('agent-select');
+  try {
+    const res = await fetch('/api/agents');
+    if (!res.ok) return;
+    const list = await res.json();
+    const agents = Array.isArray(list) ? list : (list.agents || []);
+    select.innerHTML = '<option value="">Auto-select agent</option>';
+    agents.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = `${a.name || a.id} — ${a.role || 'agent'}`;
+      select.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function previewPlan() {
+  const prompt = document.getElementById('task-input').value.trim();
+  const project = document.getElementById('project-select').value || 'General';
+  const out = document.getElementById('output-content');
+  const st = document.getElementById('run-status');
+  if (!prompt) {
+    window.AI_TEAM.showToast('Enter a task prompt first', 'warning');
+    return;
+  }
+  st.className = 'badge badge-info';
+  st.textContent = 'Planning...';
+  out.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Requesting plan preview from /api/plan/preview...' });
+
+  try {
+    const res = await fetch('/api/plan/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, project })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      st.className = 'badge badge-error';
+      st.textContent = `HTTP ${res.status}`;
+      out.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(null, res.status, d));
+      return;
+    }
+    st.className = 'badge badge-success';
+    st.textContent = 'Plan Ready';
+    out.textContent = JSON.stringify(d, null, 2);
+  } catch (e) {
+    st.className = 'badge badge-error';
+    st.textContent = 'Error';
+    out.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+}
+
+async function queueAndRunTask() {
+  const prompt = document.getElementById('task-input').value.trim();
+  const project = document.getElementById('project-select').value || 'General';
+  const agent = document.getElementById('agent-select').value;
+  const out = document.getElementById('output-content');
+  const st = document.getElementById('run-status');
+  if (!prompt) {
+    window.AI_TEAM.showToast('Enter a task prompt first', 'warning');
+    return;
+  }
+  st.className = 'badge badge-info';
+  st.textContent = 'Submitting...';
+  out.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Submitting task to /api/task...' });
+
+  try {
+    const res = await fetch('/api/task', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, project, agent: agent || undefined })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      st.className = 'badge badge-error';
+      st.textContent = `HTTP ${res.status}`;
+      out.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(null, res.status, d));
+      return;
+    }
+
+    const taskId = d.task_id || d.id;
+    let startInfo = '';
+    if (taskId) {
+      const sRes = await fetch(`/api/live-workspace/task/${encodeURIComponent(taskId)}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project, agent: agent || undefined })
+      });
+      const sData = await sRes.json().catch(() => ({}));
+      startInfo = `\nStart response (${sRes.status}): ${JSON.stringify(sData, null, 2)}`;
+    }
+    st.className = 'badge badge-success';
+    st.textContent = taskId ? `Task #${taskId} Queued` : 'Queued';
+    out.innerHTML = `
+      <div class="space-y-3">
+        <div class="text-success-fg font-semibold">Submitted task to real backend queue (${esc(project)}).</div>
+        <pre class="text-xs bg-bg-elevated p-3 rounded border border-border overflow-auto">${esc(JSON.stringify(d, null, 2) + startInfo)}</pre>
+        <div class="flex gap-2">
+          <a href="/live-workspace/${encodeURIComponent(project)}" class="btn btn-primary btn-sm">Open Workspace Stream</a>
+          <a href="/task-execution" class="btn btn-secondary btn-sm">View Task Board</a>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    st.className = 'badge badge-error';
+    st.textContent = 'Error';
+    out.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+}
+
+document.getElementById('plan-btn').addEventListener('click', previewPlan);
+document.getElementById('run-btn').addEventListener('click', queueAndRunTask);
+document.getElementById('clear-btn').addEventListener('click', () => {
+  document.getElementById('output-content').textContent = 'Output cleared.';
+  document.getElementById('run-status').className = 'badge badge-neutral';
+  document.getElementById('run-status').textContent = 'Idle';
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadProjects();
+  loadAgents();
+});
+</script>
+{% endblock %}

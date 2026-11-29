@@ -1,136 +1,1851 @@
 {% extends "base.html" %}
 
-{% block title %}Live Workspace — AI-TEAM{% endblock %}
+{% block title %}{{ project or 'General' }} — Workspace — AI-TEAM{% endblock %}
+{% block body_class %}ws-ide-mode{% endblock %}
+{% block mobile_brand_label_class %}hidden sm:inline{% endblock %}
+
+{% block topbar_context %}
+<div class="flex items-center gap-1.5 min-w-0">
+  <span class="text-fg-subtle text-sm hidden sm:inline" aria-hidden="true">/</span>
+  <label for="projectSelect" class="sr-only">Active Project</label>
+  <select id="projectSelect" class="form-select font-display font-semibold text-xs sm:text-sm min-h-[34px] py-1 px-2 max-w-[140px] sm:max-w-[210px] bg-bg-subtle border-border/80" aria-label="Select active project">
+    <option value="{{ project or 'General' }}">{{ project or 'General' }}</option>
+  </select>
+  <span class="hidden lg:inline-flex badge badge-primary font-mono text-[10px] flex-shrink-0" id="headerProjStatus">active</span>
+</div>
+{% endblock %}
+
+{% block topbar_actions %}
+<div class="hidden lg:inline-flex items-center rounded-lg border border-border bg-bg p-0.5 mr-1">
+  <button type="button" id="layoutSingleBtn" class="btn btn-primary btn-sm" onclick="setWorkspaceLayout('single')">Full</button>
+  <button type="button" id="layoutSplitBtn" class="btn btn-ghost btn-sm" onclick="setWorkspaceLayout('split')">Split</button>
+</div>
+<button type="button" id="headerSettingsBtn" class="btn btn-ghost btn-icon btn-sm" data-ws-tab="settings" onclick="switchWorkspaceTab('settings')" title="Project Settings" aria-label="Project Settings">
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+  </svg>
+</button>
+{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+<style>
+  .ws-shell {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 0;
+  }
+  @media (min-width: 1024px) {
+    .ws-shell {
+      gap: 0.75rem;
+    }
+  }
+
+  .ws-mobile-pad {
+    padding: 0.75rem;
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  @media (min-width: 1024px) {
+    .ws-mobile-pad {
+      padding: 0;
+      padding-bottom: 0.5rem;
+    }
+  }
+
+  /* Compact Desktop Workspace Navigation */
+  .ws-desktop-nav {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .ws-desktop-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--color-bg-elevated);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+    }
+  }
+
+  .ws-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    min-height: 34px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    color: var(--color-fg-muted);
+    background: transparent;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  }
+  .ws-tab-btn:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-fg);
+  }
+  .ws-tab-btn.active {
+    background: var(--color-primary-subtle);
+    color: var(--color-primary-text);
+    border-color: var(--color-primary-border);
+  }
+
+  /* Mobile Bottom Navigation */
+  .ws-mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 190;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    background: var(--color-bg-elevated);
+    border-top: 1px solid var(--color-border);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)) 4px;
+  }
+  @media (min-width: 1024px) {
+    .ws-mobile-bottom-nav {
+      display: none;
+    }
+  }
+  .ws-mnav-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    padding: 4px 2px;
+    border-radius: var(--radius-md);
+    border: none;
+    background: transparent;
+    color: var(--color-fg-muted);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.1;
+    cursor: pointer;
+    transition: color var(--transition-fast), background-color var(--transition-fast);
+  }
+  .ws-mnav-btn.active {
+    color: var(--color-primary-text);
+    background: var(--color-primary-subtle);
+  }
+  .ws-mnav-dot {
+    position: absolute;
+    top: 6px;
+    right: 18%;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-primary);
+  }
+
+  /* Toast sits cleanly above mobile bottom nav */
+  @media (max-width: 1023px) {
+    .toast-container {
+      bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+  }
+
+  /* Desktop Split Dock */
+  .ws-split-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+  }
+  @media (min-width: 1024px) {
+    .ws-split-grid {
+      gap: 0.75rem;
+      align-items: start;
+    }
+    .ws-split-grid.split-active {
+      grid-template-columns: minmax(0, var(--ws-left-fr, 1.35fr)) 8px minmax(320px, var(--ws-right-fr, 1fr));
+      gap: 0.5rem;
+    }
+  }
+  .ws-resizer { display: none; }
+  @media (min-width: 1024px) {
+    .ws-split-grid.split-active .ws-resizer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 8px;
+      min-height: 360px;
+      height: 100%;
+      cursor: col-resize;
+      border-radius: var(--radius-sm);
+    }
+    .ws-split-grid.split-active .ws-resizer:hover,
+    .ws-split-grid.split-active .ws-resizer.dragging {
+      background: var(--color-primary-subtle);
+    }
+    .ws-split-grid.split-active .ws-resizer::after {
+      content: "";
+      width: 2px;
+      height: 44px;
+      border-radius: 9999px;
+      background: var(--color-border-strong);
+    }
+  }
+
+  /* Dedicated Edge-to-Edge Mobile AI Chat IDE Panel */
+  .ws-chat-panel {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 52px - 56px - env(safe-area-inset-bottom, 0px));
+    min-height: 280px;
+    overflow: hidden;
+    background: var(--color-bg);
+  }
+  body.kb-open .ws-chat-panel {
+    height: calc(var(--vvh, 100dvh) - 52px);
+  }
+  @media (min-width: 1024px) {
+    .ws-chat-panel {
+      height: calc(100vh - 148px);
+      min-height: 500px;
+      max-height: 820px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      background: var(--color-bg-elevated);
+    }
+  }
+
+  /* Real Interactive PTY Terminal Surface */
+  .pty-terminal-shell {
+    position: relative;
+    background: var(--color-bg-shell);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 8px;
+    min-height: 260px;
+    height: calc(100dvh - 265px - env(safe-area-inset-bottom, 0px));
+    max-height: 540px;
+    width: 100%;
+    overflow: hidden;
+    cursor: text;
+    touch-action: pan-y;
+  }
+  body.kb-open .pty-terminal-shell {
+    height: calc(var(--vvh, 100dvh) - 200px);
+    min-height: 180px;
+  }
+  @media (min-width: 1024px) {
+    .pty-terminal-shell {
+      min-height: 360px;
+      height: calc(100vh - 280px);
+      max-height: 620px;
+    }
+  }
+  .pty-terminal-shell:focus-within {
+    border-color: var(--color-border-focus);
+    box-shadow: 0 0 0 2px var(--color-primary-subtle);
+  }
+  .pty-terminal-mount {
+    width: 100%;
+    height: 100%;
+  }
+  .pty-terminal-mount .xterm {
+    height: 100%;
+    width: 100%;
+  }
+  .pty-terminal-mount .xterm-viewport {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pty-dock-shell {
+    min-height: 260px;
+    height: 48vh;
+    max-height: 520px;
+  }
+  .pty-fallback-surface {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.4;
+    color: #f1f5f9;
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding: 4px;
+    outline: none;
+  }
+  .pty-fallback-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+  .pty-fallback-cursor {
+    display: inline-block;
+    width: 8px;
+    height: 1.15em;
+    vertical-align: text-bottom;
+    background: var(--color-primary);
+    animation: ptyCursorBlink 1s steps(1, end) infinite;
+  }
+  @keyframes ptyCursorBlink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+  .ws-chat-prose pre {
+    margin: 0.5rem 0;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .ws-chat-prose code {
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    background: var(--color-bg);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .ws-chat-prose pre code {
+    background: transparent;
+    padding: 0;
+  }
+
+  /* Playground Drawer, Multi-Tab Editor, Terminal Session Tabs & Fullscreen */
+  .pg-fullscreen-panel {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 75 !important;
+    border-radius: 0 !important;
+    max-width: none !important;
+    width: 100vw !important;
+    height: var(--vvh, 100dvh) !important;
+    overflow-y: auto !important;
+    background: var(--color-bg-elevated) !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .pg-fullscreen-panel .pty-terminal-shell {
+    flex: 1 1 auto;
+    min-height: 220px;
+    max-height: none !important;
+    height: auto !important;
+  }
+  .pg-fullscreen-panel #fileEditorTextarea {
+    min-height: calc(var(--vvh, 100dvh) - 210px) !important;
+  }
+
+  .pg-tree-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 58;
+    background: rgba(2, 6, 23, 0.6);
+  }
+  .pg-tree-backdrop.open { display: block; }
+
+  @media (max-width: 1023px) {
+    .pg-tree-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(86vw, 340px);
+      z-index: 60;
+      border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+      transform: translateX(-105%);
+      transition: transform 180ms ease;
+      overflow-y: auto;
+      background: var(--color-bg-elevated);
+    }
+    .pg-tree-drawer.open {
+      transform: translateX(0);
+    }
+  }
+
+  .pg-tabs-strip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 6px 10px;
+    background: var(--color-bg-tertiary);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .pg-tab {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-fg-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .pg-tab.active {
+    background: var(--color-primary-subtle);
+    border-color: var(--color-primary-border);
+    color: var(--color-primary-text);
+  }
+  .pg-tab-select {
+    padding: 5px 8px;
+    min-height: 32px;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pg-tab-close {
+    padding: 5px 8px;
+    min-height: 32px;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    border-left: 1px solid var(--color-border);
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  .pty-session-tab {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+    color: var(--color-fg-muted);
+    font-size: 11px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .pty-session-tab.active {
+    background: var(--color-primary-subtle);
+    border-color: var(--color-primary-border);
+    color: var(--color-fg);
+  }
+  .pty-session-tab-btn {
+    padding: 6px 10px;
+    min-height: 34px;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .pty-session-tab-close {
+    padding: 6px 9px;
+    min-height: 34px;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    border-left: 1px solid var(--color-border);
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  @media (max-width: 768px), (pointer: coarse) {
+    .pg-tab-select, .pg-tab-close,
+    .pty-session-tab-btn, .pty-session-tab-close,
+    .pg-tree-row {
+      min-height: 44px !important;
+    }
+  }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="flex flex-col gap-4">
-  <!-- Workspace Header -->
-  <div class="card p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5 min-w-0 flex-wrap">
-      <select id="projectSelect" class="form-select w-full sm:w-52" aria-label="Active workspace project">
-        <option value="General">General</option>
-      </select>
-      <span class="badge badge-primary font-mono" id="runnerStatusBadge">Runner: Checking...</span>
+<div class="ws-shell" id="wsWorkspaceShell">
+  <!-- Desktop Single-Row Workspace Navigation (Mobile uses unified topbar + fixed bottom nav) -->
+  <nav class="ws-desktop-nav" role="tablist" aria-label="Workspace sections">
+    <div class="flex items-center gap-1">
+      <button type="button" class="ws-tab-btn active" data-ws-tab="overview" role="tab" aria-selected="true" onclick="switchWorkspaceTab('overview')">Overview</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="chat" role="tab" aria-selected="false" onclick="switchWorkspaceTab('chat')">AI Chat</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="terminal" role="tab" aria-selected="false" onclick="switchWorkspaceTab('terminal')">Terminal</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="files" role="tab" aria-selected="false" onclick="switchWorkspaceTab('files')">Files</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="preview" role="tab" aria-selected="false" onclick="switchWorkspaceTab('preview')">Preview</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="git" role="tab" aria-selected="false" onclick="switchWorkspaceTab('git')">Git</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="tests" role="tab" aria-selected="false" onclick="switchWorkspaceTab('tests')">Tests</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="labs" role="tab" aria-selected="false" onclick="switchWorkspaceTab('labs')">Labs</button>
+      <button type="button" class="ws-tab-btn" data-ws-tab="activity" role="tab" aria-selected="false" onclick="switchWorkspaceTab('activity')">Activity</button>
     </div>
-    <div class="flex items-center gap-2 flex-wrap">
-      <button type="button" class="btn btn-secondary btn-sm" onclick="refreshWorkspace()">Refresh</button>
-      <a href="/pipeline-init" class="btn btn-primary btn-sm">New Pipeline</a>
+    <div class="flex items-center gap-2 text-[11px] font-mono">
+      <button type="button" onclick="switchWorkspaceTab('preview')" id="headerPreviewPill" class="badge badge-neutral cursor-pointer" title="Open Live Preview">Preview: Off</button>
+      <span class="badge badge-neutral" id="headerAgentStatus">Fleet: 0</span>
+      <span class="hidden xl:inline-flex badge badge-neutral max-w-[200px] truncate" id="headerCurrentTask">Task: None</span>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" onclick="refreshAllWorkspace()" title="Refresh workspace" aria-label="Refresh workspace">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+      </button>
     </div>
-  </div>
+  </nav>
 
-  <!-- Mobile Section Switcher -->
-  <div class="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar" role="tablist">
-    <button type="button" class="btn btn-primary btn-sm flex-1" data-mobile-pane="center" onclick="switchMobilePane('center')">Code &amp; Events</button>
-    <button type="button" class="btn btn-secondary btn-sm flex-1" data-mobile-pane="left" onclick="switchMobilePane('left')">Agents &amp; Files</button>
-    <button type="button" class="btn btn-secondary btn-sm flex-1" data-mobile-pane="right" onclick="switchMobilePane('right')">Preview</button>
-  </div>
+  <!-- Main Workspace Container (+ optional Desktop Split Dock) -->
+  <div id="wsSplitGrid" class="ws-split-grid">
+    <div class="min-w-0 flex flex-col">
 
-  <!-- Workspace Grid -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-    <!-- LEFT: Invited Agents & Files -->
-    <aside id="paneLeft" class="hidden lg:flex lg:col-span-3 card flex-col overflow-hidden">
-      <div class="flex border-b border-border bg-bg-tertiary">
-        <button id="tabAgentsBtn" type="button" onclick="switchSidebarTab('agents')" class="flex-1 py-2.5 px-3 text-xs font-medium border-b-2 border-primary-solid text-primary">Agents</button>
-        <button id="tabFilesBtn" type="button" onclick="switchSidebarTab('files')" class="flex-1 py-2.5 px-3 text-xs font-medium border-b-2 border-transparent text-fg-muted">Files</button>
-      </div>
+      <!-- 1. OVERVIEW -->
+      <section id="tabPanelOverview" class="ws-mobile-pad space-y-3.5" role="tabpanel">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          <div class="hud-stage p-4 space-y-3.5 lg:col-span-7">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div class="min-w-0">
+                <h1 class="text-lg sm:text-xl font-display font-semibold text-fg truncate" id="ovProjectName">General</h1>
+                <p class="text-xs sm:text-sm text-fg-muted mt-1 break-words" id="ovProjectDesc">Loading project summary...</p>
+                <p class="text-[11px] font-mono text-fg-subtle mt-1 truncate" id="ovWorkspacePath">workspaces/General</p>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="badge badge-neutral font-mono text-[11px]" id="ovFileCount">0 files</span>
+                <span class="badge badge-neutral font-mono text-[11px]" id="ovGitBranch">Git: checking</span>
+              </div>
+            </div>
 
-      <div id="sidebarAgentsTab" class="p-3 space-y-3 max-h-[65vh] overflow-y-auto">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-mono uppercase text-fg-subtle">Project Roster</span>
-          <span class="badge badge-primary" id="activeAgentCount">0</span>
+            <div class="p-3 rounded-xl bg-bg-tertiary border border-border space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-medium text-fg" id="ovTaskSummaryText">0 / 0 tasks completed</span>
+                <span class="font-mono text-primary" id="ovProgressPct">0%</span>
+              </div>
+              <div class="progress"><div class="progress-bar" id="ovProgressBar" style="width: 0%"></div></div>
+              <div class="flex flex-wrap gap-2 text-[11px] font-mono text-fg-muted" id="ovTaskBreakdown"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm" onclick="switchWorkspaceTab('chat')">Open AI Chat</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="switchWorkspaceTab('files')">Browse Files</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="runConfiguredCommand('test')">Run Tests</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="startPreview()">Start Preview</button>
+            </div>
+          </div>
+
+          <div class="card p-4 space-y-3 lg:col-span-5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-fg">Active CLI Agents &amp; Team</h2>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="loadCliAgentsStatus(true)">Probe CLIs</button>
+            </div>
+            <div id="ovCliSummaryGrid" class="grid grid-cols-2 gap-2 text-xs">Checking installed CLI agents...</div>
+            <div class="pt-2.5 border-t border-border space-y-1.5">
+              <div class="text-[11px] font-mono uppercase text-fg-subtle">Latest Terminal Run</div>
+              <div id="ovLastTerminal" class="p-2.5 rounded-lg bg-bg border border-border text-xs font-mono text-fg-muted">No commands executed yet.</div>
+            </div>
+          </div>
         </div>
-        <div class="flex gap-1.5">
-          <select id="inviteAgentSelect" class="form-select text-xs flex-1" aria-label="Select agent to invite"></select>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="inviteSelectedAgent()">Invite</button>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+          <div class="card p-4 space-y-3 lg:col-span-7">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-fg">Project Tasks</h2>
+              <a href="/task-execution" class="text-xs text-primary hover:underline">Open Task Board &rarr;</a>
+            </div>
+            <form id="ovQuickTaskForm" class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="ovNewTaskInput" class="form-input flex-1 text-sm" placeholder="Add a project task..." required>
+              <button type="submit" class="btn btn-primary btn-sm flex-shrink-0">Add Task</button>
+            </form>
+            <div id="ovTasksList" class="space-y-2 max-h-64 overflow-y-auto text-xs">Loading tasks...</div>
+          </div>
+
+          <div class="card p-4 space-y-3 lg:col-span-5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-fg">Recent Activity</h2>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="switchWorkspaceTab('activity')">View all</button>
+            </div>
+            <div id="ovRecentActivity" class="space-y-2 max-h-64 overflow-y-auto text-xs text-fg-muted">No events yet.</div>
+          </div>
         </div>
-        <div id="agentsList" class="space-y-2 text-xs text-fg-muted">Loading...</div>
-      </div>
 
-      <div id="sidebarFilesTab" class="hidden p-3 space-y-3 max-h-[65vh] overflow-y-auto">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-mono uppercase text-fg-subtle">Agent Changes &amp; Uploads</span>
-          <label class="btn btn-secondary btn-sm cursor-pointer">
-            <span>Upload</span>
-            <input type="file" id="workspaceUploadInput" class="hidden" multiple onchange="uploadWorkspaceFiles(this.files)">
-          </label>
+        <!-- Terminal Coder AI Plan & Execution Panel -->
+        <section id="coderAiWorkspaceCard" class="card p-4 space-y-3.5">
+          <div class="flex items-start justify-between gap-2 flex-wrap">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm sm:text-base font-semibold text-fg">Terminal Coder AI Workspace</h2>
+                <span class="badge badge-primary text-[10px] font-mono" id="coderStatusPill">Ready</span>
+              </div>
+              <p class="text-xs text-fg-muted mt-0.5">Select project &amp; agent, generate a structured plan, dispatch execution, and inspect live progress, output, and workspace file results.</p>
+            </div>
+            <span class="badge badge-neutral font-mono text-[11px]" id="coderProjectBadge">Project: General</span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+            <div class="lg:col-span-5 space-y-2.5">
+              <div>
+                <label class="form-label text-xs mb-1" for="coderAgentSelect">Execution Agent</label>
+                <select id="coderAgentSelect" class="form-select text-xs min-h-[36px] py-1">
+                  <option value="forge">Forge (Coder)</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label text-xs mb-1" for="coderPromptInput">Task Prompt</label>
+                <textarea id="coderPromptInput" class="form-input form-textarea text-xs" rows="3" placeholder="Describe what to plan, build, refactor, or verify in this project..."></textarea>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="coderPlanBtn" class="btn btn-secondary btn-sm" onclick="generateCoderPlan()">Generate Plan</button>
+                <button type="button" id="coderRunBtn" class="btn btn-primary btn-sm" onclick="dispatchCoderTask()">Queue &amp; Run</button>
+                <button type="button" id="coderStreamBtn" class="btn btn-outline btn-sm" onclick="executePendingProjectPipeline()">Run Pending Plan</button>
+                <button type="button" id="coderCancelBtn" class="hidden btn btn-error btn-sm" onclick="cancelActiveCoderTask()">Cancel Run</button>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 space-y-2.5">
+              <div class="p-3 rounded-xl bg-bg-tertiary border border-border space-y-1.5" id="coderPlanBox">
+                <div class="text-[11px] font-mono uppercase text-fg-subtle">Plan View</div>
+                <div id="coderPlanContent" class="text-xs text-fg-muted">Enter a prompt and click <strong>Generate Plan</strong> to inspect structured files, tech stack, and steps before execution.</div>
+              </div>
+              <div class="p-3 rounded-xl bg-bg border border-border space-y-1.5" id="coderExecutionBox">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-mono uppercase text-fg-subtle">Progress, Output &amp; File Results</span>
+                  <button type="button" class="text-[11px] text-primary hover:underline" onclick="refreshCoderResults()">Refresh Results</button>
+                </div>
+                <pre id="coderProgressLog" class="text-[11px] font-mono text-fg-muted max-h-36 overflow-y-auto whitespace-pre-wrap">No coder execution started in this view yet.</pre>
+                <div id="coderResultFiles" class="flex flex-wrap gap-1.5 pt-1"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 2. AI CHAT (Clean Mobile-First Conversational CLI IDE) -->
+      <section id="tabPanelChat" class="hidden ws-chat-panel" role="tabpanel" aria-label="AI Agent Chat">
+        <!-- Single Clean Chat Header Row -->
+        <div class="px-3 py-2 sm:px-4 border-b border-border bg-bg-elevated flex items-center justify-between gap-2 flex-shrink-0">
+          <!-- Compact Agent Switcher -->
+          <div class="flex items-center gap-2 min-w-0">
+            <label for="cliAgentSelect" class="sr-only">Select CLI Agent</label>
+            <select id="cliAgentSelect" class="sr-only" onchange="onCliAgentChange()">
+              <option value="claude">Claude Code</option>
+              <option value="agy">Antigravity (agy)</option>
+              <option value="opencode">OpenCode</option>
+              <option value="codex">Codex CLI</option>
+              <option value="gemini">Gemini CLI</option>
+              <option value="qwen">Qwen Code</option>
+            </select>
+            <button type="button" id="cliAgentSwitcherBtn" onclick="openCliAgentModal()" class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-bg-subtle border border-border hover:border-primary-border text-xs font-semibold text-fg min-h-[34px] max-w-[175px]" aria-haspopup="dialog" aria-label="Switch AI agent">
+              <span class="w-2 h-2 rounded-full bg-fg-subtle flex-shrink-0" id="cliAgentDot"></span>
+              <span class="truncate" id="cliAgentNameLabel">Claude</span>
+              <svg width="13" height="13" class="text-fg-muted flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <span class="badge badge-neutral font-mono text-[10px] flex-shrink-0" id="cliAgentStatusBadge">Checking...</span>
+          </div>
+
+          <!-- Compact Essential Actions + Contextual Menu -->
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button type="button" id="cliSessionsBtn" onclick="openCliSessionsModal()" class="btn btn-ghost btn-sm px-2 text-xs gap-1.5" aria-label="Chat sessions">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+              </svg>
+              <span class="hidden sm:inline">Sessions</span>
+              <span class="font-mono text-[10px] text-primary" id="cliConvCountBadge">0</span>
+            </button>
+
+            <div class="dropdown relative" id="cliMoreDropdown">
+              <button type="button" id="cliMoreMenuBtn" class="btn btn-ghost btn-icon btn-sm" aria-label="Chat options" aria-expanded="false" aria-haspopup="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>
+                </svg>
+              </button>
+              <div class="dropdown-menu w-48" role="menu">
+                <button type="button" class="dropdown-item" onclick="startNewCliConversation(); closeCliMoreMenu();">New Conversation</button>
+                <button type="button" class="dropdown-item" onclick="openCliSessionsModal(); closeCliMoreMenu();">Session History</button>
+                <button type="button" class="dropdown-item" onclick="loadCliAgentsStatus(true); closeCliMoreMenu();">Re-check CLI Status</button>
+                <div class="dropdown-divider"></div>
+                <button type="button" id="cliClearChatBtn" class="dropdown-item text-error" onclick="openClearChatModal(); closeCliMoreMenu();" disabled>Clear Conversation</button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div id="fileTree" class="space-y-1.5 font-mono text-xs">Loading...</div>
-      </div>
-    </aside>
 
-    <!-- CENTER: Code Diff Viewer & Live Events -->
-    <section id="paneCenter" class="lg:col-span-5 card flex flex-col overflow-hidden">
-      <div class="px-3 py-2 border-b border-border bg-bg-tertiary flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        <button id="tabCode" type="button" onclick="switchCenterTab('code')" class="btn btn-primary btn-sm">Code Changes</button>
-        <button id="tabEvents" type="button" onclick="switchCenterTab('events')" class="btn btn-secondary btn-sm">Live Events</button>
-        <button id="tabExecutions" type="button" onclick="switchCenterTab('executions')" class="btn btn-secondary btn-sm">Executions</button>
-      </div>
-
-      <div id="centerCodeView" class="p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-xs text-primary truncate" id="activeFileLabel">No file selected</span>
-          <span class="badge badge-neutral" id="activeFileChangeType">idle</span>
+        <!-- Compact Unavailable/Auth Warning (hidden when agent is ready) -->
+        <div id="cliAgentNotice" class="hidden px-3 py-1.5 border-b border-warning/30 bg-warning-subtle text-[11px] text-warning-fg flex items-center justify-between gap-2 flex-shrink-0">
+          <span class="truncate" id="cliAgentNoticeText"></span>
+          <button type="button" class="font-mono underline flex-shrink-0" onclick="openCliAgentModal()">Switch</button>
         </div>
-        <pre id="codeViewer" class="p-3.5 rounded-lg bg-bg border border-border font-mono text-xs text-fg overflow-x-auto min-h-[260px] max-h-[55vh]">Select a file change from the Files tab, or run an agent task to stream live edits.</pre>
-      </div>
 
-      <div id="centerEventsView" class="hidden p-4 space-y-2 max-h-[62vh] overflow-y-auto">
-        <div id="workspaceActivityStream" class="space-y-2 text-xs text-fg-muted">No agent events yet.</div>
-      </div>
-
-      <div id="centerExecutionsView" class="hidden p-4 space-y-2 max-h-[62vh] overflow-y-auto">
-        <div id="executionsList" class="space-y-2 text-xs text-fg-muted">No task executions recorded.</div>
-      </div>
-    </section>
-
-    <!-- RIGHT: Workspace Preview Server -->
-    <aside id="paneRight" class="hidden lg:flex lg:col-span-4 card flex-col overflow-hidden">
-      <div class="card-header flex items-center justify-between gap-2">
-        <h2 class="text-sm font-semibold text-fg">App Preview</h2>
-        <div class="flex items-center gap-1.5">
-          <button type="button" class="btn btn-primary btn-sm" id="startPreviewBtn" onclick="startPreview()">Start</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="stopPreviewBtn" onclick="stopPreview()">Stop</button>
+        <!-- Scrollable ChatGPT-Style Conversation Area -->
+        <div id="cliChatMessages" class="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-4 bg-bg">
+          <div class="max-w-sm mx-auto text-center space-y-3 py-8">
+            <p class="text-sm font-display font-semibold text-fg">Ask Claude about this project</p>
+            <p class="text-xs text-fg-muted">Scoped to this workspace. Select a quick prompt or type below.</p>
+          </div>
         </div>
-      </div>
-      <div class="p-3 border-b border-border bg-bg-tertiary space-y-2">
-        <div class="text-xs text-fg-muted font-mono truncate" id="previewStatusText">Preview not started</div>
-        <div class="flex items-center gap-2">
-          <select id="previewTypeSelect" class="form-select text-xs flex-1">
-            <option value="static">Static (http.server)</option>
-            <option value="python">Python</option>
-            <option value="node">Node.js</option>
-          </select>
-          <button type="button" class="btn btn-outline btn-sm" onclick="configureWorkspace()">Save Config</button>
+
+        <!-- Fixed Clean Bottom Composer -->
+        <form id="cliChatForm" class="px-3 py-2 sm:px-4 sm:py-3 border-t border-border bg-bg-elevated space-y-1.5 flex-shrink-0">
+          <div id="cliWorkingBar" class="hidden flex items-center justify-between px-2.5 py-1 rounded-lg bg-primary-subtle border border-primary-border text-[11px]">
+            <span class="flex items-center gap-2 text-primary font-medium truncate">
+              <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse flex-shrink-0"></span>
+              <span class="truncate" id="cliWorkingText">Agent working in workspace...</span>
+            </span>
+            <span class="font-mono text-[10px] text-fg-muted flex-shrink-0" id="cliStreamHint">Streaming</span>
+          </div>
+          <div class="flex items-end gap-2 rounded-2xl bg-bg-subtle border border-border focus-within:border-primary px-3 py-1.5 transition-colors">
+            <label for="cliChatInput" class="sr-only">Message selected AI agent</label>
+            <textarea id="cliChatInput" class="flex-1 bg-transparent border-0 text-sm text-fg placeholder:text-fg-subtle min-h-[36px] max-h-[120px] py-1.5 resize-none focus:outline-none" rows="1" placeholder="Message Claude..."></textarea>
+            <button type="submit" id="cliChatSendBtn" class="btn btn-primary btn-icon flex-shrink-0 rounded-xl" style="width: 36px; height: 36px; min-height: 36px;" aria-label="Send message">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+              </svg>
+            </button>
+            <button type="button" id="cliChatStopBtn" class="hidden btn btn-error btn-sm flex-shrink-0 rounded-xl" style="min-height: 36px;" onclick="stopActiveCliRun()" aria-label="Stop response">
+              Stop
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- 3. TERMINAL (Multi-Session Interactive PTY Terminal) -->
+      <section id="tabPanelTerminal" class="hidden ws-mobile-pad" role="tabpanel" aria-label="Project Terminal">
+        <div id="pgTerminalCard" class="card overflow-hidden">
+        <div class="card-header px-3.5 py-3 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm sm:text-base font-semibold text-fg">Interactive Terminal</h2>
+                <span id="ptyStatusBadgeHost"><span class="badge badge-neutral font-mono text-[11px]" id="ptyStatusBadge">Idle</span></span>
+                <span class="badge badge-neutral font-mono text-[11px]" id="ptyExitCodeBadge">Exit: —</span>
+              </div>
+              <p class="text-[11px] font-mono text-fg-muted truncate mt-0.5" id="termCwdLabel">CWD: workspaces/General</p>
+              <div id="ptyMetaBar" class="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
+                <span class="badge badge-neutral font-mono">Project: {{ project or 'General' }}</span>
+                <span class="badge badge-warning font-mono">Agent/Task PTY Tagging: Backend Pending</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <select id="ptySessionSelect" class="sr-only" aria-label="Active PTY session" onchange="onPtySessionSelectChange()">
+                <option value="">No PTY session</option>
+              </select>
+              <button type="button" id="ptyCopyBtn" class="btn btn-secondary btn-sm" onclick="window.AI_TEAM_TERM.copyTerminalOutput()">Copy</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="clearTerminalOutput()">Clear</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="connectOrCreatePtySession(true)">Reconnect</button>
+              <button type="button" id="ptyFullscreenBtn" class="btn btn-outline btn-sm" onclick="window.AI_TEAM_TERM.togglePtyFullscreen()" aria-pressed="false">Full Screen</button>
+              <button type="button" id="ptyKillBtn" class="btn btn-error btn-sm hidden" onclick="killActivePtySession()">Stop / Kill</button>
+            </div>
+          </div>
+
+          <!-- Session Tabs Bar (Multiple PTY Sessions) -->
+          <div id="ptySessionTabsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1" role="tablist" aria-label="PTY terminal sessions">
+            <button type="button" class="btn btn-outline btn-sm flex-shrink-0" onclick="newPtySession()">+ New Shell</button>
+          </div>
         </div>
+
+        <div class="p-3 sm:p-4 space-y-2.5">
+          <!-- Honest Backend PTY Status Notice (no simulated terminal) -->
+          <div id="ptyBackendNotice" class="hidden p-3 rounded-lg bg-warning-subtle border border-warning/40 text-xs text-fg space-y-1">
+            <div class="font-semibold text-warning-fg" id="ptyBackendNoticeTitle">Backend PTY API Unavailable</div>
+            <p class="text-fg-muted" id="ptyBackendNoticeDetail"></p>
+          </div>
+
+          <!-- Touch / Mobile Special Key Helper Bar + Project Scripts -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs pb-0.5" role="toolbar" aria-label="Terminal control keys">
+            <button type="button" class="btn btn-error btn-sm flex-shrink-0 font-mono" onclick="sendPtyControlKey('\x03')" title="Send Interrupt (Ctrl+C)">Ctrl+C</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0 font-mono" onclick="sendPtyControlKey('\x04')" title="Send EOF (Ctrl+D)">Ctrl+D</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0 font-mono" onclick="sendPtyControlKey('\x0c')" title="Clear screen (Ctrl+L)">Ctrl+L</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0 font-mono" onclick="sendPtyControlKey('\t')">Tab</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0 font-mono" onclick="sendPtyControlKey('\x1b')">Esc</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0 font-mono" onclick="sendPtyControlKey('\x1b[A')" aria-label="History up">↑</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0 font-mono" onclick="sendPtyControlKey('\x1b[B')" aria-label="History down">↓</button>
+            <span class="w-px h-5 bg-border flex-shrink-0 mx-0.5" aria-hidden="true"></span>
+            <button type="button" class="btn btn-outline btn-sm flex-shrink-0 font-mono" onclick="runConfiguredCommand('install')">Install</button>
+            <button type="button" class="btn btn-outline btn-sm flex-shrink-0 font-mono" onclick="runConfiguredCommand('build')">Build</button>
+            <button type="button" class="btn btn-outline btn-sm flex-shrink-0 font-mono" onclick="runConfiguredCommand('test')">Test</button>
+            <button type="button" class="btn btn-outline btn-sm flex-shrink-0 font-mono" onclick="runConfiguredCommand('run')">Run</button>
+          </div>
+
+          <!-- Direct Interactive Terminal Container (Tap & type directly inside terminal) -->
+          <div id="ptyTerminalShell" class="pty-terminal-shell" onclick="focusPtyTerminal()" role="application" aria-label="Interactive terminal viewport — tap to type directly">
+            <div id="ptyTerminalMount" class="pty-terminal-mount"></div>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-fg-subtle flex-wrap">
+            <span>Tap inside terminal to type directly · Enter executes · Ctrl+C interrupts</span>
+            <span id="ptyDimensionsLabel">80x24</span>
+          </div>
+
+          <!-- Read-Only Agent / Command Audit Log -->
+          <details class="rounded-xl border border-border bg-bg-tertiary p-3">
+            <summary class="cursor-pointer text-xs font-mono uppercase text-fg-subtle select-none">Command Audit Log (<span id="termHistoryCount">0</span>)</summary>
+            <div class="mt-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <select id="termActorFilter" class="form-select text-xs min-h-[34px] py-1 w-32" onchange="renderTerminalHistory()">
+                  <option value="all">All</option>
+                  <option value="user">User Only</option>
+                  <option value="agent">Agent Only</option>
+                </select>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="termStopBtn" class="hidden btn btn-error btn-sm" onclick="stopSelectedTerminalCmd()">Stop</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="fetchTerminalHistory()">Reload Log</button>
+                </div>
+              </div>
+              <div id="termHistoryList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+              <div class="rounded-lg border border-border bg-bg overflow-hidden">
+                <div class="px-2.5 py-1.5 bg-bg-elevated border-b border-border flex items-center justify-between gap-2 text-[11px] font-mono">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="badge badge-neutral text-[10px]" id="termSelectedStatus">idle</span>
+                    <span class="truncate text-fg" id="termSelectedCmd">Select a log entry</span>
+                  </div>
+                  <span class="text-fg-muted" id="termSelectedExit"></span>
+                </div>
+                <pre id="termOutputViewer" class="p-2.5 font-mono text-xs text-fg overflow-auto whitespace-pre-wrap break-words max-h-40">No recorded command logs yet.</pre>
+              </div>
+            </div>
+          </details>
+        </div>
+        </div>
+      </section>
+
+      <!-- 4. FILES / PLAYGROUND IDE (Folder Tree Drawer + Cross-File Search + Multi-Tab Editor + Diff + Workbench) -->
+      <section id="tabPanelFiles" class="hidden ws-mobile-pad space-y-3" role="tabpanel" aria-label="Workspace Files">
+        <div id="pgTreeBackdrop" class="pg-tree-backdrop" onclick="window.AI_TEAM_PG.toggleTreeDrawer(false)"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+          <!-- Explorer & Cross-File Search Sidebar (Drawer on <1024px) -->
+          <aside id="pgFilesSidebar" class="card pg-tree-drawer lg:col-span-4 overflow-hidden" aria-label="Workspace Explorer Drawer">
+            <div class="card-header px-3.5 py-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1 rounded-lg bg-bg p-0.5 border border-border">
+                  <button type="button" class="btn btn-primary btn-sm" data-pg-sidebar-tab="files" onclick="window.AI_TEAM_PG.switchSidebarMode('files')">Files</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-pg-sidebar-tab="search" onclick="window.AI_TEAM_PG.switchSidebarMode('search')">Search</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="openNewFileModal()">+ File</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="openNewFolderModal()">+ Dir</button>
+                  <label class="btn btn-secondary btn-sm cursor-pointer">
+                    <span>Upload</span>
+                    <input type="file" id="wsFileUploadInput" class="hidden" multiple onchange="uploadWorkspaceFiles(this.files)">
+                  </label>
+                  <button type="button" class="btn btn-ghost btn-sm lg:hidden" onclick="window.AI_TEAM_PG.toggleTreeDrawer(false)" aria-label="Close files drawer">Close</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="pgExplorerPane" class="p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-1.5">
+                <span class="font-mono text-xs text-fg-muted truncate px-2 py-1.5 rounded bg-bg border border-border flex-1" id="diskPathLabel">/</span>
+                <button type="button" id="diskUpBtn" class="btn btn-secondary btn-sm hidden" onclick="navigateDiskUp()">Up</button>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="fetchWorkspaceDiskFiles()">Reload</button>
+              </div>
+              <div id="diskFileTree" class="space-y-1 font-mono text-xs max-h-[48vh] overflow-y-auto">Loading directory...</div>
+              <details class="pt-2 border-t border-border">
+                <summary class="text-[11px] font-mono uppercase text-fg-subtle cursor-pointer select-none">Recent Agent File Changes</summary>
+                <div id="agentChangesList" class="mt-2 space-y-1 font-mono text-xs max-h-36 overflow-y-auto">None recorded.</div>
+              </details>
+            </div>
+
+            <div id="pgSearchPane" class="hidden p-3 space-y-2.5">
+              <form class="flex gap-1.5" onsubmit="window.AI_TEAM_PG.runCrossFileSearch(event)">
+                <input type="text" id="pgCrossFileQuery" class="form-input text-xs flex-1" placeholder="Search across project text files...">
+                <button type="submit" class="btn btn-primary btn-sm flex-shrink-0">Find</button>
+              </form>
+              <div id="pgCrossFileMeta" class="text-[11px] font-mono text-fg-subtle">Searches readable workspace text files (server grep API pending).</div>
+              <div id="pgCrossFileResults" class="space-y-1.5 max-h-[50vh] overflow-y-auto"></div>
+            </div>
+          </aside>
+
+          <!-- Multi-Tab Code Editor & Diff Card -->
+          <div class="card lg:col-span-8 overflow-hidden" id="wsFileEditorCard">
+            <div class="card-header px-3.5 py-2.5 flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                  <button type="button" id="pgTreeDrawerBtn" class="btn btn-secondary btn-sm lg:hidden" onclick="window.AI_TEAM_PG.toggleTreeDrawer(true)">Files</button>
+                  <span class="font-mono text-xs font-semibold text-primary truncate" id="editorFilePath">No file open</span>
+                  <span class="badge badge-warning hidden" id="editorDirtyBadge">Unsaved</span>
+                  <span class="badge badge-neutral font-mono hidden" id="editorAttributionBadge"></span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <div class="inline-flex rounded-lg border border-border bg-bg p-0.5">
+                    <button type="button" id="pgEditModeBtn" class="btn btn-primary btn-sm" onclick="window.AI_TEAM_PG.setEditorViewMode('edit')">Code</button>
+                    <button type="button" id="pgDiffToggleBtn" class="btn btn-ghost btn-sm" onclick="window.AI_TEAM_PG.setEditorViewMode('diff')">Diff</button>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="window.AI_TEAM_PG.toggleFindBar()">Find</button>
+                  <button type="button" id="editorSaveBtn" class="btn btn-primary btn-sm" onclick="saveCurrentEditorFile()" disabled>Save</button>
+                  <button type="button" id="editorDiscardBtn" class="btn btn-secondary btn-sm" onclick="discardEditorChanges()" disabled>Discard</button>
+                  <button type="button" id="editorDeleteBtn" class="btn btn-error btn-sm" onclick="openDeleteFileModal()" disabled>Delete</button>
+                  <button type="button" id="pgEditorFullscreenBtn" class="btn btn-outline btn-sm" onclick="window.AI_TEAM_PG.toggleEditorFullscreen()" aria-pressed="false">Full Screen</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Open File Tabs Strip -->
+            <div id="pgEditorTabs" class="pg-tabs-strip no-scrollbar" role="tablist" aria-label="Open file tabs">
+              <span class="text-[11px] font-mono text-fg-subtle px-2 py-1.5">No open tabs — pick a file from explorer</span>
+            </div>
+
+            <!-- Find & Replace Toolbar -->
+            <div id="pgFindReplaceBar" class="hidden px-3 py-2 bg-bg-tertiary border-b border-border flex flex-wrap items-center gap-1.5 text-xs">
+              <input type="text" id="pgFindInput" class="form-input text-xs flex-1 min-w-[120px]" placeholder="Find..." oninput="window.AI_TEAM_PG.updateFindMatches(true)">
+              <button type="button" id="pgFindCaseBtn" class="btn btn-ghost btn-sm font-mono" onclick="window.AI_TEAM_PG.toggleFindCase()" title="Match Case">Aa</button>
+              <span id="pgFindCount" class="font-mono text-[11px] text-fg-muted px-1">0 / 0</span>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.AI_TEAM_PG.prevFindMatch()" aria-label="Previous match">&uarr;</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.AI_TEAM_PG.nextFindMatch()" aria-label="Next match">&darr;</button>
+              <input type="text" id="pgReplaceInput" class="form-input text-xs flex-1 min-w-[120px]" placeholder="Replace with...">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.AI_TEAM_PG.replaceCurrentMatch()">Replace</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="window.AI_TEAM_PG.replaceAllMatches()">All</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="window.AI_TEAM_PG.toggleFindBar(false)" aria-label="Close find bar">&times;</button>
+            </div>
+
+            <div class="p-3 space-y-2.5">
+              <div id="pgEditorBodyWrap" class="space-y-2.5">
+                <div id="editorNotice" class="hidden p-2.5 rounded-lg bg-warning-subtle border border-warning/40 text-xs text-fg-muted"></div>
+                <textarea id="fileEditorTextarea" class="form-input font-mono text-xs w-full resize-y" style="min-height: 320px;" placeholder="Select a file from the explorer or open tabs to edit..." disabled oninput="onEditorInput()"></textarea>
+              </div>
+
+              <div id="pgDiffContainer" class="hidden space-y-3">
+                <div class="rounded-lg border border-border overflow-hidden bg-bg">
+                  <div class="px-3 py-2 bg-bg-elevated border-b border-border flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold text-fg">Local Unsaved Buffer Diff</span>
+                    <span class="badge badge-neutral font-mono" id="pgDiffStatsBadge">No changes</span>
+                  </div>
+                  <div id="pgBufferDiffBody" class="max-h-72 overflow-y-auto"></div>
+                </div>
+                <div class="rounded-lg border border-border bg-bg-tertiary p-3 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold text-fg">Repository Git Status &amp; Patch Diff</span>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="window.AI_TEAM_PG.fetchPgGitStatus()">Refresh Git</button>
+                  </div>
+                  <div id="pgGitSummaryBox">Checking git...</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Workbench (Terminal / Tests / Logs / Preview) -->
+        <section id="pgBottomWorkbench" class="card overflow-hidden" aria-label="Playground Bottom Workbench">
+          <div class="card-header px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="Workbench panes">
+              <button type="button" class="btn btn-primary btn-sm" data-pg-wb-pane="terminal" onclick="window.AI_TEAM_WB.switchWorkbenchPane('terminal')">Terminal</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-pg-wb-pane="tests" onclick="window.AI_TEAM_WB.switchWorkbenchPane('tests')">Tests</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-pg-wb-pane="logs" onclick="window.AI_TEAM_WB.switchWorkbenchPane('logs')">Logs</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-pg-wb-pane="preview" onclick="window.AI_TEAM_WB.switchWorkbenchPane('preview')">Preview</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="pgWbFullscreenBtn" class="btn btn-ghost btn-sm" onclick="window.AI_TEAM_WB.toggleWorkbenchFullscreen()">Full</button>
+              <button type="button" id="pgWbCollapseBtn" class="btn btn-secondary btn-sm" onclick="window.AI_TEAM_WB.toggleWorkbench()" aria-expanded="false">Expand</button>
+            </div>
+          </div>
+
+          <div id="pgWorkbenchBody" class="p-3 space-y-2.5 bg-bg">
+            <!-- Workbench: Terminal -->
+            <div id="pgWbPane_terminal" class="space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+                <div class="flex items-center gap-2">
+                  <span id="pgWbTermStatus"><span class="badge badge-neutral">Idle</span></span>
+                  <span class="text-fg-muted">Active PTY output snapshot</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="switchWorkspaceTab('terminal')">Open Full Terminal</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="switchWorkspaceTab('terminal'); window.AI_TEAM_TERM.togglePtyFullscreen(true)">Fullscreen PTY</button>
+                </div>
+              </div>
+              <pre id="pgWbTermTail" class="p-2.5 rounded-lg border border-border bg-bg-shell text-[#e5e9ee] font-mono text-xs max-h-44 overflow-auto whitespace-pre-wrap break-words">No terminal output captured yet.</pre>
+              <form class="flex gap-2" onsubmit="window.AI_TEAM_WB.runQuickTerminalCommand(event)">
+                <input type="text" id="pgWbCmdInput" class="form-input font-mono text-xs flex-1" placeholder="Run command via /api/workspace/terminal/run...">
+                <button type="submit" class="btn btn-primary btn-sm flex-shrink-0">Run Cmd</button>
+              </form>
+            </div>
+
+            <!-- Workbench: Tests -->
+            <div id="pgWbPane_tests" class="hidden space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="text-xs min-w-0">
+                  <span class="text-fg-muted">Configured test command: </span>
+                  <code id="pgWbTestCmdLabel" class="font-mono text-primary">Not configured</code>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="badge badge-warning font-mono text-[10px]">Test Suite Explorer API: Backend Pending (R16)</span>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="window.AI_TEAM_WB.runTestsInWorkbench()">Run Tests</button>
+                </div>
+              </div>
+              <div id="pgWbTestsList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+            </div>
+
+            <!-- Workbench: Logs -->
+            <div id="pgWbPane_logs" class="hidden space-y-2">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="text-fg-muted">Recent command executions &amp; agent events</span>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="switchWorkspaceTab('activity')">Full Activity Tab</button>
+              </div>
+              <div id="pgWbLogsList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+            </div>
+
+            <!-- Workbench: Preview -->
+            <div id="pgWbPane_preview" class="hidden space-y-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span id="pgWbPreviewStatus"><span class="badge badge-neutral">Stopped</span></span>
+                  <span id="pgWbPreviewUrl" class="font-mono text-fg-muted truncate">Preview server stopped</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="startPreview()">Start</button>
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="restartPreview()">Restart</button>
+                  <button type="button" class="btn btn-error btn-sm" onclick="stopPreview()">Stop</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="switchWorkspaceTab('preview')">Open Preview Tab</button>
+                </div>
+              </div>
+              <iframe id="pgWbPreviewIframe" title="Workbench Preview" class="hidden w-full rounded-lg border border-border bg-white" style="height: 280px;"></iframe>
+              <div id="pgWbPreviewEmpty" class="p-4 text-center text-xs text-fg-subtle border border-border rounded-lg bg-bg-tertiary">Preview stopped. Click Start to launch the live preview server.</div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- 5. PREVIEW (Live Application Preview) -->
+      <section id="tabPanelPreview" class="hidden ws-mobile-pad" role="tabpanel" aria-label="Live Preview">
+        <div class="card overflow-hidden">
+        <div class="card-header px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm sm:text-base font-semibold text-fg">Live App Preview</h2>
+            <p class="text-xs font-mono text-fg-muted truncate" id="previewStatusText">Preview not started</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" class="btn btn-primary btn-sm" onclick="startPreview()">Start</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="restartPreview()">Restart</button>
+            <button type="button" class="btn btn-error btn-sm" onclick="stopPreview()">Stop</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="refreshPreviewIframe()">Refresh</button>
+            <a id="previewOpenNewTab" href="#" target="_blank" rel="noopener" class="hidden btn btn-ghost btn-sm">Open</a>
+          </div>
+        </div>
+
+        <div class="px-3.5 py-2 border-b border-border bg-bg-tertiary flex items-center justify-between gap-2 flex-wrap text-xs">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="badge badge-neutral font-mono" id="previewPortBadge">Port: —</span>
+            <span class="badge badge-neutral font-mono" id="previewTypeBadge">Type: static</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setPreviewFrameSize('100%', '460px')">Full</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="setPreviewFrameSize('375px', '540px')">375px</button>
+          </div>
+        </div>
+
+        <div id="previewErrorBanner" class="hidden m-3 p-3 rounded-lg bg-error-subtle border border-error/40 text-xs text-error"></div>
+
+        <div class="p-3 bg-bg flex justify-center overflow-x-auto">
+          <iframe id="previewIframe" title="Live Application Preview" class="hidden rounded-lg border border-border bg-white resize-y max-w-full" style="width: 100%; max-width: 100%; height: 460px;"></iframe>
+          <div id="previewPlaceholder" class="empty-state py-10">
+            <p class="empty-state-title">Preview Server Stopped</p>
+            <p class="empty-state-description mb-0">Click <strong>Start</strong> to launch the project preview server inside this workspace.</p>
+          </div>
+        </div>
+        </div>
+      </section>
+
+      <!-- 6. ACTIVITY (Concise Tool & Execution Summaries) -->
+      <section id="tabPanelActivity" class="hidden ws-mobile-pad" role="tabpanel" aria-label="Project Activity">
+        <div class="card overflow-hidden">
+        <div class="card-header px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-fg">Project Activity</h2>
+            <p class="text-xs text-fg-muted">Brief action summaries for agents, files, commands, and previews.</p>
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="activityFilterPills">
+            <button type="button" class="btn btn-primary btn-sm flex-shrink-0" data-act-filter="all" onclick="setActivityFilter('all')">All</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-act-filter="agent" onclick="setActivityFilter('agent')">Agents</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-act-filter="file" onclick="setActivityFilter('file')">Files</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-act-filter="command" onclick="setActivityFilter('command')">Commands</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-act-filter="task" onclick="setActivityFilter('task')">Tasks</button>
+            <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-act-filter="error" onclick="setActivityFilter('error')">Errors</button>
+          </div>
+        </div>
+        <div id="workspaceActivityStream" class="p-3 sm:p-4 space-y-2 max-h-[64vh] overflow-y-auto text-xs text-fg-muted">No agent events yet.</div>
+        </div>
+      </section>
+
+      <!-- SETTINGS (Accessed cleanly via compact header gear icon) -->
+      <section id="tabPanelSettings" class="hidden ws-mobile-pad space-y-4" role="tabpanel" aria-label="Project Settings">
+        <form id="wsProjectSettingsForm" class="card p-4 space-y-4">
+          <div class="flex items-center justify-between gap-2 flex-wrap border-b border-border pb-3">
+            <div>
+              <h2 class="text-base font-semibold text-fg">Project Settings &amp; Commands</h2>
+              <p class="text-xs text-fg-muted">Scoped to <strong class="font-mono text-fg" id="setProjectTitle">General</strong>.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-mono text-fg-muted" id="setSaveStatus"></span>
+              <button type="submit" class="btn btn-primary btn-sm" id="setSaveBtn">Save Settings</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="form-label" for="setProjectDesc">Project Description</label>
+              <textarea id="setProjectDesc" class="form-input form-textarea" rows="2" placeholder="Describe this project..."></textarea>
+            </div>
+            <div class="space-y-3">
+              <div>
+                <label class="form-label" for="setProjectType">Preview Runtime Type</label>
+                <select id="setProjectType" class="form-select">
+                  <option value="static">Static (python3 -m http.server)</option>
+                  <option value="python">Python</option>
+                  <option value="node">Node.js</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="form-label" for="setPreviewCmd">Preview Command</label>
+                  <input type="text" id="setPreviewCmd" class="form-input font-mono text-xs" placeholder="e.g., python3 app.py">
+                </div>
+                <div>
+                  <label class="form-label" for="setPreferredPort">Preferred Port</label>
+                  <input type="number" id="setPreferredPort" min="1024" max="65535" class="form-input font-mono text-xs" placeholder="Auto (8766+)">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-border">
+            <div>
+              <label class="form-label" for="setInstallCmd">Install Command</label>
+              <input type="text" id="setInstallCmd" class="form-input font-mono text-xs" placeholder="pip install -r requirements.txt">
+            </div>
+            <div>
+              <label class="form-label" for="setBuildCmd">Build Command</label>
+              <input type="text" id="setBuildCmd" class="form-input font-mono text-xs" placeholder="npm run build">
+            </div>
+            <div>
+              <label class="form-label" for="setTestCmd">Test Command</label>
+              <input type="text" id="setTestCmd" class="form-input font-mono text-xs" placeholder="python3 -m pytest">
+            </div>
+            <div>
+              <label class="form-label" for="setRunCmd">Run Command</label>
+              <input type="text" id="setRunCmd" class="form-input font-mono text-xs" placeholder="python3 main.py">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border">
+            <div>
+              <label class="form-label" for="setDefaultProvider">Project Default Provider</label>
+              <select id="setDefaultProvider" class="form-select" onchange="loadSettingsProviderModels()">
+                <option value="">Use Agent Assignment / Global Default</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label" for="setDefaultModel">Project Default Model</label>
+              <input type="text" id="setDefaultModel" list="setModelSuggestions" class="form-input font-mono text-xs" placeholder="e.g., gemini-1.5-flash">
+              <datalist id="setModelSuggestions"></datalist>
+            </div>
+          </div>
+        </form>
+
+        <!-- Installed CLI Diagnostics -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm sm:text-base font-semibold text-fg">Installed CLI Agents Diagnostics</h3>
+              <p class="text-xs text-fg-muted">Real runtime checks inside sanitized Termux environment (no host secrets exposed).</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="loadCliAgentsStatus(true)">Re-probe CLIs</button>
+          </div>
+          <div id="setCliDiagnosticsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">Loading...</div>
+        </div>
+
+        <!-- Project Agent Invite -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm sm:text-base font-semibold text-fg">Project Fleet Invites</h3>
+            <div class="flex gap-2">
+              <select id="setInviteAgentSelect" class="form-select text-xs w-40"></select>
+              <button type="button" class="btn btn-primary btn-sm" onclick="inviteAgentFromSelect('setInviteAgentSelect')">Invite</button>
+            </div>
+          </div>
+          <div id="setAgentsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">Loading agents...</div>
+        </div>
+
+        <!-- Project Environment Variables -->
+        <div class="card p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-semibold text-fg">Project Environment Variables</h3>
+              <p class="text-xs text-fg-muted">Encrypted variables scoped to <strong class="font-mono text-fg" id="setEnvProjectLabel">General</strong>.</p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openProjEnvImportModal()">Import .env</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="exportProjEnvTemplate()">Export</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="runProjAiEnvDetect()">AI Detect</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="openProjEnvAddModal()">+ Add Env</button>
+            </div>
+          </div>
+          <div id="projEnvAiResults" class="hidden p-3 rounded-lg bg-bg-tertiary border border-border text-xs space-y-2"></div>
+          <div class="table-container border border-border rounded-lg">
+            <table>
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Value (Masked)</th>
+                  <th>Updated</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="projEnvTableBody">
+                <tr><td colspan="4" class="text-center py-4 text-xs text-fg-muted">Loading project env vars...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Git Status -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="text-sm sm:text-base font-semibold text-fg">Project Git Repository</h3>
+            <div class="flex items-center gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="fetchGitInfo()">Refresh</button>
+              <button type="button" id="initGitBtn" class="btn btn-primary btn-sm hidden" onclick="initProjectGit()">Initialize Git</button>
+            </div>
+          </div>
+          <div id="setGitInfo" class="p-3 rounded-lg bg-bg border border-border font-mono text-xs text-fg-muted">Checking git status...</div>
+        </div>
+      </section>
+
+      <!-- 7. GIT CENTER (Integrated Modular Hub) -->
+      <section id="tabPanelGit" class="hidden ws-mobile-pad" role="tabpanel" aria-label="Git Center">
+        <div id="wsGitCenterHost"></div>
+      </section>
+
+      <!-- 8. TEST CENTER (Integrated Modular Hub) -->
+      <section id="tabPanelTests" class="hidden ws-mobile-pad" role="tabpanel" aria-label="Test Center">
+        <div id="wsTestCenterHost"></div>
+      </section>
+
+      <!-- 9. BROWSER LAB & WEBSITE INSPECTOR -->
+      <section id="tabPanelLabs" class="hidden ws-mobile-pad" role="tabpanel" aria-label="Browser Lab and Website Inspector">
+        <div id="wsLabsCenterHost"></div>
+      </section>
+    </div>
+
+    <!-- Desktop Resizable Split Dock -->
+    <div id="wsResizer" class="ws-resizer" title="Drag to resize panels" aria-hidden="true"></div>
+    <aside id="wsSplitDock" class="hidden card overflow-hidden flex-col">
+      <div class="card-header flex items-center justify-between gap-2 py-2 px-3">
+        <div class="flex items-center gap-1">
+          <button type="button" class="btn btn-primary btn-sm" data-dock-pane="terminal" onclick="switchDockPane('terminal')">Terminal</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-dock-pane="preview" onclick="switchDockPane('preview')">Preview</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-dock-pane="activity" onclick="switchDockPane('activity')">Activity</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="setWorkspaceLayout('single')">Collapse</button>
       </div>
-      <div class="p-3 bg-bg min-h-[300px] flex items-center justify-center">
-        <iframe id="previewIframe" title="Live Application Preview" class="hidden w-full h-[360px] rounded-lg border border-border bg-white"></iframe>
-        <div id="previewPlaceholder" class="empty-state py-8">
-          <p class="text-sm text-fg-muted">Save workspace config and click Start to launch a preview server.</p>
+      <div class="p-3 space-y-3">
+        <div id="dockTerminalPane" class="space-y-2">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <div class="flex items-center gap-1">
+              <button type="button" class="btn btn-error btn-sm font-mono" onclick="sendPtyControlKey('\x03')">Ctrl+C</button>
+              <button type="button" class="btn btn-secondary btn-sm font-mono" onclick="sendPtyControlKey('\t')">Tab</button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="clearTerminalOutput()">Clear</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="switchWorkspaceTab('terminal')">Full View</button>
+          </div>
+          <div class="pty-terminal-shell pty-dock-shell" onclick="focusDockPtyTerminal()" role="application" aria-label="Dock interactive terminal">
+            <div id="dockPtyTerminalMount" class="pty-terminal-mount"></div>
+          </div>
+        </div>
+
+        <div id="dockPreviewPane" class="hidden space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-mono text-fg-muted truncate" id="dockPreviewUrl">Preview: Off</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="refreshPreviewIframe()">Reload</button>
+          </div>
+          <iframe id="dockPreviewIframe" title="Dock Preview" class="hidden w-full rounded-lg border border-border bg-white" style="height: 460px;"></iframe>
+          <div id="dockPreviewEmpty" class="p-6 text-center text-xs text-fg-muted border border-border rounded-lg bg-bg">Start Preview to view live app here.</div>
+        </div>
+
+        <div id="dockActivityPane" class="hidden space-y-2">
+          <div id="dockActivityFeed" class="space-y-1.5 max-h-[55vh] overflow-y-auto text-xs text-fg-muted">No recent activity.</div>
         </div>
       </div>
     </aside>
   </div>
 </div>
+
+<!-- Mobile Fixed 6-Section Bottom Navigation -->
+<nav class="ws-mobile-bottom-nav" id="wsMobileBottomNav" aria-label="Workspace mobile navigation">
+  <button type="button" class="ws-mnav-btn active" data-ws-tab="overview" onclick="switchWorkspaceTab('overview')">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span>Overview</span>
+  </button>
+  <button type="button" class="ws-mnav-btn" data-ws-tab="chat" onclick="switchWorkspaceTab('chat')">
+    <span class="ws-mnav-dot hidden" id="mnavChatDot"></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>Chat</span>
+  </button>
+  <button type="button" class="ws-mnav-btn" data-ws-tab="terminal" onclick="switchWorkspaceTab('terminal')">
+    <span class="ws-mnav-dot hidden" id="mnavTermDot"></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    <span>Terminal</span>
+  </button>
+  <button type="button" class="ws-mnav-btn" data-ws-tab="files" onclick="switchWorkspaceTab('files')">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    <span>Files</span>
+  </button>
+  <button type="button" class="ws-mnav-btn" data-ws-tab="preview" onclick="switchWorkspaceTab('preview')">
+    <span class="ws-mnav-dot hidden" id="mnavPreviewDot"></span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+    <span>Preview</span>
+  </button>
+  <button type="button" class="ws-mnav-btn" data-ws-tab="activity" onclick="switchWorkspaceTab('activity')">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <span>Activity</span>
+  </button>
+</nav>
+
+<!-- Agent Switcher Modal / Sheet -->
+<div class="modal-overlay" id="cliAgentModal" role="dialog" aria-modal="true" aria-labelledby="cliAgentModalTitle">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-header py-3 px-4">
+      <h2 class="modal-title text-base" id="cliAgentModalTitle">Switch AI Agent</h2>
+      <div class="flex items-center gap-1.5">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="loadCliAgentsStatus(true)">Re-check</button>
+        <button class="modal-close" type="button" onclick="closeCliAgentModal()" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-body p-3 space-y-2" id="cliAgentModalList">
+      <div class="text-xs text-fg-muted py-4 text-center">Probing installed CLI agents...</div>
+    </div>
+  </div>
+</div>
+
+<!-- Sessions Drawer / Modal -->
+<div class="modal-overlay" id="cliSessionsModal" role="dialog" aria-modal="true" aria-labelledby="cliSessionsModalTitle">
+  <div class="modal" style="max-width: 460px;">
+    <div class="modal-header py-3 px-4">
+      <div>
+        <h2 class="modal-title text-base" id="cliSessionsModalTitle">Chat Sessions</h2>
+        <p class="text-[11px] font-mono text-fg-muted mt-0.5" id="cliSessionMeta">Project-scoped context</p>
+      </div>
+      <button class="modal-close" type="button" onclick="closeCliSessionsModal()" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body p-3 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" class="btn btn-primary btn-sm flex-1" onclick="startNewCliConversation(); closeCliSessionsModal();">+ New Conversation</button>
+        <button type="button" id="cliSessionClearBtn" class="btn btn-ghost btn-sm text-error" onclick="closeCliSessionsModal(); openClearChatModal();" disabled>Clear Active</button>
+      </div>
+      <label for="cliConvSelect" class="sr-only">Conversation history</label>
+      <select id="cliConvSelect" class="sr-only" onchange="onCliConversationChange()">
+        <option value="">New Conversation</option>
+      </select>
+      <div id="cliSessionList" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmation Modal: Clear Chat -->
+<div class="modal-overlay" id="cliClearChatModal" role="dialog" aria-modal="true" aria-labelledby="cliClearChatTitle">
+  <div class="modal" style="max-width: 420px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="cliClearChatTitle">Clear Conversation</h2>
+      <button class="modal-close" type="button" onclick="closeClearChatModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-fg-muted">Delete conversation <strong class="text-fg" id="cliClearChatLabel"></strong> and all of its messages in <strong class="font-mono text-fg" id="cliClearChatProj"></strong>? This cannot be undone.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeClearChatModal()">Cancel</button>
+      <button type="button" class="btn btn-error" onclick="confirmClearCliConversation()">Delete Conversation</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modals for Files & Project Env -->
+<div class="modal-overlay" id="wsNewFileModal" role="dialog" aria-modal="true" aria-labelledby="wsNewFileTitle">
+  <div class="modal" style="max-width: 440px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="wsNewFileTitle">Create File / Folder</h2>
+      <button class="modal-close" type="button" onclick="closeNewPathModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="wsNewPathForm" class="modal-body space-y-4">
+      <input type="hidden" id="wsNewPathKind" value="file">
+      <div>
+        <label class="form-label" for="wsNewPathInput">Relative Path inside Workspace</label>
+        <input type="text" id="wsNewPathInput" class="form-input font-mono" placeholder="e.g., src/app.py" required>
+      </div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary" onclick="closeNewPathModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="wsDeleteFileModal" role="dialog" aria-modal="true" aria-labelledby="wsDeleteFileTitle">
+  <div class="modal" style="max-width: 420px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="wsDeleteFileTitle">Delete Workspace File</h2>
+      <button class="modal-close" type="button" onclick="closeDeleteFileModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-fg-muted">Delete <strong class="font-mono text-fg" id="wsDeleteFileLabel"></strong> from disk? This cannot be undone.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeDeleteFileModal()">Cancel</button>
+      <button type="button" class="btn btn-error" onclick="confirmDeleteEditorFile()">Delete File</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="pgUnsavedCloseModal" role="dialog" aria-modal="true" aria-labelledby="pgUnsavedCloseTitle">
+  <div class="modal" style="max-width: 420px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="pgUnsavedCloseTitle">Discard Unsaved Edits?</h2>
+      <button class="modal-close" type="button" onclick="window.AI_TEAM_PG.closeUnsavedTabModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-fg-muted">Tab <strong class="font-mono text-fg" id="pgUnsavedTabName"></strong> has unsaved changes. Close without saving?</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="window.AI_TEAM_PG.closeUnsavedTabModal()">Keep Open</button>
+      <button type="button" class="btn btn-error" onclick="window.AI_TEAM_PG.confirmForceCloseTab()">Discard &amp; Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="projEnvModal" role="dialog" aria-modal="true" aria-labelledby="projEnvModalTitle">
+  <div class="modal" style="max-width: 460px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="projEnvModalTitle">Add Project Env Variable</h2>
+      <button class="modal-close" type="button" onclick="closeProjEnvModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="projEnvForm" class="modal-body space-y-4">
+      <input type="hidden" id="projEnvId">
+      <div>
+        <label class="form-label" for="projEnvKey">Key</label>
+        <input type="text" id="projEnvKey" class="form-input font-mono" pattern="[A-Z_][A-Z0-9_]*" placeholder="API_BASE_URL" required>
+      </div>
+      <div>
+        <label class="form-label" for="projEnvValue">Value</label>
+        <input type="password" id="projEnvValue" class="form-input font-mono" placeholder="Enter secret value" autocomplete="new-password">
+        <p class="form-hint">Encrypted at rest; leave blank when editing to keep existing value.</p>
+      </div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary" onclick="closeProjEnvModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="projEnvImportModal" role="dialog" aria-modal="true" aria-labelledby="projEnvImportTitle">
+  <div class="modal" style="max-width: 680px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="projEnvImportTitle">Import .env / .txt into Project</h2>
+      <button class="modal-close" type="button" onclick="closeProjEnvImportModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input type="file" id="projEnvFileInput" class="form-input" accept=".env,.txt,text/plain" onchange="readProjEnvFile(this)">
+        <select id="projEnvImportMode" class="form-select" onchange="previewProjEnvImport()">
+          <option value="merge_overwrite">Merge (add new + update conflicts)</option>
+          <option value="merge_skip">Merge (add new only)</option>
+          <option value="replace">Replace (delete unlisted keys)</option>
+        </select>
+      </div>
+      <textarea id="projEnvRawInput" class="form-input form-textarea text-xs" rows="4" placeholder="KEY=value" oninput="previewProjEnvImport()"></textarea>
+      <div id="projEnvImportSummary" class="flex flex-wrap gap-1.5 text-xs"></div>
+      <div id="projEnvImportPreview" class="max-h-48 overflow-y-auto border border-border rounded-lg p-2 text-xs font-mono space-y-1"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeProjEnvImportModal()">Cancel</button>
+      <button type="button" id="projEnvApplyImportBtn" class="btn btn-primary" onclick="applyProjEnvImport()" disabled>Apply Import</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="projEnvDeleteModal" role="dialog" aria-modal="true" aria-labelledby="projEnvDeleteTitle">
+  <div class="modal" style="max-width: 420px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="projEnvDeleteTitle">Delete Project Env Variable</h2>
+      <button class="modal-close" type="button" onclick="closeProjEnvDeleteModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-fg-muted">Delete <strong class="font-mono text-fg" id="projEnvDeleteLabel"></strong> from <strong class="font-mono text-fg" id="projEnvDeleteProj"></strong>? This cannot be undone.</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeProjEnvDeleteModal()">Cancel</button>
+      <button type="button" class="btn btn-error" onclick="confirmDeleteProjEnvVar()">Delete</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+<script src="{{ url_for('static', filename='js/playground-files.js') }}"></script>
+<script src="{{ url_for('static', filename='js/playground-terminal.js') }}"></script>
+<script src="{{ url_for('static', filename='js/playground-workbench.js') }}"></script>
+<script src="{{ url_for('static', filename='js/playground-labs.js') }}"></script>
 <script>
 const wsState = {
   project: 'General',
+  activeTab: 'overview',
+  layoutMode: 'single',
+  dockPane: 'terminal',
+  overview: null,
+  allAgents: [],
+  providers: [],
+  agentProviders: {},
+  // CLI Chat State (Project + Agent Scoped)
+  cliAgents: [],
+  selectedCliAgent: 'claude',
+  cliConversations: [],
+  activeCliConvId: '',
+  cliMessages: [],
+  activeCliRunId: null,
+  cliStreamSource: null,
+  cliPollTimer: null,
+  // Terminal State (Real PTY + Read-Only Audit Log)
+  ptySessions: [],
+  ptySessionId: '',
+  ptyStreamSource: null,
+  ptyTerm: null,
+  ptyFitAddon: null,
+  ptyDockTerm: null,
+  ptyDockFitAddon: null,
+  ptyInputBuffer: '',
+  ptyInputFlushTimer: null,
+  ptyInputChain: Promise.resolve(),
+  ptyLastCols: 0,
+  ptyLastRows: 0,
+  ptyOutputHistory: '',
+  ptyBackendAvailable: null,
+  ptyFallbackTextarea: null,
+  ptyFallbackScreen: null,
+  ptyFallbackValue: '',
+  terminalCommands: [],
+  selectedCmdId: null,
+  terminalPollTimer: null,
+  // Files & Editor State
+  currentDiskPath: '',
+  diskFiles: [],
   fileChanges: [],
-  uploads: [],
-  workspaceConfig: null
+  openFilePath: '',
+  editorOriginal: '',
+  editorDirty: false,
+  // Activity & Env
+  activityFilter: 'all',
+  events: [],
+  timeline: [],
+  projEnvVars: [],
+  projEnvPreviewRows: [],
+  pendingProjEnvDeleteId: null,
+  eventsSource: null,
+  filesSource: null
 };
+window.wsState = wsState;
 
 document.addEventListener('DOMContentLoaded', async () => {
+  const params = new URLSearchParams(window.location.search);
   const pathParts = window.location.pathname.split('/').filter(Boolean);
-  if (pathParts[0] === 'live-workspace' && pathParts[1]) {
-    wsState.project = decodeURIComponent(pathParts[1]);
-  }
-  await Promise.all([loadProjectSelector(), loadAllAgentsForInvite()]);
-  await refreshWorkspace();
+  const queryProj = params.get('project');
+  if (queryProj) wsState.project = queryProj;
+  else if (pathParts[0] === 'live-workspace' && pathParts[1]) wsState.project = decodeURIComponent(pathParts[1]);
+
+  setupWorkspaceListeners();
+  initMobileKeyboardObserver();
+  initSplitResizer();
+  initPtyTerminals();
+  window.AI_TEAM_WB?.initWorkbench();
+
+  const tabParam = params.get('tab') || (window.location.hash ? window.location.hash.slice(1) : '');
+  const validTabs = new Set(['overview', 'chat', 'terminal', 'files', 'preview', 'activity', 'settings', 'git', 'tests', 'labs']);
+  if (validTabs.has(tabParam)) switchWorkspaceTab(tabParam);
+
+  // Non-blocking CLI status probe so cold binary checks don't stall workspace load
+  loadCliAgentsStatus(false);
+  await Promise.all([loadProjectSelector(), loadGlobalFleetAndProviders()]);
+  await refreshAllWorkspace();
+  connectWorkspaceStreams();
 });
+
+window.addEventListener('beforeunload', () => {
+  closeWorkspaceStreams();
+  closeCliStream();
+  closePtyStream();
+  stopTerminalPolling();
+});
+
+function initMobileKeyboardObserver() {
+  const root = document.documentElement;
+  const updateKb = () => {
+    const isMobile = window.innerWidth < 1024;
+    if (!isMobile) {
+      document.body.classList.remove('kb-open');
+      root.style.removeProperty('--vvh');
+      return;
+    }
+    const vv = window.visualViewport;
+    if (vv) {
+      root.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+      const kbVisible = vv.height < window.innerHeight * 0.78;
+      document.body.classList.toggle('kb-open', kbVisible);
+      if (wsState.activeTab === 'chat') {
+        const box = document.getElementById('cliChatMessages');
+        if (box) box.scrollTop = box.scrollHeight;
+      } else if (wsState.activeTab === 'terminal') {
+        requestAnimationFrame(() => fitPtyTerminal());
+      }
+    }
+  };
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateKb);
+  }
+  window.addEventListener('resize', updateKb);
+}
+
+function setupWorkspaceListeners() {
+  document.getElementById('ovQuickTaskForm').addEventListener('submit', createOverviewTask);
+
+  // AI Chat composer: Enter sends, Shift+Enter adds newline, auto-resize
+  const chatInput = document.getElementById('cliChatInput');
+  chatInput.addEventListener('input', () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = `${Math.min(120, Math.max(36, chatInput.scrollHeight))}px`;
+  });
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      document.getElementById('cliChatForm').requestSubmit();
+    }
+  });
+  document.getElementById('cliChatForm').addEventListener('submit', sendCliChatMessage);
+
+  document.getElementById('wsNewPathForm').addEventListener('submit', createWorkspacePath);
+  document.getElementById('wsProjectSettingsForm').addEventListener('submit', saveProjectSettings);
+  document.getElementById('projEnvForm').addEventListener('submit', saveProjEnvVar);
+
+  // Backdrop click-to-close for all modals
+  const modalClosers = {
+    cliAgentModal: closeCliAgentModal,
+    cliSessionsModal: closeCliSessionsModal,
+    cliClearChatModal: closeClearChatModal,
+    wsNewFileModal: closeNewPathModal,
+    wsDeleteFileModal: closeDeleteFileModal,
+    pgUnsavedCloseModal: () => window.AI_TEAM_PG?.closeUnsavedTabModal(),
+    projEnvModal: closeProjEnvModal,
+    projEnvImportModal: closeProjEnvImportModal,
+    projEnvDeleteModal: closeProjEnvDeleteModal
+  };
+  Object.entries(modalClosers).forEach(([id, closeFn]) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', (e) => { if (e.target.id === id) closeFn(); });
+  });
+
+  // Chat contextual menu dropdown
+  const cliMoreBtn = document.getElementById('cliMoreMenuBtn');
+  const cliMoreWrap = document.getElementById('cliMoreDropdown');
+  cliMoreBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = cliMoreWrap.classList.toggle('open');
+    cliMoreBtn.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (e) => {
+    if (cliMoreWrap && !cliMoreWrap.contains(e.target)) closeCliMoreMenu();
+  });
+
+  // Ctrl/Cmd+S inside editor + Escape for modals
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's' && wsState.activeTab === 'files' && wsState.openFilePath) {
+      e.preventDefault();
+      saveCurrentEditorFile();
+    }
+    if (e.key === 'Escape') {
+      closeCliAgentModal();
+      closeCliSessionsModal();
+      closeNewPathModal();
+      closeDeleteFileModal();
+      closeProjEnvModal();
+      closeProjEnvImportModal();
+      closeProjEnvDeleteModal();
+      closeClearChatModal();
+    }
+  });
+}
+
+function closeCliMoreMenu() {
+  const wrap = document.getElementById('cliMoreDropdown');
+  const btn = document.getElementById('cliMoreMenuBtn');
+  if (wrap) wrap.classList.remove('open');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+// ============================================================
+// Navigation, Compact Header & Desktop Split Dock
+// ============================================================
+function switchWorkspaceTab(tab) {
+  wsState.activeTab = tab;
+  const map = {
+    overview: 'tabPanelOverview',
+    chat: 'tabPanelChat',
+    terminal: 'tabPanelTerminal',
+    files: 'tabPanelFiles',
+    preview: 'tabPanelPreview',
+    activity: 'tabPanelActivity',
+    settings: 'tabPanelSettings',
+    git: 'tabPanelGit',
+    tests: 'tabPanelTests',
+    labs: 'tabPanelLabs'
+  };
+  Object.entries(map).forEach(([k, id]) => {
+    document.getElementById(id).classList.toggle('hidden', k !== tab);
+  });
+  document.querySelectorAll('[data-ws-tab]').forEach(btn => {
+    const active = btn.dataset.wsTab === tab;
+    if (btn.id === 'headerSettingsBtn') {
+      btn.className = `btn btn-icon btn-sm ${active ? 'btn-primary' : 'btn-ghost'}`;
+    } else {
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    }
+  });
+  if (tab === 'chat') {
+    const container = document.getElementById('cliChatMessages');
+    if (container) container.scrollTop = container.scrollHeight;
+  }
+  if (tab === 'terminal') {
+    ensureDockOrMainPtyConnected();
+    requestAnimationFrame(() => {
+      fitPtyTerminal();
+      focusPtyTerminal();
+    });
+  }
+  if (tab === 'files') {
+    window.AI_TEAM_WB?.refreshWorkbenchViews();
+  }
+  if (tab === 'git') {
+    window.AI_TEAM_LABS?.mountGitCenter(document.getElementById('wsGitCenterHost'), wsState.project);
+  }
+  if (tab === 'tests') {
+    window.AI_TEAM_LABS?.mountTestCenter(document.getElementById('wsTestCenterHost'), wsState.project);
+  }
+  if (tab === 'labs') {
+    window.AI_TEAM_LABS?.mountBrowserAndInspectorLabs(document.getElementById('wsLabsCenterHost'), wsState.project);
+  }
+  if (tab === 'settings') {
+    fetchProjectSettings();
+    fetchProjEnvVars();
+    fetchGitInfo();
+    renderCliDiagnostics();
+  }
+}
+
+function setWorkspaceLayout(mode) {
+  wsState.layoutMode = mode;
+  const grid = document.getElementById('wsSplitGrid');
+  const dock = document.getElementById('wsSplitDock');
+  const singleBtn = document.getElementById('layoutSingleBtn');
+  const splitBtn = document.getElementById('layoutSplitBtn');
+
+  const isSplit = mode === 'split';
+  grid.classList.toggle('split-active', isSplit);
+  dock.classList.toggle('hidden', !isSplit);
+  dock.classList.toggle('flex', isSplit);
+  singleBtn.className = `btn btn-sm ${!isSplit ? 'btn-primary' : 'btn-ghost'}`;
+  splitBtn.className = `btn btn-sm ${isSplit ? 'btn-primary' : 'btn-ghost'}`;
+  if (isSplit && wsState.dockPane === 'terminal') {
+    initDockPtyTerminal();
+    ensureDockOrMainPtyConnected();
+    requestAnimationFrame(() => fitPtyTerminal());
+  }
+}
+
+function switchDockPane(pane) {
+  wsState.dockPane = pane;
+  document.getElementById('dockTerminalPane').classList.toggle('hidden', pane !== 'terminal');
+  document.getElementById('dockPreviewPane').classList.toggle('hidden', pane !== 'preview');
+  document.getElementById('dockActivityPane').classList.toggle('hidden', pane !== 'activity');
+  document.querySelectorAll('[data-dock-pane]').forEach(btn => {
+    const active = btn.dataset.dockPane === pane;
+    btn.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-ghost'}`;
+  });
+  if (pane === 'terminal' && wsState.layoutMode === 'split') {
+    initDockPtyTerminal();
+    ensureDockOrMainPtyConnected();
+    requestAnimationFrame(() => fitPtyTerminal());
+  }
+}
+
+function initSplitResizer() {
+  const resizer = document.getElementById('wsResizer');
+  const grid = document.getElementById('wsSplitGrid');
+  if (!resizer || !grid) return;
+
+  let dragging = false;
+  resizer.addEventListener('mousedown', () => {
+    dragging = true;
+    resizer.classList.add('dragging');
+    document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging || wsState.layoutMode !== 'split') return;
+    const rect = grid.getBoundingClientRect();
+    const ratio = Math.min(0.75, Math.max(0.32, (e.clientX - rect.left) / Math.max(1, rect.width)));
+    grid.style.setProperty('--ws-left-fr', `${(ratio * 100).toFixed(1)}fr`);
+    grid.style.setProperty('--ws-right-fr', `${((1 - ratio) * 100).toFixed(1)}fr`);
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    resizer.classList.remove('dragging');
+    document.body.style.userSelect = '';
+  });
+}
+
+// ============================================================
+// Initialization & Workspace SSE Streams
+// ============================================================
+function closeWorkspaceStreams() {
+  if (wsState.eventsSource) { wsState.eventsSource.close(); wsState.eventsSource = null; }
+  if (wsState.filesSource) { wsState.filesSource.close(); wsState.filesSource = null; }
+}
+
+function connectWorkspaceStreams() {
+  closeWorkspaceStreams();
+  if (typeof EventSource === 'undefined') return;
+  wsState.eventsSource = new EventSource(`/api/live-workspace/events/stream?project=${encodeURIComponent(wsState.project)}`);
+  wsState.eventsSource.onmessage = () => {
+    fetchWorkspaceOverview();
+    fetchWorkspaceEvents();
+  };
+  wsState.filesSource = new EventSource(`/api/live-workspace/files/stream?project=${encodeURIComponent(wsState.project)}`);
+  wsState.filesSource.onmessage = () => {
+    fetchWorkspaceDiskFiles();
+    fetchAgentFileChanges();
+  };
+}
 
 async function loadProjectSelector() {
   const select = document.getElementById('projectSelect');
@@ -142,70 +1857,210 @@ async function loadProjectSelector() {
     select.innerHTML = list.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
     select.value = wsState.project;
     select.addEventListener('change', async (e) => {
+      if (wsState.editorDirty) {
+        window.AI_TEAM.showToast('Unsaved editor changes discarded on project switch', 'warning');
+      }
+      closeCliStream();
+      closePtyStream();
       wsState.project = e.target.value;
-      await refreshWorkspace();
+      wsState.activeCliConvId = '';
+      wsState.activeCliRunId = null;
+      wsState.ptySessionId = '';
+      wsState.ptySessions = [];
+      wsState.ptySessionRecords = [];
+      wsState.ptyOutputHistory = '';
+      resetPtyTerminalBuffers();
+      wsState.currentDiskPath = '';
+      wsState.openTabs = [];
+      wsState.folderCache?.clear?.();
+      wsState.expandedFolders?.clear?.();
+      wsState.openFilePath = '';
+      wsState.editorOriginal = '';
+      wsState.editorDirty = false;
+      wsState.selectedCmdId = null;
+      wsState.activeExecutionId = null;
+      document.getElementById('coderCancelBtn')?.classList.add('hidden');
+      resetEditorUI();
+      try {
+        window.history.replaceState(null, '', `/live-workspace/${encodeURIComponent(wsState.project)}`);
+      } catch {}
+      await refreshAllWorkspace();
+      connectWorkspaceStreams();
     });
   } catch {}
 }
 
-async function loadAllAgentsForInvite() {
+async function loadGlobalFleetAndProviders() {
   try {
-    const res = await fetch('/api/agents');
-    const agents = await res.json();
-    const sel = document.getElementById('inviteAgentSelect');
-    sel.innerHTML = (Array.isArray(agents) ? agents : []).map(a =>
-      `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.role)})</option>`
-    ).join('');
-  } catch {}
-}
-
-async function refreshWorkspace() {
-  await Promise.all([
-    fetchRunnerStatus(),
-    fetchWorkspaceAgents(),
-    fetchWorkspaceFiles(),
-    fetchWorkspaceEvents(),
-    fetchExecutions(),
-    fetchWorkspaceConfig()
-  ]);
-}
-
-async function fetchRunnerStatus() {
-  try {
-    const res = await fetch('/api/live-workspace/runner/status');
-    const data = await res.json();
-    const badge = document.getElementById('runnerStatusBadge');
-    badge.textContent = data.running ? `Runner: Active (Queue ${data.queue_size || 0})` : 'Runner: Standby';
-  } catch {}
-}
-
-async function fetchWorkspaceAgents() {
-  const list = document.getElementById('agentsList');
-  try {
-    const res = await fetch(`/api/live-workspace/agents?project=${encodeURIComponent(wsState.project)}`);
-    const data = await res.json();
-    const agents = data.agents || [];
-    document.getElementById('activeAgentCount').textContent = agents.length;
-    if (!agents.length) {
-      list.innerHTML = '<div class="py-4 text-center text-fg-subtle">No agents invited to this project yet.</div>';
-      return;
+    const [aRes, pRes, apRes] = await Promise.all([
+      fetch('/api/agents'),
+      fetch('/api/providers'),
+      fetch('/api/agents/providers')
+    ]);
+    const agents = await aRes.json();
+    const providers = await pRes.json();
+    const assigns = await apRes.json().catch(() => []);
+    wsState.allAgents = Array.isArray(agents) ? agents : [];
+    wsState.providers = Array.isArray(providers) ? providers : [];
+    const assignMap = {};
+    if (Array.isArray(assigns)) {
+      assigns.forEach(item => { if (item && item.agent_id) assignMap[item.agent_id] = item; });
+    } else if (assigns && typeof assigns === 'object') {
+      const src = assigns.assignments || assigns;
+      Object.assign(assignMap, src);
     }
-    list.innerHTML = agents.map(a => `
-      <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-semibold text-fg">${escapeHtml(a.name)}</span>
-          <span class="badge badge-primary text-[10px]">${escapeHtml(a.live_status?.status || 'idle')}</span>
-        </div>
-        <p class="text-[11px] text-fg-muted mt-0.5">${escapeHtml(a.role)} · ${escapeHtml(a.live_status?.detail || '')}</p>
-      </div>
-    `).join('');
-  } catch {
-    list.innerHTML = '<div class="text-error">Unable to load project agents</div>';
+    wsState.agentProviders = assignMap;
+
+    const optionsHtml = wsState.allAgents.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.role)})</option>`).join('');
+    const setInv = document.getElementById('setInviteAgentSelect');
+    if (setInv) setInv.innerHTML = optionsHtml;
+    const coderSel = document.getElementById('coderAgentSelect');
+    if (coderSel && wsState.allAgents.length) {
+      coderSel.innerHTML = wsState.allAgents
+        .filter(a => Number(a.enabled) === 1)
+        .map(a => {
+          const hasProv = Boolean(wsState.agentProviders[a.id]?.provider_id);
+          return `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.role)})${hasProv ? '' : ' [No Provider]'}</option>`;
+        }).join('');
+      if (wsState.allAgents.some(a => a.id === 'forge' && Number(a.enabled) === 1)) {
+        coderSel.value = 'forge';
+      }
+    }
+
+    const defProv = document.getElementById('setDefaultProvider');
+    if (defProv) {
+      defProv.innerHTML = '<option value="">Use Agent Assignment / Global Default</option>' +
+        wsState.providers.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || p.id)}</option>`).join('');
+    }
+  } catch {}
+}
+
+async function refreshAllWorkspace() {
+  await Promise.all([
+    fetchWorkspaceOverview(),
+    fetchCliConversation(),
+    fetchTerminalHistory(),
+    fetchWorkspaceDiskFiles(),
+    fetchAgentFileChanges(),
+    fetchWorkspaceEvents(),
+    fetchGitInfo()
+  ]);
+  if (wsState.activeTab === 'settings') {
+    await Promise.all([fetchProjectSettings(), fetchProjEnvVars()]);
   }
 }
 
-async function inviteSelectedAgent() {
-  const agentId = document.getElementById('inviteAgentSelect').value;
+// ============================================================
+// 1. Overview & Tasks
+// ============================================================
+async function fetchWorkspaceOverview() {
+  try {
+    const res = await fetch(`/api/workspace/overview?project=${encodeURIComponent(wsState.project)}`);
+    const data = await res.json();
+    if (!res.ok) return;
+    wsState.overview = data;
+
+    const proj = data.project || {};
+    const ws = data.workspace || {};
+    const counts = data.tasks?.counts || { total: 0, pending: 0, running: 0, completed: 0, failed: 0 };
+    const invitedAgents = Array.isArray(data.agents) ? data.agents : [];
+
+    const stEl = document.getElementById('headerProjStatus');
+    stEl.textContent = proj.status || 'active';
+    stEl.className = `badge font-mono text-[11px] flex-shrink-0 ${proj.status === 'running' ? 'badge-warning' : proj.status === 'completed' ? 'badge-success' : 'badge-primary'}`;
+
+    document.getElementById('headerAgentStatus').textContent = `Fleet: ${invitedAgents.length}`;
+    const runningTask = (data.tasks?.items || []).find(t => t.status === 'running') || (data.tasks?.items || []).find(t => t.status === 'pending');
+    document.getElementById('headerCurrentTask').textContent = runningTask ? `Task: ${runningTask.task}` : 'Task: None';
+
+    document.getElementById('ovProjectName').textContent = proj.name || wsState.project;
+    document.getElementById('ovProjectDesc').textContent = proj.description || 'No project description configured yet.';
+    document.getElementById('ovWorkspacePath').textContent = ws.workspace_path || `workspaces/${wsState.project}`;
+    document.getElementById('ovFileCount').textContent = `${data.file_count ?? 0} files`;
+
+    const pct = counts.total > 0 ? Math.round((counts.completed / counts.total) * 100) : 0;
+    document.getElementById('ovTaskSummaryText').textContent = `${counts.completed} / ${counts.total} tasks completed`;
+    document.getElementById('ovProgressPct').textContent = `${pct}%`;
+    document.getElementById('ovProgressBar').style.width = `${pct}%`;
+    document.getElementById('ovTaskBreakdown').innerHTML = `
+      <span>Pending: ${counts.pending}</span>
+      <span>· Running: ${counts.running}</span>
+      <span>· Completed: ${counts.completed}</span>
+      <span>· Failed: ${counts.failed}</span>
+    `;
+
+    const lastCmd = data.last_terminal;
+    const ltEl = document.getElementById('ovLastTerminal');
+    if (lastCmd) {
+      ltEl.textContent = `[${lastCmd.status}] (${lastCmd.actor}) $ ${lastCmd.command}` + (lastCmd.exit_code !== null && lastCmd.exit_code !== undefined ? ` · exit ${lastCmd.exit_code}` : '');
+    } else {
+      ltEl.textContent = 'No terminal commands executed in this project yet.';
+    }
+
+    const tasksList = document.getElementById('ovTasksList');
+    const items = (data.tasks?.items || []).filter(t => !(t.task || '').startsWith('Project initialized:'));
+    if (!items.length) {
+      tasksList.innerHTML = '<div class="text-fg-subtle py-2">No tasks yet for this project.</div>';
+    } else {
+      tasksList.innerHTML = items.map(t => {
+        const bCls = t.status === 'completed' ? 'badge-success' : t.status === 'running' ? 'badge-primary' : t.status === 'failed' ? 'badge-error' : 'badge-neutral';
+        return `
+          <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-fg break-words">#${Number(t.id)} · ${escapeHtml(t.task)}</div>
+              <div class="text-[10px] font-mono text-fg-subtle mt-0.5">${escapeHtml(t.created || '')}</div>
+            </div>
+            <span class="badge ${bCls} text-[10px] flex-shrink-0">${escapeHtml(t.status)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const evs = Array.isArray(data.recent_events) ? data.recent_events : [];
+    const recEl = document.getElementById('ovRecentActivity');
+    recEl.innerHTML = evs.length
+      ? evs.slice(0, 8).map(ev => `
+          <div class="p-2 rounded-lg bg-bg border border-border">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-primary">${escapeHtml(ev.agent_id)} · ${escapeHtml(ev.event_type)}</span>
+              <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(ev.created || '')}</span>
+            </div>
+            <div class="text-fg-muted mt-0.5 truncate">${escapeHtml(summarizePayload(ev.payload))}</div>
+          </div>
+        `).join('')
+      : '<div class="text-fg-subtle">No activity recorded yet.</div>';
+
+    updatePreviewHeaderAndPanel(ws);
+    renderSettingsAgents();
+    const coderProjBadge = document.getElementById('coderProjectBadge');
+    if (coderProjBadge) coderProjBadge.textContent = `Project: ${wsState.project}`;
+    refreshCoderResults();
+  } catch {}
+}
+
+async function createOverviewTask(e) {
+  e.preventDefault();
+  const inp = document.getElementById('ovNewTaskInput');
+  const task = inp.value.trim();
+  if (!task) return;
+  try {
+    const res = await fetch('/api/task', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: wsState.project, task })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to add task');
+    inp.value = '';
+    await fetchWorkspaceOverview();
+    window.AI_TEAM.showToast('Task created', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function inviteAgentFromSelect(selectId) {
+  const agentId = document.getElementById(selectId)?.value;
   if (!agentId) return;
   try {
     const res = await fetch('/api/live-workspace/agents/invite', {
@@ -214,63 +2069,706 @@ async function inviteSelectedAgent() {
       body: JSON.stringify({ project: wsState.project, agent_id: agentId })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Invite failed');
-    await fetchWorkspaceAgents();
-    window.AI_TEAM.showToast(data.message || 'Agent invited', 'success');
+    if (!res.ok) throw new Error(data.error || 'Failed to invite agent');
+    await fetchWorkspaceOverview();
+    window.AI_TEAM.showToast(`Invited ${agentId} to ${wsState.project}`, 'success');
   } catch (err) {
     window.AI_TEAM.showToast(err.message, 'error');
   }
 }
 
-async function fetchWorkspaceFiles() {
-  const tree = document.getElementById('fileTree');
+// ============================================================
+// 2. Conversational CLI Agent Chat
+// ============================================================
+async function loadCliAgentsStatus(forceRefresh = false) {
   try {
-    const [changesRes, libRes] = await Promise.all([
-      fetch(`/api/live-workspace/files?project=${encodeURIComponent(wsState.project)}`),
-      fetch(`/api/library?project=${encodeURIComponent(wsState.project)}`)
-    ]);
-    const changesData = await changesRes.json();
-    const libData = await libRes.json();
+    const res = await fetch(`/api/cli-agents/status?refresh=${forceRefresh ? '1' : '0'}`);
+    const data = await res.json();
+    wsState.cliAgents = Array.isArray(data.agents) ? data.agents : [];
 
-    wsState.fileChanges = changesData.changes || [];
-    wsState.uploads = Array.isArray(libData) ? libData : [];
-
-    if (!wsState.fileChanges.length && !wsState.uploads.length) {
-      tree.innerHTML = '<div class="py-4 text-center text-fg-subtle font-sans">No recorded file changes or uploads yet.</div>';
-      return;
+    const sel = document.getElementById('cliAgentSelect');
+    if (sel && wsState.cliAgents.length) {
+      const current = wsState.selectedCliAgent;
+      sel.innerHTML = wsState.cliAgents.map(a => {
+        const tag = a.available ? 'Ready' : a.status_label;
+        return `<option value="${escapeHtml(a.key)}">${escapeHtml(a.name)} · ${escapeHtml(tag)}</option>`;
+      }).join('');
+      if (wsState.cliAgents.some(a => a.key === current)) {
+        sel.value = current;
+      } else {
+        const firstReady = wsState.cliAgents.find(a => a.available) || wsState.cliAgents[0];
+        wsState.selectedCliAgent = firstReady.key;
+        sel.value = firstReady.key;
+      }
     }
+    updateCliAgentStatusBanner();
+    renderOverviewCliCards();
+    renderCliDiagnostics();
+  } catch {}
+}
 
-    let html = '';
-    wsState.fileChanges.forEach((fc, idx) => {
-      html += `
-        <button type="button" onclick="viewFileChange(${idx})" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-bg-tertiary border border-border hover:border-primary-border flex items-center justify-between gap-2">
-          <span class="truncate text-fg">${escapeHtml(fc.file_path)}</span>
-          <span class="badge badge-primary text-[10px]">${escapeHtml(fc.change_type)}</span>
-        </button>
-      `;
-    });
-    wsState.uploads.forEach(up => {
-      html += `
-        <div class="px-2.5 py-1.5 rounded-lg bg-bg border border-border flex items-center justify-between gap-2">
-          <span class="truncate text-fg-muted">${escapeHtml(up.name)}</span>
-          <span class="text-[10px] text-fg-subtle">${up.size}B</span>
+function getSelectedCliAgentInfo() {
+  return wsState.cliAgents.find(a => a.key === wsState.selectedCliAgent) || null;
+}
+
+function updateCliAgentStatusBanner() {
+  const info = getSelectedCliAgentInfo();
+  const badge = document.getElementById('cliAgentStatusBadge');
+  const notice = document.getElementById('cliAgentNotice');
+  const noticeText = document.getElementById('cliAgentNoticeText');
+  const nameLbl = document.getElementById('cliAgentNameLabel');
+  const dotEl = document.getElementById('cliAgentDot');
+  const input = document.getElementById('cliChatInput');
+
+  if (!info) {
+    if (nameLbl) nameLbl.textContent = wsState.selectedCliAgent || 'Claude';
+    if (dotEl) dotEl.className = 'w-2 h-2 rounded-full bg-fg-subtle flex-shrink-0';
+    badge.textContent = 'Checking...';
+    badge.className = 'badge badge-neutral font-mono text-[10px] flex-shrink-0';
+    notice.classList.add('hidden');
+    return;
+  }
+
+  if (nameLbl) nameLbl.textContent = info.short_name || info.name;
+  if (dotEl) {
+    dotEl.className = `w-2 h-2 rounded-full flex-shrink-0 ${info.available ? 'bg-success' : info.status === 'needs_auth' ? 'bg-warning' : 'bg-error'}`;
+  }
+
+  badge.textContent = info.status_label;
+  badge.className = `badge font-mono text-[10px] flex-shrink-0 ${info.available ? 'badge-success' : info.status === 'needs_auth' ? 'badge-warning' : 'badge-error'}`;
+
+  input.placeholder = info.available
+    ? `Message ${info.short_name}...`
+    : `${info.short_name} is ${info.status_label.toLowerCase()}`;
+
+  if (!info.available) {
+    if (noticeText) noticeText.textContent = `${info.name}: ${info.status_detail}`;
+    notice.classList.remove('hidden');
+  } else {
+    notice.classList.add('hidden');
+  }
+  renderCliAgentModalList();
+}
+
+function openCliAgentModal() {
+  renderCliAgentModalList();
+  document.getElementById('cliAgentModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeCliAgentModal() {
+  document.getElementById('cliAgentModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function renderCliAgentModalList() {
+  const listEl = document.getElementById('cliAgentModalList');
+  if (!listEl) return;
+  if (!wsState.cliAgents.length) {
+    listEl.innerHTML = '<div class="text-xs text-fg-muted py-4 text-center">Probing installed CLI agents...</div>';
+    return;
+  }
+  listEl.innerHTML = wsState.cliAgents.map(a => {
+    const active = a.key === wsState.selectedCliAgent;
+    const badgeCls = a.available ? 'badge-success' : a.status === 'needs_auth' ? 'badge-warning' : 'badge-error';
+    const dotCls = a.available ? 'bg-success' : a.status === 'needs_auth' ? 'bg-warning' : 'bg-error';
+    return `
+      <button type="button" data-cli-agent="${escapeHtml(a.key)}" class="cli-agent-option w-full text-left p-3 rounded-xl border ${active ? 'bg-primary-subtle border-primary-border' : 'bg-bg-tertiary border-border'} hover:border-primary-border transition-colors space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full ${dotCls} flex-shrink-0"></span>
+            <span class="font-semibold text-sm text-fg truncate">${escapeHtml(a.name)}</span>
+          </div>
+          <span class="badge ${badgeCls} text-[10px] flex-shrink-0">${escapeHtml(a.status_label)}</span>
         </div>
-      `;
+        <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-fg-muted pl-4">
+          <span class="truncate">${escapeHtml(a.version || a.status_detail)}</span>
+          ${active ? '<span class="text-primary font-semibold flex-shrink-0">Active</span>' : ''}
+        </div>
+      </button>
+    `;
+  }).join('');
+  listEl.querySelectorAll('.cli-agent-option').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.cliAgent;
+      closeCliAgentModal();
+      if (key && key !== wsState.selectedCliAgent) {
+        document.getElementById('cliAgentSelect').value = key;
+        await onCliAgentChange();
+      }
     });
-    tree.innerHTML = html;
-  } catch {
-    tree.innerHTML = '<div class="text-error">Unable to load files</div>';
+  });
+}
+
+function openCliSessionsModal() {
+  renderCliSessionDrawerList();
+  document.getElementById('cliSessionsModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeCliSessionsModal() {
+  document.getElementById('cliSessionsModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function renderCliSessionDrawerList() {
+  const listEl = document.getElementById('cliSessionList');
+  if (!listEl) return;
+  if (!wsState.cliConversations.length) {
+    listEl.innerHTML = '<div class="py-6 text-center text-xs text-fg-muted">No saved sessions yet for this agent &amp; project. Send a message to begin.</div>';
+    return;
+  }
+  listEl.innerHTML = wsState.cliConversations.map(cv => {
+    const active = cv.id === wsState.activeCliConvId;
+    return `
+      <button type="button" data-cli-conv="${escapeHtml(cv.id)}" class="cli-conv-option w-full text-left px-3 py-2.5 rounded-xl border ${active ? 'bg-primary-subtle border-primary-border' : 'bg-bg-tertiary border-border'} hover:border-primary-border flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold text-fg truncate">${escapeHtml(cv.title || 'Conversation')}</div>
+          <div class="text-[10px] font-mono text-fg-muted truncate mt-0.5">${escapeHtml(cv.updated || cv.created || '')}</div>
+        </div>
+        ${active ? '<span class="badge badge-primary text-[10px] flex-shrink-0">Active</span>' : ''}
+      </button>
+    `;
+  }).join('');
+  listEl.querySelectorAll('.cli-conv-option').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const cid = btn.dataset.cliConv;
+      closeCliSessionsModal();
+      if (cid) {
+        document.getElementById('cliConvSelect').value = cid;
+        await onCliConversationChange();
+      }
+    });
+  });
+}
+
+function useStarterPrompt(text) {
+  const inp = document.getElementById('cliChatInput');
+  if (!inp) return;
+  inp.value = text;
+  inp.style.height = 'auto';
+  inp.style.height = `${Math.min(120, Math.max(36, inp.scrollHeight))}px`;
+  inp.focus();
+}
+
+function renderOverviewCliCards() {
+  const box = document.getElementById('ovCliSummaryGrid');
+  if (!box) return;
+  if (!wsState.cliAgents.length) {
+    box.innerHTML = '<div class="col-span-full text-fg-subtle">No CLI agents probed yet.</div>';
+    return;
+  }
+  box.innerHTML = wsState.cliAgents.map(a => {
+    const cls = a.available ? 'badge-success' : a.status === 'needs_auth' ? 'badge-warning' : 'badge-error';
+    return `
+      <button type="button" onclick="openCliAgentInChat('${escapeHtml(a.key)}')" class="p-2.5 rounded-lg bg-bg-tertiary border border-border hover:border-primary-border text-left space-y-1">
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-semibold text-fg truncate">${escapeHtml(a.short_name)}</span>
+          <span class="badge ${cls} text-[9px]">${escapeHtml(a.status_label)}</span>
+        </div>
+        <div class="text-[10px] font-mono text-fg-muted truncate">${escapeHtml(a.version || a.status_detail)}</div>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderCliDiagnostics() {
+  const grid = document.getElementById('setCliDiagnosticsGrid');
+  if (!grid) return;
+  if (!wsState.cliAgents.length) {
+    grid.innerHTML = '<div class="text-fg-subtle">No CLI diagnostics available.</div>';
+    return;
+  }
+  grid.innerHTML = wsState.cliAgents.map(a => {
+    const cls = a.available ? 'badge-success' : a.status === 'needs_auth' ? 'badge-warning' : 'badge-error';
+    return `
+      <div class="p-3 rounded-lg bg-bg-tertiary border border-border space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-fg">${escapeHtml(a.name)}</span>
+          <span class="badge ${cls} text-[10px]">${escapeHtml(a.status_label)}</span>
+        </div>
+        <div class="font-mono text-[11px] text-fg-muted truncate">${escapeHtml(a.version || 'No version')}</div>
+        <div class="text-[11px] text-fg-subtle break-words">${escapeHtml(a.status_detail)}</div>
+        <div class="text-[10px] font-mono text-fg-subtle">${escapeHtml(a.session_mode)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openCliAgentInChat(agentKey) {
+  closeCliStream();
+  wsState.activeCliRunId = null;
+  setCliRunningUI(false);
+  wsState.selectedCliAgent = agentKey;
+  document.getElementById('cliAgentSelect').value = agentKey;
+  wsState.activeCliConvId = '';
+  updateCliAgentStatusBanner();
+  fetchCliConversation();
+  switchWorkspaceTab('chat');
+}
+
+async function onCliAgentChange() {
+  closeCliStream();
+  wsState.selectedCliAgent = document.getElementById('cliAgentSelect').value;
+  wsState.activeCliConvId = '';
+  wsState.activeCliRunId = null;
+  updateCliAgentStatusBanner();
+  await fetchCliConversation();
+}
+
+async function onCliConversationChange() {
+  closeCliStream();
+  wsState.activeCliConvId = document.getElementById('cliConvSelect').value;
+  await fetchCliConversation();
+}
+
+async function startNewCliConversation() {
+  closeCliStream();
+  try {
+    const res = await fetch('/api/workspace/cli-chat/conversations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project: wsState.project,
+        agent: wsState.selectedCliAgent,
+        title: 'New Conversation'
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to create conversation');
+    wsState.activeCliConvId = data.conversation.id;
+    await fetchCliConversation();
+    document.getElementById('cliChatInput').focus();
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
   }
 }
 
-function viewFileChange(idx) {
-  const fc = wsState.fileChanges[idx];
-  if (!fc) return;
-  document.getElementById('activeFileLabel').textContent = fc.file_path;
-  document.getElementById('activeFileChangeType').textContent = fc.change_type || 'modified';
-  document.getElementById('codeViewer').textContent = fc.content_after || fc.diff || '(empty content)';
-  switchCenterTab('code');
-  switchMobilePane('center');
+async function fetchCliConversation() {
+  try {
+    const params = new URLSearchParams({
+      project: wsState.project,
+      agent: wsState.selectedCliAgent
+    });
+    if (wsState.activeCliConvId) params.set('conversation_id', wsState.activeCliConvId);
+    const res = await fetch(`/api/workspace/cli-chat?${params.toString()}`);
+    const data = await res.json();
+    if (!res.ok) return;
+
+    wsState.cliConversations = Array.isArray(data.conversations) ? data.conversations : [];
+    wsState.activeCliConvId = data.active_conversation?.id || '';
+    wsState.cliMessages = Array.isArray(data.messages) ? data.messages : [];
+
+    const convSel = document.getElementById('cliConvSelect');
+    if (wsState.cliConversations.length) {
+      convSel.innerHTML = wsState.cliConversations.map(cv => {
+        const label = cv.title || 'Conversation';
+        return `<option value="${escapeHtml(cv.id)}">${escapeHtml(label)}</option>`;
+      }).join('');
+      convSel.value = wsState.activeCliConvId;
+    } else {
+      convSel.innerHTML = '<option value="">New Conversation (send first message)</option>';
+    }
+
+    document.getElementById('cliClearChatBtn').disabled = !wsState.activeCliConvId;
+    const sessClearBtn = document.getElementById('cliSessionClearBtn');
+    if (sessClearBtn) sessClearBtn.disabled = !wsState.activeCliConvId;
+    const countBadge = document.getElementById('cliConvCountBadge');
+    if (countBadge) countBadge.textContent = String(wsState.cliConversations.length);
+    const info = getSelectedCliAgentInfo();
+    const sid = data.active_conversation?.cli_session_id;
+    document.getElementById('cliSessionMeta').textContent = sid
+      ? `Resumable session · ${sid.slice(0, 10)}`
+      : `${info?.session_mode || 'Project history'} · ${wsState.project}`;
+    renderCliSessionDrawerList();
+
+    const activeRun = data.active_run;
+    if (activeRun && activeRun.status === 'running') {
+      wsState.activeCliRunId = activeRun.id;
+      setCliRunningUI(true, `${info?.short_name || wsState.selectedCliAgent} working in ${wsState.project}...`);
+      subscribeCliRunStream(activeRun.id);
+    } else {
+      wsState.activeCliRunId = null;
+      setCliRunningUI(false);
+    }
+    renderCliChatMessages();
+  } catch {}
+}
+
+function setCliRunningUI(isRunning, workingLabel = '') {
+  document.getElementById('cliWorkingBar').classList.toggle('hidden', !isRunning);
+  if (workingLabel) document.getElementById('cliWorkingText').textContent = workingLabel;
+  document.getElementById('cliChatSendBtn').classList.toggle('hidden', isRunning);
+  document.getElementById('cliChatStopBtn').classList.toggle('hidden', !isRunning);
+  document.getElementById('mnavChatDot')?.classList.toggle('hidden', !isRunning);
+}
+
+function formatChatRichText(raw) {
+  const txt = String(raw || '');
+  // Split fenced ```code``` blocks cleanly without exposing HTML injection
+  const parts = txt.split(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g);
+  if (parts.length === 1) {
+    return escapeHtml(txt).replace(/\n/g, '<br>');
+  }
+  let out = '';
+  for (let i = 0; i < parts.length; i += 3) {
+    if (parts[i]) out += escapeHtml(parts[i]).replace(/\n/g, '<br>');
+    if (i + 2 < parts.length) {
+      out += `<pre><code>${escapeHtml(parts[i + 2])}</code></pre>`;
+    }
+  }
+  return out;
+}
+
+function renderCliChatMessages() {
+  const container = document.getElementById('cliChatMessages');
+  const info = getSelectedCliAgentInfo();
+  const agentName = info?.short_name || info?.name || wsState.selectedCliAgent;
+
+  if (!wsState.cliMessages.length) {
+    container.innerHTML = `
+      <div class="h-full flex flex-col items-center justify-center px-3 py-6">
+        <div class="max-w-md w-full text-center space-y-4">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-primary-subtle border border-primary-border flex items-center justify-center text-primary">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div class="space-y-1">
+            <p class="text-base font-display font-semibold text-fg">Ask ${escapeHtml(agentName)}</p>
+            <p class="text-xs text-fg-muted">Scoped to <span class="font-mono text-fg">${escapeHtml(wsState.project)}</span>. Inspect files, write code, or run checks.</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button type="button" class="btn btn-secondary btn-sm text-xs" onclick="useStarterPrompt('Inspect the files in this project and summarize the architecture.')">Summarize project</button>
+            <button type="button" class="btn btn-secondary btn-sm text-xs" onclick="useStarterPrompt('Review the current project code for bugs or missing edge cases.')">Find bugs</button>
+            <button type="button" class="btn btn-secondary btn-sm text-xs" onclick="useStarterPrompt('Write unit tests for the main module in this project.')">Write tests</button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = wsState.cliMessages.map(m => {
+    const isUser = m.role === 'user';
+    if (isUser) {
+      return `
+        <div class="flex justify-end">
+          <div class="max-w-[84%] sm:max-w-[74%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-primary-subtle border border-primary-border/60">
+            <div class="text-sm text-fg whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(m.content)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    const isRunning = m.status === 'running';
+    const isFailed = m.status === 'failed';
+    const tools = Array.isArray(m.tool_summary) ? m.tool_summary : [];
+    const bodyHtml = m.content
+      ? `<div class="ws-chat-prose text-sm text-fg break-words leading-relaxed">${formatChatRichText(m.content)}${isRunning ? '<span class="inline-block w-1.5 h-3.5 bg-primary ml-1 animate-pulse"></span>' : ''}</div>`
+      : (isRunning
+        ? '<div class="flex items-center gap-2 text-xs text-fg-muted"><span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span><span>Thinking...</span></div>'
+        : '<div class="text-xs text-fg-muted">(Empty response)</div>');
+
+    const toolsHtml = tools.length ? `
+      <details class="mt-2.5 pt-2 border-t border-border/60 text-[11px]">
+        <summary class="cursor-pointer font-mono text-fg-subtle hover:text-fg select-none">${tools.length} tool action${tools.length === 1 ? '' : 's'}</summary>
+        <ul class="mt-1.5 space-y-1 font-mono text-fg-muted">
+          ${tools.map(t => `<li class="truncate">• ${escapeHtml(t.summary || '')}</li>`).join('')}
+        </ul>
+      </details>
+    ` : '';
+
+    const errHtml = (isFailed && m.error && !m.content.includes(m.error)) ? `
+      <div class="mt-2 p-2 rounded-lg bg-error-subtle border border-error/40 text-xs text-error">${escapeHtml(m.error)}</div>
+    ` : '';
+
+    return `
+      <div class="flex justify-start">
+        <div class="max-w-[96%] sm:max-w-[84%] w-full sm:w-auto rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-bg-elevated border ${isFailed ? 'border-error/40' : 'border-border/70'}">
+          <div class="flex items-center justify-between gap-2 mb-1 text-[11px]">
+            <span class="font-semibold text-primary">${escapeHtml(agentName)}</span>
+            ${isRunning || isFailed ? `<span class="font-mono text-[10px] ${isFailed ? 'text-error' : 'text-primary'}">${escapeHtml(m.status)}</span>` : ''}
+          </div>
+          ${bodyHtml}
+          ${toolsHtml}
+          ${errHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.scrollTop = container.scrollHeight;
+}
+
+async function sendCliChatMessage(e) {
+  e.preventDefault();
+  if (wsState.activeCliRunId) return;
+
+  const inp = document.getElementById('cliChatInput');
+  const message = inp.value.trim();
+  if (!message) return;
+
+  const info = getSelectedCliAgentInfo();
+  if (info && !info.available) {
+    window.AI_TEAM.showToast(`${info.name} unavailable: ${info.status_detail}`, 'warning');
+    return;
+  }
+
+  inp.value = '';
+  inp.style.height = '36px';
+
+  // Optimistic local display while backend persists & starts real subprocess
+  const tempUser = { id: `tmp-u-${Date.now()}`, role: 'user', content: message, status: 'completed', created: '' };
+  const tempAsst = { id: `tmp-a-${Date.now()}`, role: 'assistant', content: '', status: 'running', tool_summary: [] };
+  wsState.cliMessages.push(tempUser, tempAsst);
+  setCliRunningUI(true, `${info?.short_name || wsState.selectedCliAgent} starting in ${wsState.project}...`);
+  renderCliChatMessages();
+
+  try {
+    const res = await fetch('/api/workspace/cli-chat/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project: wsState.project,
+        agent: wsState.selectedCliAgent,
+        message,
+        conversation_id: wsState.activeCliConvId
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to start agent turn');
+
+    wsState.activeCliConvId = data.conversation_id;
+    wsState.activeCliRunId = data.run_id;
+    tempAsst.id = data.assistant_message_id;
+    subscribeCliRunStream(data.run_id);
+  } catch (err) {
+    tempAsst.status = 'failed';
+    tempAsst.content = `Unable to run ${info?.name || wsState.selectedCliAgent}: ${err.message}`;
+    tempAsst.error = err.message;
+    setCliRunningUI(false);
+    renderCliChatMessages();
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function closeCliStream() {
+  if (wsState.cliStreamSource) {
+    wsState.cliStreamSource.close();
+    wsState.cliStreamSource = null;
+  }
+  if (wsState.cliPollTimer) {
+    clearInterval(wsState.cliPollTimer);
+    wsState.cliPollTimer = null;
+  }
+}
+
+function subscribeCliRunStream(runId) {
+  closeCliStream();
+  const targetMsg = () => wsState.cliMessages.find(m => m.id === wsState.cliMessages[wsState.cliMessages.length - 1]?.id && m.role === 'assistant');
+
+  const finalizeRun = async () => {
+    closeCliStream();
+    wsState.activeCliRunId = null;
+    setCliRunningUI(false);
+    await Promise.all([
+      fetchCliConversation(),
+      fetchWorkspaceDiskFiles(),
+      fetchAgentFileChanges(),
+      fetchWorkspaceOverview(),
+      fetchWorkspaceEvents()
+    ]);
+  };
+
+  if (typeof EventSource !== 'undefined') {
+    const src = new EventSource(`/api/workspace/cli-chat/stream?project=${encodeURIComponent(wsState.project)}&run_id=${runId}`);
+    wsState.cliStreamSource = src;
+
+    src.addEventListener('chunk', (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        const m = targetMsg();
+        if (m && typeof d.content === 'string') {
+          m.content = d.content;
+          renderCliChatMessages();
+        }
+      } catch {}
+    });
+
+    src.addEventListener('tool', (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        const m = targetMsg();
+        if (m && d.tool) {
+          m.tool_summary = Array.isArray(m.tool_summary) ? m.tool_summary : [];
+          m.tool_summary.push(d.tool);
+          document.getElementById('cliWorkingText').textContent = d.tool.summary || 'Executing tool...';
+          renderCliChatMessages();
+        }
+      } catch {}
+    });
+
+    src.addEventListener('done', async (ev) => {
+      try {
+        const d = JSON.parse(ev.data);
+        if (Array.isArray(d.files_changed) && d.files_changed.length) {
+          window.AI_TEAM.showToast(`Updated ${d.files_changed.length} file(s) in workspace`, 'success');
+        }
+      } catch {}
+      await finalizeRun();
+    });
+
+    src.addEventListener('error', async (ev) => {
+      if (ev.data) {
+        try {
+          const d = JSON.parse(ev.data);
+          if (d.error) window.AI_TEAM.showToast(d.error, 'error');
+        } catch {}
+        await finalizeRun();
+        return;
+      }
+      // Network hiccup: fall back cleanly to run status poll
+      src.close();
+      wsState.cliStreamSource = null;
+      startCliRunPollFallback(runId, finalizeRun);
+    });
+  } else {
+    startCliRunPollFallback(runId, finalizeRun);
+  }
+}
+
+function startCliRunPollFallback(runId, finalizeFn) {
+  if (wsState.cliPollTimer) clearInterval(wsState.cliPollTimer);
+  wsState.cliPollTimer = setInterval(async () => {
+    try {
+      const res = await fetch(`/api/workspace/cli-chat/run/${runId}?project=${encodeURIComponent(wsState.project)}`);
+      const data = await res.json();
+      const run = data.run;
+      if (!run) return;
+      const last = wsState.cliMessages[wsState.cliMessages.length - 1];
+      if (last && last.role === 'assistant') {
+        if (run.streamed_text) last.content = run.streamed_text;
+        if (Array.isArray(run.tool_events)) last.tool_summary = run.tool_events;
+        renderCliChatMessages();
+      }
+      if (run.status !== 'running') {
+        await finalizeFn();
+      }
+    } catch {}
+  }, 1000);
+}
+
+async function stopActiveCliRun() {
+  if (!wsState.activeCliRunId) return;
+  try {
+    const res = await fetch(`/api/workspace/cli-chat/run/${wsState.activeCliRunId}/stop?project=${encodeURIComponent(wsState.project)}`, { method: 'POST' });
+    if (!res.ok) throw new Error('Failed to stop agent');
+    window.AI_TEAM.showToast('Stopped agent execution', 'info');
+    closeCliStream();
+    wsState.activeCliRunId = null;
+    setCliRunningUI(false);
+    await fetchCliConversation();
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function openClearChatModal() {
+  if (!wsState.activeCliConvId) return;
+  const conv = wsState.cliConversations.find(c => c.id === wsState.activeCliConvId);
+  document.getElementById('cliClearChatLabel').textContent = conv?.title || 'this conversation';
+  document.getElementById('cliClearChatProj').textContent = wsState.project;
+  document.getElementById('cliClearChatModal').classList.add('open');
+}
+
+function closeClearChatModal() {
+  document.getElementById('cliClearChatModal').classList.remove('open');
+}
+
+async function confirmClearCliConversation() {
+  if (!wsState.activeCliConvId) return;
+  try {
+    const res = await fetch(`/api/workspace/cli-chat/conversations/${encodeURIComponent(wsState.activeCliConvId)}?project=${encodeURIComponent(wsState.project)}&confirm=true`, {
+      method: 'DELETE'
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to clear conversation');
+    closeClearChatModal();
+    wsState.activeCliConvId = '';
+    await fetchCliConversation();
+    window.AI_TEAM.showToast('Conversation cleared', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+// Interactive PTY Terminal & File Explorer/Editor/Diff/Workbench are loaded from static/js/playground-*.js
+
+function openNewFileModal() {
+  document.getElementById('wsNewPathKind').value = 'file';
+  document.getElementById('wsNewFileTitle').textContent = 'Create Workspace File';
+  document.getElementById('wsNewPathInput').value = wsState.currentDiskPath ? `${wsState.currentDiskPath}/` : '';
+  document.getElementById('wsNewFileModal').classList.add('open');
+  document.getElementById('wsNewPathInput').focus();
+}
+
+function openNewFolderModal() {
+  document.getElementById('wsNewPathKind').value = 'dir';
+  document.getElementById('wsNewFileTitle').textContent = 'Create Workspace Folder';
+  document.getElementById('wsNewPathInput').value = wsState.currentDiskPath ? `${wsState.currentDiskPath}/` : '';
+  document.getElementById('wsNewFileModal').classList.add('open');
+  document.getElementById('wsNewPathInput').focus();
+}
+
+function closeNewPathModal() {
+  document.getElementById('wsNewFileModal').classList.remove('open');
+}
+
+async function createWorkspacePath(e) {
+  e.preventDefault();
+  const kind = document.getElementById('wsNewPathKind').value;
+  const path = document.getElementById('wsNewPathInput').value.trim();
+  if (!path) return;
+  try {
+    const res = await fetch(kind === 'dir' ? '/api/workspace/mkdir' : '/api/workspace/file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(kind === 'dir' ? { project: wsState.project, path } : { project: wsState.project, path, content: '', actor: 'user' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to create');
+    closeNewPathModal();
+    await fetchWorkspaceDiskFiles();
+    if (kind === 'file') await openWorkspaceFile(data.path || path);
+    window.AI_TEAM.showToast(`Created ${path}`, 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function openDeleteFileModal() {
+  if (!wsState.openFilePath) return;
+  document.getElementById('wsDeleteFileLabel').textContent = wsState.openFilePath;
+  document.getElementById('wsDeleteFileModal').classList.add('open');
+}
+
+function closeDeleteFileModal() {
+  document.getElementById('wsDeleteFileModal').classList.remove('open');
+}
+
+async function confirmDeleteEditorFile() {
+  if (!wsState.openFilePath) return;
+  const deletedPath = wsState.openFilePath;
+  try {
+    const res = await fetch(`/api/workspace/file?project=${encodeURIComponent(wsState.project)}&path=${encodeURIComponent(deletedPath)}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Delete failed');
+    closeDeleteFileModal();
+    window.AI_TEAM_PG?.closeTab(deletedPath, true);
+    await Promise.all([fetchWorkspaceDiskFiles(), fetchAgentFileChanges(), fetchWorkspaceOverview()]);
+    window.AI_TEAM.showToast('File deleted', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
 }
 
 async function uploadWorkspaceFiles(files) {
@@ -280,107 +2778,117 @@ async function uploadWorkspaceFiles(files) {
   Array.from(files).forEach(f => fd.append('files', f));
   try {
     const res = await fetch('/api/upload', { method: 'POST', body: fd });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Upload failed');
-    await fetchWorkspaceFiles();
-    window.AI_TEAM.showToast('Files uploaded to project library', 'success');
+    await Promise.all([fetchWorkspaceOverview(), fetchWorkspaceEvents()]);
+    window.AI_TEAM.showToast('Uploaded to project library', 'success');
   } catch (err) {
     window.AI_TEAM.showToast(err.message, 'error');
+  } finally {
+    const inp = document.getElementById('wsFileUploadInput');
+    if (inp) inp.value = '';
   }
 }
 
-async function fetchWorkspaceEvents() {
-  const el = document.getElementById('workspaceActivityStream');
-  try {
-    const res = await fetch(`/api/live-workspace/events?project=${encodeURIComponent(wsState.project)}&limit=50`);
-    const data = await res.json();
-    const events = data.events || [];
-    if (!events.length) {
-      el.innerHTML = '<div class="py-6 text-center text-fg-subtle">No agent execution events for this project.</div>';
-      return;
-    }
-    el.innerHTML = events.map(ev => `
-      <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-semibold text-primary">${escapeHtml(ev.agent_id)} · ${escapeHtml(ev.event_type)}</span>
-          <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(ev.created || '')}</span>
-        </div>
-        <pre class="text-[11px] text-fg-muted mt-1 overflow-x-auto">${escapeHtml(JSON.stringify(ev.payload || {}))}</pre>
-      </div>
-    `).join('');
-  } catch {}
-}
-
-async function fetchExecutions() {
-  const el = document.getElementById('executionsList');
-  try {
-    const res = await fetch(`/api/live-workspace/task-executions?project=${encodeURIComponent(wsState.project)}`);
-    const data = await res.json();
-    const execs = data.executions || [];
-    if (!execs.length) {
-      el.innerHTML = '<div class="py-6 text-center text-fg-subtle">No task executions for this project.</div>';
-      return;
-    }
-    el.innerHTML = execs.map(ex => `
-      <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-fg">Execution #${ex.id} (Task #${ex.task_id})</span>
-          <span class="badge badge-primary">${escapeHtml(ex.status)}</span>
-        </div>
-        ${ex.error ? `<p class="text-error mt-1">${escapeHtml(ex.error)}</p>` : ''}
-      </div>
-    `).join('');
-  } catch {}
-}
-
-async function fetchWorkspaceConfig() {
-  try {
-    const res = await fetch(`/api/live-workspace/workspace?project=${encodeURIComponent(wsState.project)}`);
-    const cfg = await res.json();
-    wsState.workspaceConfig = cfg;
-    if (cfg.project_type) document.getElementById('previewTypeSelect').value = cfg.project_type;
-    const status = document.getElementById('previewStatusText');
-    const iframe = document.getElementById('previewIframe');
-    const placeholder = document.getElementById('previewPlaceholder');
-    if (cfg.preview_url) {
-      status.textContent = `Running: ${cfg.preview_url}`;
-      iframe.src = cfg.preview_url;
-      iframe.classList.remove('hidden');
-      placeholder.classList.add('hidden');
-    } else {
-      status.textContent = cfg.configured ? `Configured (${cfg.project_type || 'static'})` : 'Workspace not configured';
-      iframe.classList.add('hidden');
-      placeholder.classList.remove('hidden');
-    }
-  } catch {}
-}
-
-async function configureWorkspace() {
-  const workspacePath = wsState.workspaceConfig?.workspace_path || '';
-  const projectType = document.getElementById('previewTypeSelect').value;
-  try {
-    const res = await fetch(`/api/live-workspace/workspace?project=${encodeURIComponent(wsState.project)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ workspace_path: workspacePath, project_type: projectType })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Configuration failed');
-    await fetchWorkspaceConfig();
-    window.AI_TEAM.showToast('Workspace configuration saved', 'success');
-  } catch (err) {
-    window.AI_TEAM.showToast(err.message, 'error');
+// ============================================================
+// 5. Live Preview
+// ============================================================
+function updatePreviewHeaderAndPanel(ws) {
+  const running = Boolean(ws.preview_running && ws.preview_url);
+  if (typeof window.AI_TEAM_WB?.syncPreviewPane === 'function') {
+    window.AI_TEAM_WB.syncPreviewPane();
   }
+  const pill = document.getElementById('headerPreviewPill');
+  if (pill) {
+    pill.textContent = running ? `Preview :${ws.preview_port || '?'}` : 'Preview: Off';
+    pill.className = `hidden sm:inline-flex badge font-mono text-[11px] flex-shrink-0 cursor-pointer ${running ? 'badge-success' : 'badge-neutral'}`;
+  }
+  document.getElementById('mnavPreviewDot')?.classList.toggle('hidden', !running);
+
+  document.getElementById('previewPortBadge').textContent = `Port: ${ws.preview_port || '—'}`;
+  document.getElementById('previewTypeBadge').textContent = `Type: ${ws.project_type || 'static'}`;
+  document.getElementById('previewStatusText').textContent = running
+    ? `Running at ${ws.preview_url}`
+    : (ws.configured ? `Configured (${ws.project_type || 'static'}) — Stopped` : 'Not configured');
+
+  const iframe = document.getElementById('previewIframe');
+  const ph = document.getElementById('previewPlaceholder');
+  const openTab = document.getElementById('previewOpenNewTab');
+  const dockIframe = document.getElementById('dockPreviewIframe');
+  const dockEmpty = document.getElementById('dockPreviewEmpty');
+  const dockUrl = document.getElementById('dockPreviewUrl');
+
+  if (running) {
+    if (iframe.getAttribute('data-url') !== ws.preview_url) {
+      iframe.src = ws.preview_url;
+      iframe.setAttribute('data-url', ws.preview_url);
+      if (dockIframe) dockIframe.src = ws.preview_url;
+    }
+    iframe.classList.remove('hidden');
+    ph.classList.add('hidden');
+    openTab.href = ws.preview_url;
+    openTab.classList.remove('hidden');
+    if (dockIframe && dockEmpty && dockUrl) {
+      dockIframe.classList.remove('hidden');
+      dockEmpty.classList.add('hidden');
+      dockUrl.textContent = ws.preview_url;
+    }
+  } else {
+    iframe.classList.add('hidden');
+    iframe.removeAttribute('data-url');
+    iframe.removeAttribute('src');
+    ph.classList.remove('hidden');
+    openTab.classList.add('hidden');
+    if (dockIframe && dockEmpty && dockUrl) {
+      dockIframe.classList.add('hidden');
+      dockIframe.removeAttribute('src');
+      dockEmpty.classList.remove('hidden');
+      dockUrl.textContent = 'Preview: Off';
+    }
+  }
+}
+
+function setPreviewFrameSize(w, h) {
+  const iframe = document.getElementById('previewIframe');
+  iframe.style.width = w;
+  iframe.style.height = h;
+}
+
+function refreshPreviewIframe() {
+  const iframe = document.getElementById('previewIframe');
+  const dock = document.getElementById('dockPreviewIframe');
+  if (iframe?.src) iframe.src = iframe.src;
+  if (dock?.src) dock.src = dock.src;
 }
 
 async function startPreview() {
+  const errBanner = document.getElementById('previewErrorBanner');
+  errBanner.classList.add('hidden');
   try {
     const res = await fetch(`/api/live-workspace/preview/start?project=${encodeURIComponent(wsState.project)}`, { method: 'POST' });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Failed to start preview');
-    await fetchWorkspaceConfig();
-    window.AI_TEAM.showToast(`Preview running on ${data.preview_url}`, 'success');
+    await fetchWorkspaceOverview();
+    window.AI_TEAM.showToast(`Preview running at ${data.preview_url}`, 'success');
   } catch (err) {
+    errBanner.textContent = err.message;
+    errBanner.classList.remove('hidden');
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function restartPreview() {
+  const errBanner = document.getElementById('previewErrorBanner');
+  errBanner.classList.add('hidden');
+  try {
+    const res = await fetch(`/api/live-workspace/preview/restart?project=${encodeURIComponent(wsState.project)}`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Restart failed');
+    await fetchWorkspaceOverview();
+    window.AI_TEAM.showToast(`Preview restarted at ${data.preview_url}`, 'success');
+  } catch (err) {
+    errBanner.textContent = err.message;
+    errBanner.classList.remove('hidden');
     window.AI_TEAM.showToast(err.message, 'error');
   }
 }
@@ -388,47 +2896,760 @@ async function startPreview() {
 async function stopPreview() {
   try {
     const res = await fetch(`/api/live-workspace/preview/stop?project=${encodeURIComponent(wsState.project)}`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to stop preview');
-    await fetchWorkspaceConfig();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to stop preview');
+    await fetchWorkspaceOverview();
     window.AI_TEAM.showToast('Preview stopped', 'info');
   } catch (err) {
     window.AI_TEAM.showToast(err.message, 'error');
   }
 }
 
-function switchSidebarTab(tab) {
-  document.getElementById('sidebarAgentsTab').classList.toggle('hidden', tab !== 'agents');
-  document.getElementById('sidebarFilesTab').classList.toggle('hidden', tab !== 'files');
-  document.getElementById('tabAgentsBtn').className = `flex-1 py-2.5 px-3 text-xs font-medium border-b-2 ${tab === 'agents' ? 'border-primary-solid text-primary' : 'border-transparent text-fg-muted'}`;
-  document.getElementById('tabFilesBtn').className = `flex-1 py-2.5 px-3 text-xs font-medium border-b-2 ${tab === 'files' ? 'border-primary-solid text-primary' : 'border-transparent text-fg-muted'}`;
+// ============================================================
+// 6. Concise Tool & Execution Activity (Collapsible Details)
+// ============================================================
+async function fetchWorkspaceEvents() {
+  try {
+    const [evRes, tlRes] = await Promise.all([
+      fetch(`/api/live-workspace/events?project=${encodeURIComponent(wsState.project)}&limit=100`),
+      fetch(`/api/timeline?project=${encodeURIComponent(wsState.project)}&limit=100`)
+    ]);
+    const evData = await evRes.json();
+    const tlData = await tlRes.json();
+    wsState.events = Array.isArray(evData.events) ? evData.events : [];
+    wsState.timeline = Array.isArray(tlData.events) ? tlData.events : [];
+    renderWorkspaceActivity();
+    if (typeof window.AI_TEAM_WB?.refreshLogsAndTests === 'function') {
+      window.AI_TEAM_WB.refreshLogsAndTests();
+    }
+  } catch {}
 }
 
-function switchCenterTab(tab) {
-  document.getElementById('centerCodeView').classList.toggle('hidden', tab !== 'code');
-  document.getElementById('centerEventsView').classList.toggle('hidden', tab !== 'events');
-  document.getElementById('centerExecutionsView').classList.toggle('hidden', tab !== 'executions');
-  ['code', 'events', 'executions'].forEach(t => {
-    const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
-    if (btn) {
-      btn.classList.toggle('btn-primary', t === tab);
-      btn.classList.toggle('btn-secondary', t !== tab);
+function setActivityFilter(f) {
+  wsState.activityFilter = f;
+  document.querySelectorAll('[data-act-filter]').forEach(btn => {
+    const active = btn.dataset.actFilter === f;
+    btn.className = `btn btn-sm flex-shrink-0 ${active ? 'btn-primary' : 'btn-secondary'}`;
+  });
+  renderWorkspaceActivity();
+}
+
+function summarizePayload(payload) {
+  if (!payload || typeof payload !== 'object') return '';
+  if (payload.summary) return payload.summary;
+  if (payload.file_path) return `File: ${payload.file_path}`;
+  if (payload.command) return `$ ${payload.command}${payload.exit_code !== undefined ? ` (exit ${payload.exit_code})` : ''}`;
+  if (payload.detail) return payload.detail;
+  if (payload.error) return payload.error;
+  if (payload.task) return payload.task;
+  return '';
+}
+
+function categorizeEvent(evType) {
+  if (/file/.test(evType)) return 'file';
+  if (/command/.test(evType)) return 'command';
+  if (/fail|error/.test(evType)) return 'error';
+  if (/task|test|review/.test(evType)) return 'task';
+  return 'agent';
+}
+
+function parseEventTimestamp(str) {
+  if (!str) return 0;
+  const cleaned = String(str).replace(/\s+[A-Z]{2,5}$/, '').replace(' ', 'T');
+  const t = new Date(cleaned).getTime();
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function renderWorkspaceActivity() {
+  const el = document.getElementById('workspaceActivityStream');
+  const dockEl = document.getElementById('dockActivityFeed');
+  const combined = [
+    ...wsState.events.map(ev => ({
+      cat: categorizeEvent(ev.event_type || ''),
+      title: `${ev.agent_id} · ${ev.event_type}`,
+      summary: summarizePayload(ev.payload) || ev.event_type,
+      rawPayload: ev.payload && typeof ev.payload === 'object' ? JSON.stringify(ev.payload, null, 2) : '',
+      time: ev.created || '',
+      ts: parseEventTimestamp(ev.created),
+      idNum: Number(ev.id || 0)
+    })),
+    ...wsState.timeline.map(tl => ({
+      cat: /fail|error/i.test(tl.title || '') ? 'error' : 'task',
+      title: tl.title || 'Timeline',
+      summary: tl.detail || tl.title || '',
+      rawPayload: '',
+      time: tl.created || '',
+      ts: parseEventTimestamp(tl.created),
+      idNum: Number(tl.id || 0)
+    }))
+  ].sort((a, b) => (b.ts - a.ts) || (b.idNum - a.idNum));
+
+  const filtered = wsState.activityFilter === 'all' ? combined : combined.filter(i => i.cat === wsState.activityFilter);
+  if (!filtered.length) {
+    el.innerHTML = '<div class="py-8 text-center text-fg-subtle">No matching activity events for this project.</div>';
+    if (dockEl) dockEl.innerHTML = '<div class="text-fg-subtle">No recent activity.</div>';
+    return;
+  }
+
+  const cardsHtml = filtered.slice(0, 120).map(item => `
+    <div class="p-3 rounded-lg bg-bg-tertiary border border-border">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="font-semibold ${item.cat === 'error' ? 'text-error' : 'text-primary'}">${escapeHtml(item.title)}</span>
+        <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(item.time)}</span>
+      </div>
+      <p class="text-fg-muted mt-1 break-words">${escapeHtml(item.summary)}</p>
+      ${item.rawPayload ? `
+        <details class="mt-1.5 text-[11px]">
+          <summary class="cursor-pointer font-mono text-fg-subtle hover:text-fg select-none">Details</summary>
+          <pre class="mt-1 p-2 rounded bg-bg border border-border font-mono text-[10px] overflow-x-auto">${escapeHtml(item.rawPayload)}</pre>
+        </details>
+      ` : ''}
+    </div>
+  `).join('');
+
+  el.innerHTML = cardsHtml;
+  if (dockEl) dockEl.innerHTML = cardsHtml;
+}
+
+// ============================================================
+// 7. Project Settings, Fleet, Env & Git
+// ============================================================
+async function fetchProjectSettings() {
+  try {
+    const res = await fetch(`/api/workspace/settings?project=${encodeURIComponent(wsState.project)}`);
+    const data = await res.json();
+    if (!res.ok) return;
+    document.getElementById('setProjectTitle').textContent = wsState.project;
+    document.getElementById('setEnvProjectLabel').textContent = wsState.project;
+    document.getElementById('setProjectDesc').value = data.project?.description || '';
+    document.getElementById('setProjectType').value = data.workspace?.project_type || 'static';
+    document.getElementById('setPreviewCmd').value = data.workspace?.preview_command || '';
+    document.getElementById('setPreferredPort').value = data.settings?.preferred_port || '';
+    document.getElementById('setInstallCmd').value = data.settings?.install_command || '';
+    document.getElementById('setBuildCmd').value = data.settings?.build_command || '';
+    document.getElementById('setTestCmd').value = data.settings?.test_command || '';
+    document.getElementById('setRunCmd').value = data.settings?.run_command || '';
+    document.getElementById('setDefaultProvider').value = data.settings?.default_provider || '';
+    document.getElementById('setDefaultModel').value = data.settings?.default_model || '';
+    loadSettingsProviderModels();
+  } catch {}
+}
+
+async function loadSettingsProviderModels() {
+  const pid = document.getElementById('setDefaultProvider').value;
+  const list = document.getElementById('setModelSuggestions');
+  list.innerHTML = '';
+  if (!pid) return;
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(pid)}/models`);
+    if (!res.ok) return;
+    const models = await res.json();
+    const arr = Array.isArray(models) ? models : (models.models || []);
+    list.innerHTML = arr.map(m => `<option value="${escapeHtml(typeof m === 'string' ? m : (m.id || m.name || ''))}">`).join('');
+  } catch {}
+}
+
+async function saveProjectSettings(e) {
+  e.preventDefault();
+  const statusEl = document.getElementById('setSaveStatus');
+  const btn = document.getElementById('setSaveBtn');
+  btn.disabled = true;
+  statusEl.textContent = 'Saving...';
+
+  const portVal = document.getElementById('setPreferredPort').value.trim();
+  const payload = {
+    project: wsState.project,
+    description: document.getElementById('setProjectDesc').value.trim(),
+    project_type: document.getElementById('setProjectType').value,
+    preview_command: document.getElementById('setPreviewCmd').value.trim(),
+    preferred_port: portVal ? parseInt(portVal, 10) : null,
+    install_command: document.getElementById('setInstallCmd').value.trim(),
+    build_command: document.getElementById('setBuildCmd').value.trim(),
+    test_command: document.getElementById('setTestCmd').value.trim(),
+    run_command: document.getElementById('setRunCmd').value.trim(),
+    default_provider: document.getElementById('setDefaultProvider').value,
+    default_model: document.getElementById('setDefaultModel').value.trim()
+  };
+
+  try {
+    const res = await fetch('/api/workspace/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to save settings');
+    statusEl.textContent = 'Saved';
+    await fetchWorkspaceOverview();
+    window.AI_TEAM.showToast('Project settings saved', 'success');
+  } catch (err) {
+    statusEl.textContent = `Error: ${err.message}`;
+    window.AI_TEAM.showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderSettingsAgents() {
+  const el = document.getElementById('setAgentsGrid');
+  if (!el) return;
+  const invitedSet = new Set((wsState.overview?.agents || []).map(a => a.id));
+  el.innerHTML = wsState.allAgents.map(a => {
+    const invited = invitedSet.has(a.id);
+    const assign = wsState.agentProviders[a.id];
+    const enabled = Number(a.enabled) === 1;
+    return `
+      <div class="p-3 rounded-lg bg-bg-tertiary border ${invited ? 'border-primary-border' : 'border-border'} space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-semibold text-fg truncate">${escapeHtml(a.name)}</div>
+            <div class="text-fg-muted truncate">${escapeHtml(a.role)}</div>
+          </div>
+          <span class="badge ${invited ? 'badge-primary' : 'badge-neutral'} text-[10px]">${invited ? 'In Project' : 'Global'}</span>
+        </div>
+        <div class="font-mono text-[11px] text-fg-muted truncate">
+          Provider: ${escapeHtml(assign?.provider_id || 'Unassigned')} · ${enabled ? 'Enabled' : 'Disabled'}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function fetchProjEnvVars() {
+  const tbody = document.getElementById('projEnvTableBody');
+  try {
+    const res = await fetch(`/api/env?project=${encodeURIComponent(wsState.project)}`);
+    const data = await res.json();
+    wsState.projEnvVars = Array.isArray(data.data) ? data.data : [];
+    if (!wsState.projEnvVars.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-xs text-fg-muted">No project environment variables stored yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = wsState.projEnvVars.map(v => `
+      <tr>
+        <td class="font-mono text-xs text-fg">${escapeHtml(v.key)}</td>
+        <td class="font-mono text-xs text-fg-muted">${escapeHtml(v.value_masked || '••••••••')}</td>
+        <td class="font-mono text-[11px] text-fg-subtle">${escapeHtml(v.updated || v.created || '—')}</td>
+        <td class="text-right">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="editProjEnvVar(${Number(v.id)})">Edit</button>
+          <button type="button" class="btn btn-ghost btn-sm text-error" onclick="deleteProjEnvVar(${Number(v.id)})">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch {
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-xs text-error">Failed to load project env vars.</td></tr>';
+  }
+}
+
+function openProjEnvAddModal(prefillKey = '') {
+  document.getElementById('projEnvForm').reset();
+  document.getElementById('projEnvId').value = '';
+  document.getElementById('projEnvModalTitle').textContent = `Add Env Variable (${wsState.project})`;
+  document.getElementById('projEnvKey').value = prefillKey;
+  document.getElementById('projEnvValue').required = true;
+  document.getElementById('projEnvModal').classList.add('open');
+}
+
+function editProjEnvVar(id) {
+  const v = wsState.projEnvVars.find(x => Number(x.id) === Number(id));
+  if (!v) return;
+  document.getElementById('projEnvId').value = String(v.id);
+  document.getElementById('projEnvModalTitle').textContent = `Edit ${v.key}`;
+  document.getElementById('projEnvKey').value = v.key;
+  document.getElementById('projEnvValue').value = '';
+  document.getElementById('projEnvValue').required = false;
+  document.getElementById('projEnvModal').classList.add('open');
+}
+
+function closeProjEnvModal() {
+  document.getElementById('projEnvModal').classList.remove('open');
+}
+
+async function saveProjEnvVar(e) {
+  e.preventDefault();
+  const id = document.getElementById('projEnvId').value.trim();
+  const key = document.getElementById('projEnvKey').value.trim();
+  const value = document.getElementById('projEnvValue').value;
+  const payload = id ? { project: wsState.project, key } : { project: wsState.project, key, value };
+  if (id && value !== '') payload.value = value;
+  try {
+    const res = await fetch(id ? `/api/env/${encodeURIComponent(id)}` : '/api/env', {
+      method: id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to save env var');
+    closeProjEnvModal();
+    await fetchProjEnvVars();
+    window.AI_TEAM.showToast('Project env variable saved', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function deleteProjEnvVar(id) {
+  const v = wsState.projEnvVars.find(x => Number(x.id) === Number(id));
+  if (!v) return;
+  wsState.pendingProjEnvDeleteId = Number(id);
+  document.getElementById('projEnvDeleteLabel').textContent = v.key;
+  document.getElementById('projEnvDeleteProj').textContent = wsState.project;
+  document.getElementById('projEnvDeleteModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeProjEnvDeleteModal() {
+  document.getElementById('projEnvDeleteModal').classList.remove('open');
+  document.body.style.overflow = '';
+  wsState.pendingProjEnvDeleteId = null;
+}
+
+async function confirmDeleteProjEnvVar() {
+  const id = wsState.pendingProjEnvDeleteId;
+  if (!id) return;
+  try {
+    const res = await fetch(`/api/env/${encodeURIComponent(id)}?project=${encodeURIComponent(wsState.project)}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Delete failed');
+    closeProjEnvDeleteModal();
+    await fetchProjEnvVars();
+    window.AI_TEAM.showToast('Env variable deleted', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function exportProjEnvTemplate() {
+  if (!wsState.projEnvVars.length) {
+    window.AI_TEAM.showToast('No project env variables to export', 'warning');
+    return;
+  }
+  const lines = [`# ${wsState.project} safe .env template`];
+  wsState.projEnvVars.forEach(v => {
+    lines.push(`# masked: ${v.value_masked || '****'}`);
+    lines.push(`${v.key}=`);
+  });
+  const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${wsState.project.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}.env`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function runProjAiEnvDetect() {
+  const box = document.getElementById('projEnvAiResults');
+  box.classList.remove('hidden');
+  box.innerHTML = '<div class="text-fg-muted">Scanning workspace files for likely required env keys...</div>';
+  const files = wsState.overview?.files_sample || [];
+  const candidates = new Set();
+  if (files.some(f => f.endsWith('.py') || f === 'requirements.txt')) {
+    candidates.add('DATABASE_URL');
+    candidates.add('SECRET_KEY');
+  }
+  if (files.some(f => f === 'package.json' || f.endsWith('.js') || f.endsWith('.ts'))) {
+    candidates.add('NODE_ENV');
+    candidates.add('PORT');
+  }
+  if (!candidates.size) {
+    candidates.add('APP_ENV');
+    candidates.add('LOG_LEVEL');
+  }
+  const existing = new Set(wsState.projEnvVars.map(v => v.key));
+  box.innerHTML = `
+    <div class="font-semibold text-fg">Suggested Env Keys (from ${files.length} workspace files)</div>
+    <div class="flex flex-wrap gap-1.5">
+      ${Array.from(candidates).map(k => `
+        <button type="button" class="badge ${existing.has(k) ? 'badge-success' : 'badge-warning'} font-mono cursor-pointer" onclick="openProjEnvAddModal('${escapeHtml(k)}')">
+          ${escapeHtml(k)} · ${existing.has(k) ? 'configured' : 'missing +'}
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function openProjEnvImportModal() {
+  document.getElementById('projEnvFileInput').value = '';
+  document.getElementById('projEnvRawInput').value = '';
+  previewProjEnvImport();
+  document.getElementById('projEnvImportModal').classList.add('open');
+}
+
+function closeProjEnvImportModal() {
+  document.getElementById('projEnvImportModal').classList.remove('open');
+}
+
+function readProjEnvFile(inp) {
+  const f = inp.files?.[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = (ev) => {
+    document.getElementById('projEnvRawInput').value = String(ev.target.result || '');
+    previewProjEnvImport();
+  };
+  r.readAsText(f);
+}
+
+function previewProjEnvImport() {
+  const raw = document.getElementById('projEnvRawInput').value;
+  const mode = document.getElementById('projEnvImportMode').value;
+  const existing = new Map(wsState.projEnvVars.map(v => [v.key, v]));
+  const rows = [];
+  raw.replace(/\r\n?/g, '\n').split('\n').forEach(line => {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) return;
+    const clean = t.startsWith('export ') ? t.slice(7).trim() : t;
+    const eq = clean.indexOf('=');
+    if (eq === -1) return;
+    const key = clean.slice(0, eq).trim();
+    let val = clean.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) val = val.slice(1, -1);
+    if (/^[A-Z_][A-Z0-9_]*$/.test(key) && val !== '') {
+      rows.push({ key, value: val, conflict: existing.has(key) });
     }
   });
+  wsState.projEnvPreviewRows = rows;
+  document.getElementById('projEnvImportSummary').innerHTML = `
+    <span class="badge badge-success">${rows.filter(r => !r.conflict).length} New</span>
+    <span class="badge badge-warning">${rows.filter(r => r.conflict).length} Conflicts</span>
+    <span class="badge badge-neutral">${mode}</span>
+  `;
+  document.getElementById('projEnvImportPreview').innerHTML = rows.length
+    ? rows.map(r => `<div>${escapeHtml(r.key)} = •••• (${r.conflict ? 'conflict' : 'new'})</div>`).join('')
+    : '<div class="text-fg-muted">No valid non-empty KEY=value lines parsed yet.</div>';
+  document.getElementById('projEnvApplyImportBtn').disabled = rows.length === 0;
 }
 
-function switchMobilePane(pane) {
-  const map = { left: 'paneLeft', center: 'paneCenter', right: 'paneRight' };
-  Object.entries(map).forEach(([k, id]) => {
-    const el = document.getElementById(id);
-    if (k === pane) el.classList.remove('hidden');
-    else el.classList.add('hidden');
-    el.classList.add('lg:flex');
-  });
-  document.querySelectorAll('[data-mobile-pane]').forEach(btn => {
-    const active = btn.dataset.mobilePane === pane;
-    btn.classList.toggle('btn-primary', active);
-    btn.classList.toggle('btn-secondary', !active);
-  });
+async function applyProjEnvImport() {
+  const mode = document.getElementById('projEnvImportMode').value;
+  const existing = new Map(wsState.projEnvVars.map(v => [v.key, v]));
+  let applied = 0, failed = 0;
+  for (const r of wsState.projEnvPreviewRows) {
+    const ex = existing.get(r.key);
+    try {
+      if (ex) {
+        if (mode === 'merge_skip') continue;
+        const res = await fetch(`/api/env/${ex.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project: wsState.project, key: r.key, value: r.value })
+        });
+        if (res.ok) applied++;
+        else failed++;
+      } else {
+        const res = await fetch('/api/env', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project: wsState.project, key: r.key, value: r.value })
+        });
+        if (res.ok) applied++;
+        else failed++;
+      }
+    } catch {
+      failed++;
+    }
+  }
+  if (mode === 'replace') {
+    const incomingSet = new Set(wsState.projEnvPreviewRows.map(r => r.key));
+    for (const v of wsState.projEnvVars) {
+      if (!incomingSet.has(v.key)) {
+        try {
+          const res = await fetch(`/api/env/${v.id}?project=${encodeURIComponent(wsState.project)}`, { method: 'DELETE' });
+          if (res.ok) applied++;
+          else failed++;
+        } catch {
+          failed++;
+        }
+      }
+    }
+  }
+  closeProjEnvImportModal();
+  await fetchProjEnvVars();
+  window.AI_TEAM.showToast(
+    failed ? `Project env import finished (${applied} applied, ${failed} failed)` : `Project env import complete (${applied} applied)`,
+    failed ? 'warning' : 'success'
+  );
+}
+
+async function fetchGitInfo() {
+  const box = document.getElementById('setGitInfo');
+  const initBtn = document.getElementById('initGitBtn');
+  const ovBadge = document.getElementById('ovGitBranch');
+  try {
+    const res = await fetch(`/api/workspace/git?project=${encodeURIComponent(wsState.project)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Git check failed');
+    if (!data.initialized) {
+      box.textContent = data.message || 'No git repository initialized in this project workspace.';
+      initBtn.classList.remove('hidden');
+      ovBadge.textContent = 'Git: uninitialized';
+      return;
+    }
+    initBtn.classList.add('hidden');
+    ovBadge.textContent = `Git: ${data.branch}`;
+    box.textContent = `Branch: ${data.branch}\nModified files: ${data.status_lines?.length || 0}\nRecent commits:\n` +
+      (data.recent_commits?.length ? data.recent_commits.join('\n') : '(no commits yet)');
+  } catch (err) {
+    box.textContent = err.message || 'Unable to inspect git status.';
+  }
+}
+
+async function initProjectGit() {
+  try {
+    const res = await fetch('/api/workspace/git/init', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: wsState.project })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'git init failed');
+    await fetchGitInfo();
+    window.AI_TEAM.showToast('Initialized project git repository', 'success');
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+// ============================================================
+// Terminal Coder AI Workspace (Plan -> Dispatch -> Progress -> Results)
+// ============================================================
+let coderExecuteSource = null;
+
+async function generateCoderPlan() {
+  const prompt = (document.getElementById('coderPromptInput')?.value || '').trim();
+  const planEl = document.getElementById('coderPlanContent');
+  const pill = document.getElementById('coderStatusPill');
+  const btn = document.getElementById('coderPlanBtn');
+  if (!prompt) {
+    window.AI_TEAM.showToast('Enter a task prompt first', 'warning');
+    document.getElementById('coderPromptInput')?.focus();
+    return;
+  }
+  btn.disabled = true;
+  pill.className = 'badge badge-primary text-[10px] font-mono';
+  pill.textContent = 'Planning...';
+  planEl.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Generating structured plan...' });
+
+  try {
+    const res = await fetch('/api/plan/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, project: wsState.project })
+    });
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const cls = window.AI_TEAM.classifyApiFailure(null, res.status, payload);
+      pill.className = `badge ${cls.kind === 'permission' ? 'badge-warning' : 'badge-error'} text-[10px] font-mono`;
+      pill.textContent = 'Plan Failed';
+      planEl.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: cls.kind,
+        title: cls.title,
+        detail: cls.detail,
+        ctaHref: '/agent-config',
+        ctaLabel: 'Configure Agents & Providers'
+      });
+      return;
+    }
+
+    const plan = payload.data || {};
+    const files = Array.isArray(plan.files) ? plan.files : [];
+    const stack = Array.isArray(plan.tech_stack) ? plan.tech_stack : [];
+    const features = Array.isArray(plan.features) ? plan.features : [];
+    pill.className = 'badge badge-success text-[10px] font-mono';
+    pill.textContent = 'Plan Ready';
+
+    planEl.innerHTML = `
+      <div class="space-y-2 text-xs">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="badge badge-neutral font-mono text-[10px]">Type: ${escapeHtml(plan.project_type || 'unknown')}</span>
+          <span class="badge badge-neutral font-mono text-[10px]">Complexity: ${escapeHtml(plan.complexity || 'medium')}</span>
+          ${stack.map(s => `<span class="badge badge-primary text-[10px]">${escapeHtml(s)}</span>`).join('')}
+        </div>
+        <div class="text-fg">${escapeHtml(plan.summary || 'Plan generated.')}</div>
+        ${features.length ? `<ul class="list-disc pl-4 text-fg-muted space-y-0.5">${features.slice(0, 5).map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>` : ''}
+        ${files.length ? `<div class="flex flex-wrap gap-1 pt-1">${files.map(f => `<span class="badge badge-neutral font-mono text-[10px]">${escapeHtml(f.path || '')}</span>`).join('')}</div>` : ''}
+      </div>
+    `;
+  } catch (err) {
+    const cls = window.AI_TEAM.classifyApiFailure(err, 0, {});
+    pill.className = 'badge badge-error text-[10px] font-mono';
+    pill.textContent = 'Disconnected';
+    planEl.innerHTML = window.AI_TEAM.renderStateBox({ kind: cls.kind, title: cls.title, detail: cls.detail, retryOnClick: 'generateCoderPlan()' });
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function dispatchCoderTask() {
+  const prompt = (document.getElementById('coderPromptInput')?.value || '').trim();
+  const agentId = document.getElementById('coderAgentSelect')?.value || 'forge';
+  const pill = document.getElementById('coderStatusPill');
+  const log = document.getElementById('coderProgressLog');
+  const btn = document.getElementById('coderRunBtn');
+  if (!prompt) {
+    window.AI_TEAM.showToast('Enter a task prompt first', 'warning');
+    return;
+  }
+  btn.disabled = true;
+  pill.className = 'badge badge-primary text-[10px] font-mono';
+  pill.textContent = 'Dispatching...';
+  log.textContent = `[queue] Saving task in ${wsState.project}...\n`;
+
+  try {
+    const createRes = await fetch('/api/task', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: wsState.project, task: prompt })
+    });
+    const createData = await createRes.json().catch(() => ({}));
+    if (!createRes.ok) throw new Error(createData.error || 'Failed to save task');
+
+    const tasksRes = await fetch('/api/tasks');
+    const allTasks = await tasksRes.json().catch(() => []);
+    const matched = (Array.isArray(allTasks) ? allTasks : []).find(t => t.project === wsState.project && String(t.task).trim() === prompt);
+    if (!matched) {
+      log.textContent += `[queued] Saved task; open Task Board to inspect.\n`;
+      pill.textContent = 'Queued';
+      await fetchWorkspaceOverview();
+      return;
+    }
+
+    log.textContent += `[dispatch] Starting Task #${matched.id} with @${agentId}...\n`;
+    const startRes = await fetch(`/api/live-workspace/task/${matched.id}/start?project=${encodeURIComponent(wsState.project)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent_id: agentId })
+    });
+    const startData = await startRes.json().catch(() => ({}));
+    if (!startRes.ok) {
+      pill.className = 'badge badge-warning text-[10px] font-mono';
+      pill.textContent = 'Queued (Provider Required)';
+      log.textContent += `[notice] Task #${matched.id} saved, but dispatch returned HTTP ${startRes.status}: ${startData.error || 'Cannot dispatch'}\n`;
+      window.AI_TEAM.showToast(startData.error || 'Task saved; dispatch blocked', 'warning');
+    } else {
+      pill.className = 'badge badge-primary text-[10px] font-mono';
+      pill.textContent = 'Running';
+      let execId = startData.execution_id || startData.id || null;
+      if (!execId) {
+        try {
+          const exRes = await fetch(`/api/live-workspace/task-executions?project=${encodeURIComponent(wsState.project)}&limit=10`);
+          const exData = exRes.ok ? await exRes.json().catch(() => ({})) : {};
+          const found = (exData.executions || []).find(ex => Number(ex.task_id) === Number(matched.id) && ex.status === 'running');
+          if (found) execId = found.id;
+        } catch {}
+      }
+      wsState.activeExecutionId = execId;
+      document.getElementById('coderCancelBtn')?.classList.toggle('hidden', !wsState.activeExecutionId);
+      log.textContent += `[running] ${startData.message || 'Submitted to runner'}\n`;
+      window.AI_TEAM.showToast(`Task #${matched.id} running with @${agentId}`, 'success');
+    }
+    await refreshAllWorkspace();
+    await refreshCoderResults();
+  } catch (err) {
+    pill.className = 'badge badge-error text-[10px] font-mono';
+    pill.textContent = 'Error';
+    log.textContent += `[error] ${err.message}\n`;
+    window.AI_TEAM.showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function cancelActiveCoderTask() {
+  const execId = wsState.activeExecutionId;
+  if (!execId) return;
+  const pill = document.getElementById('coderStatusPill');
+  const log = document.getElementById('coderProgressLog');
+  try {
+    const res = await fetch(`/api/live-workspace/task/${encodeURIComponent(execId)}/cancel?project=${encodeURIComponent(wsState.project)}`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Cancel failed');
+    wsState.activeExecutionId = null;
+    document.getElementById('coderCancelBtn')?.classList.add('hidden');
+    if (pill) {
+      pill.className = 'badge badge-warning text-[10px] font-mono';
+      pill.textContent = 'Stopped by User';
+    }
+    if (log) log.textContent += `[stopped] Cancelled execution #${execId}\n`;
+    window.AI_TEAM.showToast('Execution cancelled', 'info');
+    await refreshAllWorkspace();
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function executePendingProjectPipeline() {
+  if (coderExecuteSource) {
+    coderExecuteSource.close();
+    coderExecuteSource = null;
+  }
+  const pill = document.getElementById('coderStatusPill');
+  const log = document.getElementById('coderProgressLog');
+  pill.className = 'badge badge-primary text-[10px] font-mono';
+  pill.textContent = 'Streaming Plan...';
+  log.textContent = `[stream] Connecting to /api/projects/${wsState.project}/execute/stream...\n`;
+
+  const es = new EventSource(`/api/projects/${encodeURIComponent(wsState.project)}/execute/stream`);
+  coderExecuteSource = es;
+  es.onmessage = (ev) => {
+    try {
+      const m = JSON.parse(ev.data);
+      log.textContent += `[${m.type || 'event'}] ${m.title || m.message || ''} ${m.error ? 'ERROR: ' + m.error : ''}\n`;
+      log.scrollTop = log.scrollHeight;
+      if (m.type === 'complete') {
+        pill.className = 'badge badge-success text-[10px] font-mono';
+        pill.textContent = `Done (${m.completed}/${m.total})`;
+        es.close();
+        refreshAllWorkspace();
+        refreshCoderResults();
+      }
+    } catch {
+      log.textContent += `${ev.data}\n`;
+    }
+  };
+  es.onerror = () => {
+    log.textContent += '[stream closed]\n';
+    pill.className = 'badge badge-warning text-[10px] font-mono';
+    pill.textContent = 'Stream Closed';
+    es.close();
+    refreshCoderResults();
+  };
+}
+
+async function refreshCoderResults() {
+  const filesEl = document.getElementById('coderResultFiles');
+  const logEl = document.getElementById('coderProgressLog');
+  if (!filesEl || !logEl) return;
+  try {
+    const [execRes, fcRes] = await Promise.all([
+      fetch(`/api/live-workspace/task-executions?project=${encodeURIComponent(wsState.project)}&limit=5`),
+      fetch(`/api/live-workspace/files?project=${encodeURIComponent(wsState.project)}&limit=10`)
+    ]);
+    const execData = execRes.ok ? await execRes.json().catch(() => ({})) : {};
+    const fcData = fcRes.ok ? await fcRes.json().catch(() => ({})) : {};
+    const execs = execData.executions || [];
+    const changes = fcData.changes || [];
+
+    if (execs.length && logEl.textContent.startsWith('No coder execution')) {
+      logEl.textContent = execs.map(ex =>
+        `Exec #${ex.id} (Task #${ex.task_id} · @${ex.agent_id}) [${ex.status}]\n${ex.error ? 'ERROR: ' + ex.error : (ex.output ? String(ex.output).slice(0, 260) : 'No output text recorded')}`
+      ).join('\n---\n');
+    }
+    filesEl.innerHTML = changes.length
+      ? changes.slice(-8).reverse().map(c => `
+          <button type="button" class="badge badge-primary font-mono text-[10px] cursor-pointer" data-coder-file="${escapeHtml(c.file_path)}" title="${escapeHtml(c.change_type)} by ${escapeHtml(c.agent_id)}">
+            ${escapeHtml(c.change_type)}: ${escapeHtml(c.file_path)}
+          </button>
+        `).join('')
+      : '<span class="text-[11px] text-fg-subtle">No tracked file results yet.</span>';
+    filesEl.querySelectorAll('button[data-coder-file]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        switchWorkspaceTab('files');
+        if (typeof openWorkspaceFile === 'function') openWorkspaceFile(btn.dataset.coderFile);
+      });
+    });
+  } catch {}
 }
 
 function escapeHtml(text) {

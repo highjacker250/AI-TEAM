@@ -64,3 +64,29 @@
 - Safe-area inset support (`env(safe-area-inset-*)`) without double-padding `body` + `.content-area`.
 - Zero horizontal overflow (`overflow-x: clip` on `html, body, .main-content`, `min-width: 0` on all flex/grid children).
 - Accessible Tailwind config embedded in `base.html` mapping semantic utilities (`bg-bg`, `bg-bg-elevated`, `bg-surface`, `text-fg`, `text-fg-muted`, `border-border`, `text-primary`, `bg-primary-subtle`, etc.) AND compatibility aliases for existing template tokens so every route renders cohesively.
+
+
+---
+
+## 3. Mobile Navigation & Termux/Android IDE Ergonomics (Task 4 Specification)
+
+**Target Viewports:** Android Chrome / WebView `360px–412px` portrait and `640px–840px` landscape, plus desktop `>=1024px`.
+
+### 3.1 Dual-Layer Navigation Architecture (Drawer + Fixed Bottom Bar)
+1. **Desktop (`>=1024px`):** Collapsible left sidebar (`240px` expanded / `64px` icon rail) grouped strictly into **<=8 canonical hubs** (with secondary hub links cleanly tucked inside expandable Hub #8 rather than flat vertical scroll overflow).
+2. **Mobile (`<1024px`):**
+   - **Slide-Over Navigation Drawer:** `280px` (`max-width: 85vw`), `z-index: var(--z-modal)`, backdrop `.mobile-drawer-overlay`, closes on Escape, backdrop tap, or route selection, hosts full 8-hub directory + theme toggle + connection health badge.
+   - **Fixed Bottom Navigation Bar (`height: calc(56px + env(safe-area-inset-bottom))`):** Maximum **5 primary thumb targets** (`Home`, `Playground`, `War Room`, `Tasks`, `More` drawer trigger), minimum `44x44px` hit area per item, clear teal active pill indicator, `padding-bottom: env(safe-area-inset-bottom, 0px)`.
+   - **Android Soft Keyboard Guard (`body.kb-open`):** Listen to `window.visualViewport` resize (`viewport.height < window.innerHeight * 0.75` or focus inside `input`/`textarea`/xterm helper); automatically hide `.ws-mobile-bottom-nav` while keyboard is open so composer bars and PTY input never collide with bottom navigation.
+
+### 3.2 Full-Screen Terminal & Code Editor on Mobile (Zero Tiny Split Panes)
+- **Hard Rule:** On viewports `<1024px`, **NEVER render side-by-side split panes** (e.g., 160px file tree next to 180px terminal). Split-pane grids (`lg:grid-cols-[240px_1fr_320px]`) collapse to a **Single Active Viewport Mode** with a top segmented mode bar:
+  - **`Files`** (full-width file tree drawer/list; tapping a file switches automatically to `Editor`)
+  - **`Editor`** (full-width `100%` height code viewer/editor with floating `Save` / `Diff` bar)
+  - **`Terminal`** (full-screen interactive PTY container using `calc(100dvh - topbar - modebar)`, visible cursor, dedicated mobile modifier strip `[Esc] [Tab] [Ctrl+C] [↑] [↓]` with `>=44px` keys for Android keyboards lacking Ctrl/Esc!)
+  - **`Preview`** (full-width workspace preview iframe + start/stop/port badge)
+- **Full-Screen Expand Toggle:** On mobile Playground & Live Activity Terminal views, offer a one-tap **Fullscreen PTY (`100dvh`)** toggle that hides top page summaries and maximizes vertical rows for `xterm.js` / PTY output (`overscroll-behavior: contain` so terminal scrolling never triggers pull-to-refresh).
+
+### 3.3 Touch & Contrast Rules
+- Minimum `44px` height for all primary buttons, select inputs, segmented tabs, and close triggers (`min-h-[44px]` on mobile controls).
+- Prevent horizontal page overflow (`overflow-x: clip`), keep monospace log/diff containers scrollable horizontally *inside* their own rounded box (`overflow-x: auto; max-width: 100%`).

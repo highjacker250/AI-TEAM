@@ -1,227 +1,742 @@
 {% extends "base.html" %}
 
-{% block title %}Task Execution — AI-TEAM{% endblock %}
+{% block title %}Task Board &amp; Execution — AI-TEAM{% endblock %}
 
 {% block content %}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-4 sm:gap-5">
   <!-- Header -->
-  <div class="page-header mb-0">
-    <div class="page-header-row">
-      <div>
-        <h1 class="page-title">Task Execution</h1>
-        <p class="page-description">Real task queue, runner status, and execution history from SQLite.</p>
-      </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <span class="badge badge-neutral font-mono" id="runnerStatusPill">Runner: Checking...</span>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="loadExecutionData()">Refresh</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Summary Strip -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-    <div class="card p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Total Tasks</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statTotal">0</div>
-    </div>
-    <div class="card p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Pending</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statPending">0</div>
-    </div>
-    <div class="card p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Completed</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statCompleted">0</div>
-    </div>
-    <div class="card p-4">
-      <span class="text-xs font-mono uppercase text-fg-muted">Failed</span>
-      <div class="text-2xl font-display font-bold text-fg mt-1" id="statFailed">0</div>
-    </div>
-  </div>
-
-  <!-- Tasks + Detail Inspector -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-    <section class="card lg:col-span-7 xl:col-span-8 overflow-hidden">
-      <div class="card-header flex items-center justify-between gap-2 flex-wrap">
-        <h2 class="text-base font-semibold text-fg">Task Queue</h2>
-        <select id="projectFilter" class="form-select w-full sm:w-48" aria-label="Filter by project" onchange="renderTaskList()">
-          <option value="all">All Projects</option>
-        </select>
-      </div>
-      <div class="p-4 space-y-2.5 max-h-[65vh] overflow-y-auto" id="timelineStream">
-        <div class="empty-state">
-          <p class="text-sm text-fg-muted">Loading tasks...</p>
+  <div class="hud-stage p-4 sm:p-5 mb-0">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative page-header-row">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="hud-chip">Sector 06 // Task Pipeline</span>
+          <span class="text-xs font-mono text-fg-muted hidden sm:inline">Queue, Runner &amp; Executions</span>
         </div>
+        <h1 class="page-title">Task Board</h1>
+        <p class="page-description">Track queued, assigned, running, review, completed, and failed tasks across every project.</p>
       </div>
-    </section>
+      <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+        <span class="badge badge-neutral font-mono text-[11px]" id="runnerStatusPill">Runner: Checking...</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="autoRefreshToggleBtn" onclick="toggleTaskAutoRefresh()">Auto: ON</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadExecutionData()">Refresh</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openNewTaskModal()">+ New Task</button>
+      </div>
+    </div>
+  </div>
 
-    <aside class="card lg:col-span-5 xl:col-span-4 hidden lg:flex flex-col overflow-hidden">
-      <div class="card-header">
-        <h2 class="text-base font-semibold text-fg">Task Inspector</h2>
+  <!-- Summary Strip (10-Stage Phase 1 Pipeline) -->
+  <div data-motion="reveal" class="motion-stagger grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 tabular-nums">
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">Backlog</span><div class="text-lg font-display font-semibold text-fg mt-0.5" id="statBacklog">0</div></div>
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">Ready</span><div class="text-lg font-display font-semibold text-fg mt-0.5" id="statReady">0</div></div>
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">Assigned</span><div class="text-lg font-display font-semibold text-sky-400 mt-0.5" id="statAssigned">0</div></div>
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">In progress</span><div class="text-lg font-display font-semibold text-primary mt-0.5" id="statInProgress">0</div></div>
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">Blocked</span><div class="text-lg font-display font-semibold text-warning-fg mt-0.5" id="statBlocked">0</div></div>
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">Review</span><div class="text-lg font-display font-semibold text-warning-fg mt-0.5" id="statReview">0</div></div>
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">QA</span><div class="text-lg font-display font-semibold text-sky-400 mt-0.5" id="statQa">0</div></div>
+    <div class="card p-2.5"><span class="text-[11px] font-medium text-fg-muted">Failed</span><div class="text-lg font-display font-semibold text-error-fg mt-0.5" id="statFailed">0</div></div>
+    <div class="card p-2.5 border-sky-500/40"><span class="text-[11px] font-medium text-sky-400">Verified</span><div class="text-lg font-display font-semibold text-sky-400 mt-0.5" id="statVerified">0</div></div>
+    <div class="card p-2.5 border-success/40"><span class="text-[11px] font-medium text-success-fg">Done</span><div class="text-lg font-display font-semibold text-success-fg mt-0.5" id="statDone">0</div></div>
+  </div>
+  <span class="sr-only" id="statTotal">0</span>
+
+  <!-- Filter & View Toolbar -->
+  <section class="card p-3 sm:p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+    <div class="flex items-center gap-2 flex-wrap flex-1">
+      <select id="projectFilter" class="form-select text-xs min-h-[36px] py-1 w-full sm:w-44" aria-label="Filter by project" onchange="onProjectFilterChange()">
+        <option value="all">All Projects</option>
+      </select>
+      <select id="agentFilter" class="form-select text-xs min-h-[36px] py-1 flex-1 sm:w-40 sm:flex-none" aria-label="Filter by agent" onchange="renderTaskViews()">
+        <option value="all">All Agents</option>
+      </select>
+      <input type="search" id="taskSearchInput" class="form-input text-xs min-h-[36px] py-1 flex-1 sm:w-52 sm:flex-none" placeholder="Search task title or #id..." oninput="renderTaskViews()">
+    </div>
+    <div class="flex items-center gap-2 justify-between sm:justify-end flex-wrap">
+      <button type="button" id="runProjectStreamBtn" class="hidden btn btn-outline btn-sm" onclick="runSelectedProjectStream()">Run Project Pipeline</button>
+      <div class="inline-flex rounded-lg border border-border bg-bg p-0.5 text-xs">
+        <button type="button" id="viewBoardBtn" class="px-2.5 py-1 rounded-md font-medium bg-bg-elevated text-fg" onclick="setTaskViewMode('board')">Board</button>
+        <button type="button" id="viewListBtn" class="px-2.5 py-1 rounded-md font-medium text-fg-muted" onclick="setTaskViewMode('list')">List</button>
       </div>
-      <div class="card-body" id="metadataContent">
+    </div>
+  </section>
+
+  <!-- Project Pipeline Live SSE Progress Banner (when triggered) -->
+  <div id="projectStreamCard" class="hidden card p-3.5 border-primary-border space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+        <span class="text-xs font-semibold text-fg truncate" id="projectStreamTitle">Executing project pipeline...</span>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeProjectStreamCard()">Close</button>
+    </div>
+    <pre id="projectStreamLog" class="p-2.5 rounded-lg bg-bg border border-border font-mono text-[11px] text-fg-muted max-h-36 overflow-y-auto whitespace-pre-wrap"></pre>
+  </div>
+
+  <!-- Error / Disconnected Banner -->
+  <div id="taskStateBanner" class="hidden"></div>
+
+  <!-- Mobile Lane Switcher Chips -->
+  <div id="mobileLaneChips" class="flex lg:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="Task status lanes"></div>
+
+  <!-- Main Board / List + Desktop Inspector -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <div class="xl:col-span-8 min-w-0">
+      <!-- Board Lanes -->
+      <div id="taskBoardGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      <!-- List View -->
+      <div id="timelineStream" class="hidden space-y-2.5"></div>
+    </div>
+
+    <!-- Desktop Task Inspector -->
+    <aside class="card xl:col-span-4 hidden xl:flex flex-col overflow-hidden sticky top-16">
+      <div class="card-header px-4 py-3 flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-fg">Task Inspector</h2>
+        <span class="text-[11px] font-mono text-fg-subtle" id="inspectorTaskIdBadge">None</span>
+      </div>
+      <div class="card-body p-4 max-h-[75vh] overflow-y-auto" id="metadataContent">
         <div class="empty-state py-8">
-          <p class="text-sm text-fg-muted">Select a task to inspect or dispatch execution.</p>
+          <p class="text-xs text-fg-muted">Select any task card to inspect plan details, execution output, or dispatch an agent.</p>
         </div>
       </div>
     </aside>
   </div>
 </div>
 
-<!-- Mobile Task Modal -->
+<!-- New Task Modal -->
+<div class="modal-overlay" id="newTaskModal" role="dialog" aria-modal="true" aria-labelledby="newTaskModalTitle">
+  <div class="modal" style="max-width: 500px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="newTaskModalTitle">Queue New Task</h2>
+      <button class="modal-close" type="button" onclick="closeNewTaskModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="newTaskForm" class="modal-body space-y-3.5">
+      <div>
+        <label class="form-label" for="newTaskProject">Project</label>
+        <select id="newTaskProject" class="form-select" required></select>
+      </div>
+      <div>
+        <label class="form-label" for="newTaskText">Task Prompt / Description</label>
+        <textarea id="newTaskText" class="form-input form-textarea" rows="4" placeholder="Describe what the agent should implement, test, or verify..." required></textarea>
+      </div>
+      <div>
+        <label class="form-label" for="newTaskAgent">Immediately Dispatch To (optional)</label>
+        <select id="newTaskAgent" class="form-select">
+          <option value="">Queue only (manual dispatch later)</option>
+        </select>
+        <p class="form-hint">If an agent is selected, we attempt <code class="font-mono">/api/live-workspace/task/&lt;id&gt;/start</code> when supported.</p>
+      </div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary" onclick="closeNewTaskModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="submitNewTaskBtn">Create Task</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Mobile / Tablet Task Modal -->
 <div class="modal-overlay" id="metadataModal" role="dialog" aria-modal="true" aria-labelledby="metadataModalTitle">
-  <div class="modal">
+  <div class="modal" style="max-width: 560px;">
     <div class="modal-header">
       <h2 class="modal-title" id="metadataModalTitle">Task Details</h2>
       <button class="modal-close" type="button" onclick="closeMetadataModal()" aria-label="Close">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
-    <div class="modal-body" id="metadataModalContent"></div>
+    <div class="modal-body max-h-[75vh] overflow-y-auto" id="metadataModalContent"></div>
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+const TASK_LANES = [
+  { key: 'backlog', label: 'BACKLOG', badgeCls: 'badge-neutral' },
+  { key: 'ready', label: 'READY', badgeCls: 'badge-neutral' },
+  { key: 'assigned', label: 'ASSIGNED', badgeCls: 'badge-accent' },
+  { key: 'in_progress', label: 'IN_PROGRESS', badgeCls: 'badge-primary' },
+  { key: 'blocked', label: 'BLOCKED', badgeCls: 'badge-warning' },
+  { key: 'review', label: 'REVIEW', badgeCls: 'badge-warning' },
+  { key: 'qa', label: 'QA', badgeCls: 'badge-info' },
+  { key: 'failed', label: 'FAILED', badgeCls: 'badge-error' },
+  { key: 'verified', label: 'VERIFIED (QA)', badgeCls: 'badge-info' },
+  { key: 'done', label: 'DONE (Accepted)', badgeCls: 'badge-success' }
+];
+
 const execState = {
   tasks: [],
+  projects: [],
   agents: [],
   runner: null,
-  selectedTaskId: null
+  executionsByTask: {},
+  selectedTaskId: null,
+  activeMobileLane: 'all',
+  viewMode: 'board',
+  autoRefresh: true,
+  pollTimer: null,
+  projectStreamEs: null
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('metadataModal').addEventListener('click', (e) => {
     if (e.target.id === 'metadataModal') closeMetadataModal();
   });
-  loadExecutionData();
+  document.getElementById('newTaskModal').addEventListener('click', (e) => {
+    if (e.target.id === 'newTaskModal') closeNewTaskModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeMetadataModal();
+      closeNewTaskModal();
+    }
+  });
+  document.getElementById('newTaskForm').addEventListener('submit', handleCreateNewTask);
+  await loadExecutionData();
+  execState.pollTimer = setInterval(() => {
+    if (execState.autoRefresh && !document.hidden) loadExecutionData(true);
+  }, 5000);
 });
 
-async function loadExecutionData() {
+window.addEventListener('beforeunload', () => {
+  if (execState.pollTimer) clearInterval(execState.pollTimer);
+  if (execState.projectStreamEs) execState.projectStreamEs.close();
+});
+
+function parseTaskPayload(rawTask) {
+  if (!rawTask) return { title: 'Untitled task', description: '', agent: '', priority: '', files: [], criteria: [], dependencies: [], isJson: false };
+  if (typeof rawTask === 'string') {
+    const trimmed = rawTask.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const obj = JSON.parse(trimmed);
+        return {
+          title: obj.title || obj.summary || trimmed.slice(0, 80),
+          description: obj.description || obj.prompt || '',
+          agent: obj.agent || obj.assigned_agent || '',
+          priority: obj.priority || '',
+          files: Array.isArray(obj.files_to_create) ? obj.files_to_create : [],
+          criteria: Array.isArray(obj.acceptance_criteria) ? obj.acceptance_criteria : [],
+          dependencies: Array.isArray(obj.dependencies) ? obj.dependencies : [],
+          rawObj: obj,
+          isJson: true
+        };
+      } catch {}
+    }
+    return { title: trimmed.slice(0, 90), description: trimmed, agent: '', priority: '', files: [], criteria: [], dependencies: [], isJson: false };
+  }
+  return { title: String(rawTask), description: String(rawTask), agent: '', priority: '', files: [], criteria: [], dependencies: [], isJson: false };
+}
+
+function classifyTaskLane(task) {
+  const status = String(task.status || 'pending').toLowerCase();
+  const parsed = parseTaskPayload(task.task);
+  const execs = execState.executionsByTask[task.id] || [];
+  const latestExec = execs[0] || null;
+  const runningExec = execState.runner?.running_executions?.find(r => r.task_id === task.id) || execs.find(e => e.status === 'running');
+
+  if (runningExec || status === 'running' || status === 'in_progress') return 'in_progress';
+  if (status === 'failed' || status === 'cancelled' || status === 'error') return 'failed';
+  if (status === 'blocked' || status === 'blocked_security') return 'blocked';
+  if (status === 'qa' || status === 'testing') return 'qa';
+  if (status === 'verified' || (latestExec && latestExec.verified === true && status !== 'done')) return 'verified';
+  if (status === 'review' || status === 'needs_review') return 'review';
+  if (status === 'completed' || status === 'done') return 'done';
+  if (status === 'assigned' || (parsed.agent && status === 'pending')) return 'assigned';
+  if (latestExec && latestExec.status === 'completed' && status === 'pending') return 'review';
+  if (status === 'ready') return 'ready';
+  return 'backlog';
+}
+
+async function loadExecutionData(silent = false) {
+  const banner = document.getElementById('taskStateBanner');
   try {
-    const [tasksRes, agentsRes, runnerRes] = await Promise.all([
+    const [tasksRes, agentsRes, runnerRes, projRes] = await Promise.all([
       fetch('/api/tasks'),
       fetch('/api/agents'),
-      fetch('/api/live-workspace/runner/status')
+      fetch('/api/live-workspace/runner/status'),
+      fetch('/api/projects')
     ]);
-    execState.tasks = await tasksRes.json();
-    execState.agents = await agentsRes.json();
-    execState.runner = await runnerRes.json();
+    if (!tasksRes.ok) {
+      const p = await tasksRes.json().catch(() => ({}));
+      const cls = window.AI_TEAM.classifyApiFailure(null, tasksRes.status, p);
+      throw Object.assign(new Error(cls.detail), { apiFailure: cls });
+    }
+
+    const tasks = await tasksRes.json();
+    const agents = agentsRes.ok ? await agentsRes.json().catch(() => []) : [];
+    const runner = runnerRes.ok ? await runnerRes.json().catch(() => null) : null;
+    const projects = projRes.ok ? await projRes.json().catch(() => []) : [];
+
+    execState.tasks = Array.isArray(tasks) ? tasks : [];
+    execState.agents = Array.isArray(agents) ? agents : [];
+    execState.runner = runner;
+    execState.projects = Array.isArray(projects) && projects.length ? projects : ['General'];
+
+    // Fetch executions for filtered project or top active projects (max 4 to stay fast)
+    const filterProj = document.getElementById('projectFilter')?.value || 'all';
+    const targetProjects = filterProj !== 'all'
+      ? [filterProj]
+      : Array.from(new Set(execState.tasks.map(t => t.project).filter(Boolean))).slice(0, 4);
+
+    execState.executionsByTask = {};
+    if (targetProjects.length) {
+      const exResults = await Promise.all(
+        targetProjects.map(p => fetch(`/api/live-workspace/task-executions?project=${encodeURIComponent(p)}&limit=50`).then(r => r.ok ? r.json() : { executions: [] }).catch(() => ({ executions: [] })))
+      );
+      exResults.forEach(data => {
+        (data.executions || []).forEach(ex => {
+          if (!execState.executionsByTask[ex.task_id]) execState.executionsByTask[ex.task_id] = [];
+          execState.executionsByTask[ex.task_id].push(ex);
+        });
+      });
+    }
 
     const pill = document.getElementById('runnerStatusPill');
-    pill.textContent = execState.runner?.running ? `Runner Active (Queue: ${execState.runner.queue_size || 0})` : 'Runner Standby';
+    if (execState.runner) {
+      pill.textContent = execState.runner.running
+        ? `Runner Active (Queue: ${execState.runner.queue_size || 0})`
+        : 'Runner Standby';
+      pill.className = `badge ${execState.runner.running ? 'badge-success' : 'badge-neutral'} font-mono text-[11px]`;
+    }
 
-    populateProjectFilter();
+    banner.classList.add('hidden');
+    populateFilters();
     updateStats();
-    renderTaskList();
+    renderTaskViews();
+    if (execState.selectedTaskId) {
+      const stillExists = execState.tasks.find(t => t.id === execState.selectedTaskId);
+      if (stillExists) {
+        document.getElementById('metadataContent').innerHTML = buildInspectorHtml(stillExists, 'desktop');
+        if (document.getElementById('metadataModal').classList.contains('open')) {
+          document.getElementById('metadataModalContent').innerHTML = buildInspectorHtml(stillExists, 'mobile');
+        }
+      }
+    }
   } catch (e) {
     console.error('Failed to load execution data:', e);
-    document.getElementById('timelineStream').innerHTML = '<div class="empty-state"><p class="text-sm text-error">Failed to load tasks</p></div>';
+    if (!silent) {
+      const cls = e.apiFailure || window.AI_TEAM.classifyApiFailure(e, 0, {});
+      banner.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: cls.kind,
+        title: cls.title,
+        detail: cls.detail,
+        retryOnClick: 'loadExecutionData()'
+      });
+      banner.classList.remove('hidden');
+    }
   }
 }
 
-function populateProjectFilter() {
-  const select = document.getElementById('projectFilter');
-  const current = select.value;
-  const projects = Array.from(new Set(execState.tasks.map(t => t.project).filter(Boolean))).sort();
-  select.innerHTML = '<option value="all">All Projects</option>' +
+function populateFilters() {
+  const projSelect = document.getElementById('projectFilter');
+  const currentProj = projSelect.value || 'all';
+  const projects = Array.from(new Set([...execState.projects, ...execState.tasks.map(t => t.project).filter(Boolean)])).sort();
+  projSelect.innerHTML = '<option value="all">All Projects</option>' +
     projects.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
-  if (projects.includes(current)) select.value = current;
+  if (projects.includes(currentProj)) projSelect.value = currentProj;
+
+  const agentSelect = document.getElementById('agentFilter');
+  const currentAgent = agentSelect.value || 'all';
+  agentSelect.innerHTML = '<option value="all">All Agents</option>' +
+    execState.agents.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.id)})</option>`).join('');
+  if (execState.agents.some(a => a.id === currentAgent)) agentSelect.value = currentAgent;
+
+  const newProjSelect = document.getElementById('newTaskProject');
+  if (newProjSelect) {
+    const curNew = newProjSelect.value;
+    newProjSelect.innerHTML = projects.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+    if (curNew && projects.includes(curNew)) newProjSelect.value = curNew;
+    else if (currentProj !== 'all' && projects.includes(currentProj)) newProjSelect.value = currentProj;
+    else if (projects.includes('General')) newProjSelect.value = 'General';
+  }
+  const newAgentSelect = document.getElementById('newTaskAgent');
+  if (newAgentSelect) {
+    const enabledAgents = execState.agents.filter(a => Number(a.enabled) === 1);
+    newAgentSelect.innerHTML = '<option value="">Queue only (manual dispatch later)</option>' +
+      enabledAgents.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.role)})</option>`).join('');
+  }
+
+  const streamBtn = document.getElementById('runProjectStreamBtn');
+  if (streamBtn) {
+    streamBtn.classList.toggle('hidden', projSelect.value === 'all');
+  }
+}
+
+function onProjectFilterChange() {
+  loadExecutionData(false);
+}
+
+function getFilteredTasks() {
+  const filterProj = document.getElementById('projectFilter').value;
+  const filterAgent = document.getElementById('agentFilter').value;
+  const q = (document.getElementById('taskSearchInput').value || '').trim().toLowerCase();
+
+  return execState.tasks.filter(t => {
+    if (filterProj !== 'all' && t.project !== filterProj) return false;
+    const parsed = parseTaskPayload(t.task);
+    const execs = execState.executionsByTask[t.id] || [];
+    const execAgent = execs[0]?.agent_id || parsed.agent || '';
+    if (filterAgent !== 'all' && execAgent !== filterAgent) return false;
+    if (q) {
+      const hay = `#${t.id} ${t.project} ${parsed.title} ${parsed.description} ${execAgent} ${t.status}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
 }
 
 function updateStats() {
+  const counts = {
+    backlog: 0, ready: 0, assigned: 0, in_progress: 0, blocked: 0,
+    review: 0, qa: 0, failed: 0, verified: 0, done: 0
+  };
+  execState.tasks.forEach(t => {
+    const lane = classifyTaskLane(t);
+    counts[lane] = (counts[lane] || 0) + 1;
+  });
   document.getElementById('statTotal').textContent = execState.tasks.length;
-  document.getElementById('statPending').textContent = execState.tasks.filter(t => t.status === 'pending' || t.status === 'running').length;
-  document.getElementById('statCompleted').textContent = execState.tasks.filter(t => t.status === 'completed').length;
-  document.getElementById('statFailed').textContent = execState.tasks.filter(t => t.status === 'failed').length;
+  document.getElementById('statBacklog').textContent = counts.backlog;
+  document.getElementById('statReady').textContent = counts.ready;
+  document.getElementById('statAssigned').textContent = counts.assigned;
+  document.getElementById('statInProgress').textContent = counts.in_progress;
+  document.getElementById('statBlocked').textContent = counts.blocked;
+  document.getElementById('statReview').textContent = counts.review;
+  document.getElementById('statQa').textContent = counts.qa;
+  document.getElementById('statFailed').textContent = counts.failed;
+  document.getElementById('statVerified').textContent = counts.verified;
+  document.getElementById('statDone').textContent = counts.done;
 }
 
-function renderTaskList() {
-  const stream = document.getElementById('timelineStream');
-  const filterProj = document.getElementById('projectFilter').value;
-  const tasks = filterProj === 'all' ? execState.tasks : execState.tasks.filter(t => t.project === filterProj);
+function setTaskViewMode(mode) {
+  execState.viewMode = mode;
+  document.getElementById('viewBoardBtn').className = mode === 'board' ? 'px-2.5 py-1 rounded-md font-medium bg-bg-elevated text-fg' : 'px-2.5 py-1 rounded-md font-medium text-fg-muted';
+  document.getElementById('viewListBtn').className = mode === 'list' ? 'px-2.5 py-1 rounded-md font-medium bg-bg-elevated text-fg' : 'px-2.5 py-1 rounded-md font-medium text-fg-muted';
+  renderTaskViews();
+}
 
-  if (!tasks.length) {
-    stream.innerHTML = `
-      <div class="empty-state">
-        <p class="empty-state-title">No tasks found</p>
-        <p class="empty-state-description mb-0">Create a project or queue a task from Home or Team Chat.</p>
+function selectMobileLane(laneKey) {
+  execState.activeMobileLane = laneKey;
+  renderTaskViews();
+}
+
+function renderTaskCardHtml(t, laneMeta) {
+  const parsed = parseTaskPayload(t.task);
+  const execs = execState.executionsByTask[t.id] || [];
+  const latestExec = execs[0] || null;
+  const assignedAgent = latestExec?.agent_id || parsed.agent || '';
+  const filesList = Array.isArray(t.files_changed) ? t.files_changed : (Array.isArray(latestExec?.files_changed) ? latestExec.files_changed : parsed.files);
+  const testsRun = Array.isArray(t.tests_run) ? t.tests_run : (Array.isArray(latestExec?.tests_run) ? latestExec.tests_run : []);
+  const selected = execState.selectedTaskId === t.id;
+  const cardTone = laneMeta.key === 'verified'
+    ? 'border-sky-500/60 bg-bg-tertiary'
+    : laneMeta.key === 'done'
+      ? 'border-success/60 bg-bg-tertiary'
+      : (selected ? 'border-primary-border bg-bg-hover' : 'border-border bg-bg-tertiary');
+
+  return `
+    <button type="button" onclick="inspectTask(${t.id})"
+      class="w-full text-left p-3 rounded-xl border ${cardTone} hover:border-primary-border transition-colors space-y-1.5">
+      <div class="flex items-center justify-between gap-1.5 flex-wrap">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="font-mono text-[11px] text-fg-subtle">#${t.id}</span>
+          <span class="badge ${laneMeta.badgeCls} text-[10px] inline-flex items-center gap-1">${laneMeta.key === 'verified' ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>' : laneMeta.key === 'done' ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' : ''}${escapeHtml(laneMeta.label)}</span>
+          ${parsed.priority ? `<span class="badge badge-neutral text-[10px] font-mono">${escapeHtml(parsed.priority)}</span>` : ''}
+        </div>
+        <span class="badge badge-neutral text-[10px] font-mono truncate max-w-[110px]">${escapeHtml(t.project || 'General')}</span>
       </div>
-    `;
+      <div class="text-xs sm:text-sm font-medium text-fg line-clamp-2 break-words">${escapeHtml(parsed.title)}</div>
+      <div class="flex items-center justify-between gap-2 text-[10px] font-mono text-fg-muted">
+        <span>Files: ${filesList.length}</span>
+        <span>Tests: ${testsRun.length || (latestExec ? '0' : '—')}</span>
+        <span>Logs: ${execs.length}</span>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-fg-subtle pt-0.5">
+        <span class="truncate">${assignedAgent ? `@${escapeHtml(assignedAgent)}` : 'Unassigned'}</span>
+        <span class="flex-shrink-0">${escapeHtml((t.created || '').replace(' IST', '').slice(5, 16))}</span>
+      </div>
+    </button>
+  `;
+}
+
+function renderTaskViews() {
+  const tasks = getFilteredTasks();
+  const board = document.getElementById('taskBoardGrid');
+  const list = document.getElementById('timelineStream');
+  const chips = document.getElementById('mobileLaneChips');
+
+  const buckets = {
+    backlog: [], ready: [], assigned: [], in_progress: [], blocked: [],
+    review: [], qa: [], failed: [], verified: [], done: []
+  };
+  tasks.forEach(t => {
+    const lane = classifyTaskLane(t);
+    (buckets[lane] || buckets.backlog).push(t);
+  });
+
+  // Mobile lane switcher pills
+  chips.innerHTML = [
+    `<button type="button" onclick="selectMobileLane('all')" class="btn ${execState.activeMobileLane === 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm flex-shrink-0">All (${tasks.length})</button>`,
+    ...TASK_LANES.map(l => `
+      <button type="button" onclick="selectMobileLane('${l.key}')" class="btn ${execState.activeMobileLane === l.key ? 'btn-primary' : 'btn-secondary'} btn-sm flex-shrink-0">
+        ${escapeHtml(l.label)} (${buckets[l.key].length})
+      </button>
+    `)
+  ].join('');
+
+  if (execState.viewMode === 'list') {
+    board.classList.add('hidden');
+    list.classList.remove('hidden');
+    if (!tasks.length) {
+      list.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: 'empty',
+        title: 'No matching tasks',
+        detail: 'Create a task above or clear active filters.',
+        retryOnClick: 'openNewTaskModal()',
+        retryLabel: '+ New Task'
+      });
+      return;
+    }
+    const visible = execState.activeMobileLane === 'all' ? tasks : buckets[execState.activeMobileLane] || [];
+    list.innerHTML = visible.map(t => {
+      const laneKey = classifyTaskLane(t);
+      const laneMeta = TASK_LANES.find(l => l.key === laneKey) || TASK_LANES[0];
+      return renderTaskCardHtml(t, laneMeta);
+    }).join('');
     return;
   }
 
-  stream.innerHTML = tasks.map(t => {
-    const badgeCls = t.status === 'completed' ? 'badge-success' : t.status === 'failed' ? 'badge-error' : t.status === 'running' ? 'badge-primary' : 'badge-warning';
-    const selected = execState.selectedTaskId === t.id;
+  list.classList.add('hidden');
+  board.classList.remove('hidden');
+
+  if (!tasks.length) {
+    board.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+      kind: 'empty',
+      title: 'No tasks on board',
+      detail: 'Queue a task from here or create a structured project on Home.',
+      retryOnClick: 'openNewTaskModal()',
+      retryLabel: '+ New Task'
+    })}</div>`;
+    return;
+  }
+
+  const isMobile = window.innerWidth < 1024;
+  const lanesToShow = (isMobile && execState.activeMobileLane !== 'all')
+    ? TASK_LANES.filter(l => l.key === execState.activeMobileLane)
+    : TASK_LANES;
+
+  board.innerHTML = lanesToShow.map(lane => {
+    const items = buckets[lane.key];
     return `
-      <button type="button" onclick="inspectTask(${t.id})"
-        class="w-full text-left p-3.5 rounded-xl bg-bg-tertiary border ${selected ? 'border-primary-border bg-bg-hover' : 'border-border'} hover:border-primary-border transition-colors">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
+      <section class="card overflow-hidden flex flex-col">
+        <div class="card-header px-3 py-2.5 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="font-mono text-xs text-fg-subtle">#${t.id}</span>
-            <span class="badge ${badgeCls}">${escapeHtml(t.status || 'pending')}</span>
-            <span class="badge badge-neutral font-mono">${escapeHtml(t.project || 'General')}</span>
+            <span class="badge ${lane.badgeCls} text-[10px]">${escapeHtml(lane.label)}</span>
           </div>
-          <span class="font-mono text-[11px] text-fg-subtle">${escapeHtml(t.created || '')}</span>
+          <span class="font-mono text-xs text-fg-muted">${items.length}</span>
         </div>
-        <p class="text-sm text-fg mt-2 break-words">${escapeHtml(t.task || 'Untitled task')}</p>
-      </button>
+        <div class="p-2.5 space-y-2 max-h-[360px] overflow-y-auto">
+          ${items.length ? items.map(t => renderTaskCardHtml(t, lane)).join('') : '<div class="py-6 text-center text-[11px] text-fg-subtle">No tasks</div>'}
+        </div>
+      </section>
     `;
   }).join('');
+}
+
+function buildInspectorHtml(task, scope) {
+  const activeAgents = execState.agents.filter(a => Number(a.enabled) === 1);
+  const parsed = parseTaskPayload(task.task);
+  const selectId = `dispatchAgentSelect-${scope}`;
+  const execs = execState.executionsByTask[task.id] || [];
+  const latestExec = execs[0] || null;
+  const runningExec = execState.runner?.running_executions?.find(r => r.task_id === task.id) || execs.find(e => e.status === 'running');
+  const laneKey = classifyTaskLane(task);
+  const laneMeta = TASK_LANES.find(l => l.key === laneKey) || TASK_LANES[0];
+
+  const agentOptions = activeAgents.map(a => {
+    const sel = (parsed.agent && parsed.agent === a.id) ? 'selected' : '';
+    return `<option value="${escapeHtml(a.id)}" ${sel}>${escapeHtml(a.name)} (${escapeHtml(a.role)})</option>`;
+  }).join('');
+
+  return `
+    <div class="space-y-3.5 text-sm">
+      <div class="p-3 rounded-xl bg-bg-tertiary border border-border space-y-1">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-mono text-xs text-fg-subtle">Task #${task.id} · DB: ${escapeHtml(task.status)}</span>
+          <span class="badge ${laneMeta.badgeCls}">${escapeHtml(laneMeta.label)}</span>
+        </div>
+        <div class="font-semibold text-fg">${escapeHtml(parsed.title)}</div>
+        <div class="text-xs font-mono text-fg-muted">Project: <a href="/live-workspace/${encodeURIComponent(task.project || 'General')}" class="text-primary hover:underline">${escapeHtml(task.project || 'General')}</a> · ${escapeHtml(task.created || '')}</div>
+      </div>
+
+      <div>
+        <div class="text-xs font-medium text-fg-muted mb-1">Specification / Prompt</div>
+        <div class="p-3 rounded-lg bg-bg-tertiary border border-border whitespace-pre-wrap break-words text-xs text-fg max-h-40 overflow-y-auto">${escapeHtml(parsed.description || task.task)}</div>
+      </div>
+
+      ${parsed.files.length ? `
+      <div>
+        <div class="text-xs font-medium text-fg-muted mb-1">Target files</div>
+        <div class="flex flex-wrap gap-1">${parsed.files.map(f => `<span class="badge badge-neutral font-mono text-[10px]">${escapeHtml(f)}</span>`).join('')}</div>
+      </div>` : ''}
+
+      ${parsed.criteria.length ? `
+      <div>
+        <div class="text-xs font-medium text-fg-muted mb-1">Acceptance criteria</div>
+        <ul class="list-disc pl-4 space-y-0.5 text-xs text-fg-muted">${parsed.criteria.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul>
+      </div>` : ''}
+
+      ${latestExec ? `
+      <div class="p-3 rounded-xl bg-bg border border-border space-y-1.5">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-mono text-fg-muted">Per-Task Logs (Exec #${latestExec.id} · @${escapeHtml(latestExec.agent_id || 'agent')})</span>
+          <span class="badge ${latestExec.status === 'completed' ? 'badge-success' : latestExec.status === 'failed' || latestExec.status === 'cancelled' ? 'badge-error' : 'badge-primary'} text-[10px]">${escapeHtml(latestExec.status)}</span>
+        </div>
+        ${latestExec.error ? `<div class="p-2 rounded bg-error-subtle border border-error/40 text-xs text-error-fg font-mono break-words">${escapeHtml(latestExec.error)}</div>` : ''}
+        ${latestExec.output ? `<pre class="p-2 rounded bg-bg-tertiary border border-border text-[11px] font-mono text-fg overflow-x-auto max-h-36 whitespace-pre-wrap">${escapeHtml(latestExec.output)}</pre>` : '<div class="text-xs text-fg-muted">No execution output captured yet.</div>'}
+      </div>` : '<div class="p-2.5 rounded-lg bg-bg-tertiary border border-border text-xs text-fg-muted">Per-Task Logs: No agent execution runs recorded yet.</div>'}
+
+      <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border text-xs space-y-1">
+        <div class="text-xs font-medium text-fg-muted">Tests run &amp; verification</div>
+        <div class="text-fg-muted">${Array.isArray(task.tests_run) && task.tests_run.length ? escapeHtml(JSON.stringify(task.tests_run)) : 'Contract 8 pending — structured test run & VERIFIED vs DONE transition API not in backend yet.'}</div>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-border">
+        <label class="form-label text-xs mb-1" for="${selectId}">Dispatch to Agent Runner</label>
+        <div class="flex gap-2">
+          <select id="${selectId}" class="form-select text-xs flex-1">
+            ${agentOptions || '<option value="">No enabled agents</option>'}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="dispatchTask(${task.id}, '${scope}')">Run</button>
+        </div>
+      </div>
+
+      ${runningExec ? `
+      <div class="flex gap-2 pt-1">
+        <button type="button" class="btn btn-success btn-sm flex-1" onclick="completeExecution(${runningExec.id}, ${task.id}, 'completed')">Approve / Complete</button>
+        <button type="button" class="btn btn-error btn-sm flex-1" onclick="cancelRunningTask(${runningExec.id}, ${task.id})">Cancel</button>
+      </div>` : ''}
+    </div>
+  `;
 }
 
 function inspectTask(taskId) {
   const task = execState.tasks.find(t => t.id === taskId);
   if (!task) return;
   execState.selectedTaskId = taskId;
-  renderTaskList();
+  const badge = document.getElementById('inspectorTaskIdBadge');
+  if (badge) badge.textContent = `#${task.id}`;
+  renderTaskViews();
 
-  const activeAgents = execState.agents.filter(a => Number(a.enabled) === 1);
-  const agentOptions = activeAgents.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.role)})</option>`).join('');
-
-  const html = `
-    <div class="space-y-4 text-sm">
-      <div class="p-3.5 rounded-xl bg-bg-tertiary border border-border">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-mono text-xs text-fg-subtle">Task #${task.id}</span>
-          <span class="badge badge-primary">${escapeHtml(task.status)}</span>
-        </div>
-        <div class="font-semibold text-fg mt-1">${escapeHtml(task.project)}</div>
-        <div class="text-xs font-mono text-fg-muted mt-0.5">${escapeHtml(task.created || '')}</div>
-      </div>
-
-      <div>
-        <div class="text-xs font-mono uppercase text-fg-subtle mb-1">Task Description</div>
-        <div class="p-3 rounded-lg bg-bg-tertiary border border-border whitespace-pre-wrap break-words text-fg">${escapeHtml(task.task)}</div>
-      </div>
-
-      <div class="space-y-2 pt-2 border-t border-border">
-        <label class="form-label mb-1" for="dispatchAgentSelect">Dispatch to Agent Runner</label>
-        <div class="flex gap-2">
-          <select id="dispatchAgentSelect" class="form-select flex-1">
-            ${agentOptions || '<option value="">No enabled agents</option>'}
-          </select>
-          <button type="button" class="btn btn-primary btn-sm" onclick="dispatchTask(${task.id}, '${escapeHtml(task.project)}')">Run</button>
-        </div>
-        <p class="text-xs text-fg-muted">Requires an enabled agent with an assigned provider in Settings / Agent Config.</p>
-      </div>
-    </div>
-  `;
-
-  document.getElementById('metadataContent').innerHTML = html;
-  document.getElementById('metadataModalContent').innerHTML = html;
-  if (window.innerWidth < 1024) {
+  document.getElementById('metadataContent').innerHTML = buildInspectorHtml(task, 'desktop');
+  document.getElementById('metadataModalContent').innerHTML = buildInspectorHtml(task, 'mobile');
+  if (window.innerWidth < 1280) {
     document.getElementById('metadataModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function openNewTaskModal() {
+  populateFilters();
+  document.getElementById('newTaskText').value = '';
+  document.getElementById('newTaskModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('newTaskText').focus();
+}
+
+function closeNewTaskModal() {
+  document.getElementById('newTaskModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+async function handleCreateNewTask(e) {
+  e.preventDefault();
+  const project = document.getElementById('newTaskProject').value || 'General';
+  const taskText = document.getElementById('newTaskText').value.trim();
+  const agentId = document.getElementById('newTaskAgent').value;
+  if (!taskText) return;
+
+  const btn = document.getElementById('submitNewTaskBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/task', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project, task: taskText })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to create task');
+
+    closeNewTaskModal();
+    await loadExecutionData();
+
+    if (agentId) {
+      const newest = execState.tasks.find(t => t.project === project && String(t.task).trim() === taskText);
+      if (newest) {
+        await fetch(`/api/live-workspace/task/${newest.id}/start?project=${encodeURIComponent(project)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agent_id: agentId })
+        }).then(async r => {
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) window.AI_TEAM.showToast(`Task queued, but dispatch failed: ${d.error || r.status}`, 'warning');
+          else window.AI_TEAM.showToast(`Task #${newest.id} queued & dispatched to ${agentId}`, 'success');
+        });
+        await loadExecutionData();
+      }
+    } else {
+      window.AI_TEAM.showToast(`Task created in "${project}"`, 'success');
+    }
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Failed to queue task', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function completeExecution(executionId, taskId, status) {
+  const task = execState.tasks.find(t => t.id === taskId);
+  const project = task?.project || 'General';
+  try {
+    const res = await fetch(`/api/live-workspace/task/${executionId}/complete?project=${encodeURIComponent(project)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, output: status === 'completed' ? 'Marked completed via Task Board' : '' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Update failed');
+    window.AI_TEAM.showToast(`Execution #${executionId} marked ${status}`, 'success');
+    await loadExecutionData();
+    inspectTask(taskId);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function cancelRunningTask(executionId, taskId) {
+  const task = execState.tasks.find(t => t.id === taskId);
+  const project = task?.project || 'General';
+  try {
+    const res = await fetch(`/api/live-workspace/task/${executionId}/cancel?project=${encodeURIComponent(project)}`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Cancel failed');
+    window.AI_TEAM.showToast(data.message || 'Execution cancelled', 'info');
+    await loadExecutionData();
+    if (execState.selectedTaskId) inspectTask(execState.selectedTaskId);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
   }
 }
 
 function closeMetadataModal() {
   document.getElementById('metadataModal').classList.remove('open');
+  document.body.style.overflow = '';
 }
 
-async function dispatchTask(taskId, project) {
-  const select = document.querySelector('#metadataModal.open #dispatchAgentSelect') || document.getElementById('dispatchAgentSelect');
+async function dispatchTask(taskId, scope) {
+  const task = execState.tasks.find(t => t.id === taskId);
+  const project = task?.project || 'General';
+  const select = document.getElementById(`dispatchAgentSelect-${scope}`);
   const agentId = select?.value;
   if (!agentId) {
     window.AI_TEAM.showToast('No enabled agent selected', 'warning');
@@ -233,13 +748,63 @@ async function dispatchTask(taskId, project) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ agent_id: agentId })
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Failed to start task');
     window.AI_TEAM.showToast(data.message || 'Task submitted', 'success');
     await loadExecutionData();
+    inspectTask(taskId);
   } catch (err) {
     window.AI_TEAM.showToast(err.message, 'error');
   }
+}
+
+function runSelectedProjectStream() {
+  const project = document.getElementById('projectFilter').value;
+  if (!project || project === 'all') return;
+  if (execState.projectStreamEs) {
+    execState.projectStreamEs.close();
+    execState.projectStreamEs = null;
+  }
+  const card = document.getElementById('projectStreamCard');
+  const log = document.getElementById('projectStreamLog');
+  document.getElementById('projectStreamTitle').textContent = `Running pending tasks in ${project}...`;
+  log.textContent = '';
+  card.classList.remove('hidden');
+
+  const es = new EventSource(`/api/projects/${encodeURIComponent(project)}/execute/stream`);
+  execState.projectStreamEs = es;
+  es.onmessage = (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      log.textContent += `[${msg.type || 'event'}] ${msg.title || msg.message || ''} ${msg.error ? 'ERROR: ' + msg.error : ''}\n`;
+      log.scrollTop = log.scrollHeight;
+      if (msg.type === 'complete') {
+        document.getElementById('projectStreamTitle').textContent = `Pipeline finished (${msg.completed}/${msg.total})`;
+        es.close();
+        loadExecutionData(true);
+      }
+    } catch {
+      log.textContent += `${ev.data}\n`;
+    }
+  };
+  es.onerror = () => {
+    log.textContent += '[stream closed]\n';
+    es.close();
+    loadExecutionData(true);
+  };
+}
+
+function closeProjectStreamCard() {
+  if (execState.projectStreamEs) {
+    execState.projectStreamEs.close();
+    execState.projectStreamEs = null;
+  }
+  document.getElementById('projectStreamCard').classList.add('hidden');
+}
+
+function toggleTaskAutoRefresh() {
+  execState.autoRefresh = !execState.autoRefresh;
+  document.getElementById('autoRefreshToggleBtn').textContent = execState.autoRefresh ? 'Auto: ON' : 'Auto: OFF';
 }
 
 function escapeHtml(text) {

@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Tools Registry - AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Tools Registry</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-display font-semibold text-fg">Tools &amp; MCP Marketplace</h1>
+      <p class="text-xs sm:text-sm text-fg-muted mt-0.5">Inspect installation state, license metadata, and agent access permissions via <code>/api/tools</code>.</p>
+    </div>
+    <button id="refresh-tools-btn" type="button" class="btn btn-secondary btn-sm self-start sm:self-auto">Refresh Tools</button>
+  </div>
+
+  <!-- Stats Overview -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+    <div class="card card-body py-3 text-center">
+      <div id="total-tools" class="text-2xl font-display font-semibold text-fg tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">Total Tools</div>
+    </div>
+    <div class="card card-body py-3 text-center">
+      <div id="installed-tools" class="text-2xl font-display font-semibold text-success-fg tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">Installed</div>
+    </div>
+    <div class="card card-body py-3 text-center">
+      <div id="healthy-tools" class="text-2xl font-display font-semibold text-primary tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">Healthy</div>
+    </div>
+    <div class="card card-body py-3 text-center">
+      <div id="enabled-tools" class="text-2xl font-display font-semibold text-fg tabular-nums">0</div>
+      <div class="text-xs text-fg-muted mt-0.5">Enabled</div>
+    </div>
+  </div>
+
+  <!-- Search & Filters -->
+  <div class="card card-body">
+    <div class="flex flex-col sm:flex-row gap-3">
+      <div class="flex-1">
+        <label class="sr-only" for="tool-search">Search tools</label>
+        <input type="search" id="tool-search" class="form-input" placeholder="Search by tool name or description...">
+      </div>
+      <div class="sm:w-56">
+        <label class="sr-only" for="category-filter">Category</label>
+        <select id="category-filter" class="form-select">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+      <button id="clear-filters-btn" type="button" class="btn btn-ghost btn-sm">Clear Filters</button>
+    </div>
+  </div>
+
+  <!-- Tools Grid -->
+  <div id="tools-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+</div>
+
+<!-- Tool Detail Modal -->
+<div id="tool-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-tool-title">
+  <div class="modal-content max-w-2xl w-full">
+    <div class="modal-header">
+      <h3 id="modal-tool-title" class="text-lg font-display font-semibold text-fg">Tool Details</h3>
+      <button id="modal-close" type="button" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body text-xs space-y-3" id="modal-content"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeToolModal()">Close</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let currentFilter = { category: '', search: '' };
+
+async function loadCategories() {
+  try {
+    const res = await fetch('/api/tools/categories');
+    if (!res.ok) return;
+    const data = await res.json();
+    const select = document.getElementById('category-filter');
+    select.innerHTML = '<option value="">All Categories</option>';
+    (data.categories || []).forEach(cat => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat.charAt(0).toUpperCase() + cat.slice(1).replace(/-/g, ' ');
+      select.appendChild(opt);
+    });
+  } catch (_) {}
+}
+
+async function loadTools() {
+  const container = document.getElementById('tools-container');
+  container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading tool registry...' })}</div>`;
+
+  try {
+    const params = new URLSearchParams();
+    if (currentFilter.category) params.set('category', currentFilter.category);
+    if (currentFilter.search) params.set('search', currentFilter.search);
+    const qs = params.toString();
+    const res = await fetch(qs ? `/api/tools?${qs}` : '/api/tools');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const info = window.AI_TEAM.classifyApiFailure(null, res.status, data);
+      container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+        ...info,
+        detail: data.error || `Backend /api/tools returned HTTP ${res.status}. Pending Claude fix for core/tool_registry.py.`,
+        retryOnClick: 'loadTools()'
+      })}</div>`;
+      return;
+    }
+
+    const tools = data.tools || [];
+    document.getElementById('total-tools').textContent = tools.length;
+    document.getElementById('installed-tools').textContent = tools.filter(t => t.installed).length;
+    document.getElementById('healthy-tools').textContent = tools.filter(t => t.health_status === 'healthy').length;
+    document.getElementById('enabled-tools').textContent = tools.filter(t => t.enabled).length;
+
+    if (!tools.length) {
+      container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No tools matched filters' })}</div>`;
+      return;
+    }
+
+    container.innerHTML = tools.map(tool => {
+      const healthCls = tool.installed
+        ? (tool.health_status === 'healthy' ? 'badge-success' : 'badge-warning')
+        : 'badge-neutral';
+      const healthLabel = tool.installed
+        ? (tool.health_status === 'healthy' ? 'Healthy' : (tool.health_status || 'Unhealthy'))
+        : 'Not Installed';
+      return `
+        <article class="card card-body flex flex-col justify-between gap-3">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-display font-semibold text-sm text-fg truncate">${esc(tool.name)}</h3>
+                <span class="badge badge-neutral mt-1">${esc(tool.license || 'unknown')}</span>
+              </div>
+              <span class="badge ${tool.enabled ? 'badge-success' : 'badge-error'} flex-shrink-0">${tool.enabled ? 'Enabled' : 'Disabled'}</span>
+            </div>
+            <p class="text-xs text-fg-muted break-words">${esc(tool.description || 'No description')}</p>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="badge badge-neutral">${esc(tool.category || 'other')}</span>
+              <span class="badge badge-neutral">${esc((tool.install_method || 'pip').toUpperCase())}</span>
+              ${tool.api_required ? '<span class="badge badge-warning">API Key Required</span>' : ''}
+              <span class="badge ${healthCls}">${esc(healthLabel)}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 pt-2 border-t border-border">
+            <button type="button" class="btn btn-sm ${tool.enabled ? 'btn-secondary' : 'btn-primary'}" onclick="toggleTool('${esc(tool.id)}', ${!tool.enabled})">${tool.enabled ? 'Disable' : 'Enable'}</button>
+            <button type="button" class="btn btn-sm btn-ghost" onclick="showToolDetail('${esc(tool.id)}')">Details</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+  } catch (e) {
+    const info = window.AI_TEAM.classifyApiFailure(e, 0, null);
+    container.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ ...info, retryOnClick: 'loadTools()' })}</div>`;
+  }
+}
+
+async function toggleTool(toolId, enabled) {
+  try {
+    const res = await fetch(`/api/tools/${encodeURIComponent(toolId)}/enable`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled })
+    });
+    if (res.ok) {
+      window.AI_TEAM.showToast(`Tool ${enabled ? 'enabled' : 'disabled'}`, 'success');
+      loadTools();
+    } else {
+      window.AI_TEAM.showToast('Failed to toggle tool', 'error');
+    }
+  } catch (e) {
+    window.AI_TEAM.showToast(e.message || 'Network error', 'error');
+  }
+}
+
+async function showToolDetail(toolId) {
+  const modal = document.getElementById('tool-modal');
+  const content = document.getElementById('modal-content');
+  modal.classList.add('open');
+  content.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading tool details...' });
+
+  try {
+    const res = await fetch(`/api/tools/${encodeURIComponent(toolId)}`);
+    const tool = await res.json().catch(() => ({}));
+    if (!res.ok || tool.error) {
+      content.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'error', title: 'Tool lookup failed', detail: tool.error || `HTTP ${res.status}` });
+      return;
+    }
+    document.getElementById('modal-tool-title').textContent = tool.name || toolId;
+    content.innerHTML = `
+      <p class="text-fg-muted">${esc(tool.description || '')}</p>
+      <div class="grid grid-cols-2 gap-2 bg-bg-tertiary p-3 rounded-lg border border-border">
+        <div><span class="text-fg-muted">Category:</span> <strong class="text-fg">${esc(tool.category)}</strong></div>
+        <div><span class="text-fg-muted">License:</span> <strong class="text-fg">${esc(tool.license)}</strong></div>
+        <div><span class="text-fg-muted">Install Method:</span> <strong class="text-fg">${esc(tool.install_method)}</strong></div>
+        <div><span class="text-fg-muted">Health:</span> <strong class="text-fg">${esc(tool.health_status)}</strong></div>
+      </div>
+      ${tool.repo ? `<div>Repo: <a href="${esc(tool.repo)}" target="_blank" rel="noopener noreferrer" class="text-primary underline break-all">${esc(tool.repo)}</a></div>` : ''}
+      ${(tool.dependencies || []).length ? `<div>Dependencies: <span class="font-mono text-fg">${esc(tool.dependencies.join(', '))}</span></div>` : ''}
+    `;
+  } catch (e) {
+    content.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+}
+
+function closeToolModal() {
+  document.getElementById('tool-modal').classList.remove('open');
+}
+
+document.getElementById('refresh-tools-btn').addEventListener('click', loadTools);
+document.getElementById('modal-close').addEventListener('click', closeToolModal);
+document.getElementById('category-filter').addEventListener('change', (e) => {
+  currentFilter.category = e.target.value;
+  loadTools();
+});
+let searchTimer;
+document.getElementById('tool-search').addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    currentFilter.search = e.target.value.trim();
+    loadTools();
+  }, 200);
+});
+document.getElementById('clear-filters-btn').addEventListener('click', () => {
+  currentFilter = { category: '', search: '' };
+  document.getElementById('tool-search').value = '';
+  document.getElementById('category-filter').value = '';
+  loadTools();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadCategories();
+  loadTools();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}War Room Control - AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ War Room Contract</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+  <div class="card border-brand-500/40 bg-bg-elevated">
+    <div class="card-body py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="badge badge-info">Modular View</span>
+          <h1 class="text-lg font-display font-semibold text-fg">War Room &amp; Orchestrator</h1>
+        </div>
+        <p class="text-xs text-fg-muted">Persisted owner + agent project collaboration lives at <a href="/team-chat" class="text-primary underline">/team-chat</a>. This modular panel binds to <code>/api/agent-messages</code> and <code>/api/task-board</code>.</p>
+      </div>
+      <div class="flex gap-2">
+        <a href="/team-chat" class="btn btn-primary btn-sm">Open Persisted War Room</a>
+        <button id="wr-refresh" type="button" class="btn btn-secondary btn-sm">Refresh</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <aside class="lg:col-span-3 card">
+      <div class="card-header"><h2 class="text-xs font-display font-semibold text-fg">Agents</h2></div>
+      <div id="wr-agents" class="card-body space-y-1.5 text-xs"></div>
+    </aside>
+
+    <section class="lg:col-span-6 card flex flex-col min-h-[380px]">
+      <div class="card-header"><h2 class="text-sm font-display font-semibold text-fg">Agent Message Bus</h2></div>
+      <div id="wr-feed" class="card-body flex-1 space-y-2 overflow-y-auto max-h-[360px] text-xs"></div>
+      <form id="wr-form" class="p-3 border-t border-border flex flex-wrap gap-2">
+        <input id="wr-to" type="text" class="form-input text-xs w-28" value="opencode" placeholder="to agent" required>
+        <input id="wr-content" type="text" class="form-input text-xs flex-1" placeholder="Direct message or @mention..." required>
+        <button type="submit" class="btn btn-primary btn-sm">Send</button>
+      </form>
+    </section>
+
+    <aside class="lg:col-span-3 card">
+      <div class="card-header"><h2 class="text-xs font-display font-semibold text-fg">Task Board &amp; Plan</h2></div>
+      <div class="card-body space-y-3 text-xs">
+        <div id="wr-tasks" class="space-y-1.5"></div>
+        <div class="pt-2 border-t border-border space-y-2">
+          <input id="wr-plan-req" type="text" class="form-input text-xs" placeholder="Plan request text...">
+          <button id="wr-plan-btn" type="button" class="btn btn-secondary btn-sm w-full justify-center">Generate Orchestrator Plan</button>
+          <pre id="wr-plan-out" class="hidden bg-bg-tertiary p-2 rounded border border-border text-[11px] overflow-auto max-h-40"></pre>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function loadWarRoom() {
+  const agentsBox = document.getElementById('wr-agents');
+  const feedBox = document.getElementById('wr-feed');
+  const tasksBox = document.getElementById('wr-tasks');
+
+  try {
+    const res = await fetch('/api/agents/status');
+    const data = await res.json().catch(() => ({}));
+    const list = data.agents || [];
+    agentsBox.innerHTML = list.length ? list.map(a => `
+      <button type="button" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded hover:bg-bg-tertiary text-left" onclick="document.getElementById('wr-to').value='${esc(a.key)}'">
+        <span class="text-fg truncate">${esc(a.name || a.key)}</span>
+        <span class="badge ${a.status === 'READY' ? 'badge-success' : 'badge-neutral'}">${esc(a.status || 'UNKNOWN')}</span>
+      </button>
+    `).join('') : '<div class="text-fg-muted">No agents detected.</div>';
+  } catch (e) {
+    agentsBox.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+
+  try {
+    const res = await fetch('/api/agent-messages');
+    const data = await res.json().catch(() => ({}));
+    const msgs = data.messages || [];
+    feedBox.innerHTML = msgs.length ? msgs.map(m => `
+      <div class="rounded-lg border border-border bg-bg-tertiary p-2.5">
+        <div class="text-[11px] text-fg-muted">${esc(m.from)} → <span class="text-primary">${esc(m.to)}</span></div>
+        <div class="text-fg mt-0.5 whitespace-pre-wrap">${esc(m.content)}</div>
+      </div>
+    `).join('') : window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No agent-to-agent messages yet' });
+  } catch (e) {
+    feedBox.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+
+  try {
+    const res = await fetch('/api/task-board');
+    const data = await res.json().catch(() => ({}));
+    const entries = data.entries || [];
+    tasksBox.innerHTML = entries.length ? entries.map(t => `
+      <div class="rounded border border-border px-2 py-1.5 bg-bg-tertiary">
+        <div class="font-medium text-fg truncate">${esc(t.title)}</div>
+        <div class="text-[11px] text-fg-muted">${esc(t.status)} · ${esc(t.assigned_agent || 'unassigned')}</div>
+      </div>
+    `).join('') : '<div class="text-fg-muted">No orchestrator tasks yet.</div>';
+  } catch (_) {}
+}
+
+document.getElementById('wr-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const to = document.getElementById('wr-to').value.trim();
+  const content = document.getElementById('wr-content').value.trim();
+  if (!to || !content) return;
+  const res = await fetch('/api/agent-messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: 'owner', to, content })
+  });
+  if (res.ok) {
+    document.getElementById('wr-content').value = '';
+    loadWarRoom();
+  } else {
+    window.AI_TEAM.showToast(`HTTP ${res.status}`, 'error');
+  }
+});
+
+document.getElementById('wr-plan-btn').addEventListener('click', async () => {
+  const reqText = document.getElementById('wr-plan-req').value.trim();
+  const out = document.getElementById('wr-plan-out');
+  if (!reqText) {
+    window.AI_TEAM.showToast('Enter plan request text first', 'warning');
+    return;
+  }
+  const res = await fetch('/api/orchestrator/plan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ request: reqText })
+  });
+  const d = await res.json().catch(() => ({}));
+  out.textContent = JSON.stringify(d, null, 2);
+  out.classList.remove('hidden');
+});
+
+document.getElementById('wr-refresh').addEventListener('click', loadWarRoom);
+document.addEventListener('DOMContentLoaded', loadWarRoom);
+</script>
+{% endblock %}

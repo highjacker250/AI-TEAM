@@ -1,78 +1,304 @@
 {% extends "base.html" %}
 
-{% block title %}Team Chat — AI-TEAM{% endblock %}
+{% block title %}Live War Room &amp; Council — AI-TEAM{% endblock %}
 
 {% block content %}
 <div class="flex flex-col gap-4">
-  <!-- Header & Project Selector -->
-  <div class="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-    <div class="min-w-0">
-      <h1 class="text-xl font-display font-bold text-fg">Team Chat</h1>
-      <p class="text-xs text-fg-muted">Send instructions to your project channel or mention a specific agent.</p>
-    </div>
-    <div class="flex items-center gap-2 flex-wrap">
-      <select id="chatProjectSelect" class="form-select w-full sm:w-52" aria-label="Select project">
-        <option value="General">General</option>
-      </select>
-      <a id="openWorkspaceLink" href="/live-workspace/General" class="btn btn-outline btn-sm">Open Workspace</a>
+  <!-- Compact Header & Project Context -->
+  <div class="hud-stage p-3.5 sm:p-4">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-0.5">
+          <span class="hud-chip hud-chip-violet">Sector 05 // Council &amp; War Room</span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-display font-semibold text-fg mt-0.5">Live War Room</h1>
+        <p class="text-xs text-fg-muted">Project-isolated agent chat, council votes, handoffs, and live agent terminal output in one place.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+        <div class="inline-flex rounded-lg border border-border bg-bg p-0.5 text-xs" role="group" aria-label="Council isolation scope">
+          <button type="button" id="councilScopeProjBtn" class="btn btn-primary btn-sm" onclick="setCouncilScope('project')">Project</button>
+          <button type="button" id="councilScopeGlobalBtn" class="btn btn-ghost btn-sm" onclick="setCouncilScope('global')">Global AI-TEAM</button>
+        </div>
+        <select id="chatProjectSelect" class="form-select text-xs min-h-[38px] py-1 flex-1 sm:w-44" aria-label="Select project">
+          <option value="General">General</option>
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm min-h-[38px]" onclick="refreshCollaborationAll(true)">Refresh</button>
+        <a id="openWorkspaceLink" href="/live-workspace/General" class="btn btn-outline btn-sm min-h-[38px]">Playground</a>
+      </div>
     </div>
   </div>
 
-  <!-- Chat Container -->
-  <section class="card flex flex-col overflow-hidden" style="min-height: 62vh; max-height: 75vh;">
-    <!-- Agent Mention Chips -->
-    <div class="px-4 py-2.5 border-b border-border bg-bg-tertiary flex items-center gap-2 overflow-x-auto no-scrollbar">
-      <span class="text-[11px] font-mono uppercase text-fg-subtle flex-shrink-0">Target:</span>
-      <button type="button" class="btn btn-primary btn-sm flex-shrink-0" data-agent="" onclick="selectAgentTarget('', 'All (Log only)')">All</button>
-      <div id="agentChips" class="flex items-center gap-1.5"></div>
-    </div>
+  <!-- Feedback Banner -->
+  <div id="collabStateBanner" class="hidden"></div>
 
-    <!-- Messages -->
-    <div class="flex-1 overflow-y-auto p-4 space-y-3" id="messagesContainer">
-      <div class="empty-state">
-        <p class="text-sm text-fg-muted">Loading messages...</p>
-      </div>
-    </div>
+  <!-- Mobile View Tabs -->
+  <div class="flex lg:hidden items-center gap-1 overflow-x-auto no-scrollbar" role="tablist" aria-label="War Room views">
+    <button type="button" class="btn btn-primary btn-sm flex-1 min-h-[40px]" data-collab-tab="messages" onclick="switchCollabMobileTab('messages')">Chat (<span id="mobMsgCount">0</span>)</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-1 min-h-[40px]" data-collab-tab="councils" onclick="switchCollabMobileTab('councils')">Votes (<span id="mobVoteCount">0</span>)</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-1 min-h-[40px]" data-collab-tab="terminal" onclick="switchCollabMobileTab('terminal')">Terminal</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-1 min-h-[40px]" data-collab-tab="handoffs" onclick="switchCollabMobileTab('handoffs')">Crew &amp; Flow</button>
+  </div>
 
-    <!-- Composer -->
-    <form id="chatForm" class="p-3 sm:p-4 border-t border-border bg-bg-elevated flex flex-col gap-2">
-      <div id="mentionBanner" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-primary-subtle border border-primary-border text-xs">
-        <span class="text-primary">Dispatching task directly to <strong id="mentionBannerName"></strong></span>
-        <button type="button" class="text-fg-muted hover:text-fg" onclick="selectAgentTarget('', 'All')">Clear</button>
+  <!-- Main Live Room Grid -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <!-- Left / Main: Live Chat & Task Dispatch -->
+    <section id="collabMessagesPanel" class="card lg:col-span-7 flex flex-col overflow-hidden" style="min-height: 62vh; max-height: 78vh;">
+      <div class="px-3 sm:px-4 py-2.5 border-b border-border bg-bg-tertiary space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+            <span class="text-xs font-mono text-fg-subtle flex-shrink-0">Dispatch:</span>
+            <button type="button" class="btn btn-primary btn-sm flex-shrink-0" data-agent="" onclick="selectAgentTarget('', 'Channel Note')">All</button>
+            <div id="agentChips" class="flex items-center gap-1.5"></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="wrLiveStreamBadge" class="badge badge-neutral text-[10px]">SSE: Connecting</span>
+            <select id="messageSenderFilter" class="form-select text-xs min-h-[32px] py-0.5 w-32" aria-label="Filter messages" onchange="renderMessages()">
+              <option value="all">All Messages</option>
+              <option value="agents">Agents Only</option>
+              <option value="handoffs">Handoffs / Tasks</option>
+              <option value="owner">Owner Only</option>
+            </select>
+          </div>
+        </div>
       </div>
-      <div class="flex items-end gap-2">
-        <textarea
-          id="chatInput"
-          class="form-input flex-1 min-h-[44px] max-h-36 resize-none"
-          rows="1"
-          placeholder="Write a message or task instruction..."
-          aria-label="Chat message"
-        ></textarea>
-        <button type="submit" id="sendBtn" class="btn btn-primary flex-shrink-0" style="min-height: 44px;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-          </svg>
-          <span class="hidden sm:inline">Send</span>
-        </button>
+
+      <!-- Message Stream -->
+      <div class="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 bg-bg" id="messagesContainer">
+        <div class="py-8 text-center text-xs text-fg-muted">Loading War Room messages...</div>
+      </div>
+
+      <!-- Composer -->
+      <form id="chatForm" class="p-3 sm:p-3.5 border-t border-border bg-bg-elevated flex flex-col gap-2">
+        <div id="mentionBanner" class="hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-primary-subtle border border-primary-border text-xs">
+          <span class="text-primary truncate">Dispatching directly to <strong id="mentionBannerName"></strong> <span id="mentionInviteHint" class="text-fg-muted"></span></span>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button type="button" id="quickInviteTargetBtn" class="hidden btn btn-secondary btn-sm px-2 py-0.5 text-[11px]" onclick="inviteSelectedAgent()">Invite</button>
+            <button type="button" class="text-fg-muted hover:text-fg" onclick="selectAgentTarget('', 'Channel Note')">Clear</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] text-fg-subtle">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" id="handoffModeCheckbox" class="w-3.5 h-3.5 accent-primary-solid">
+            <span>Log as Agent Handoff</span>
+          </label>
+          <span id="handoffSenderWrap" class="hidden flex items-center gap-1">
+            <span>from</span>
+            <select id="handoffFromSelect" class="form-select text-[11px] min-h-[26px] py-0 w-28"></select>
+          </span>
+        </div>
+        <div class="flex items-end gap-2">
+          <textarea
+            id="chatInput"
+            class="form-input flex-1 min-h-[42px] max-h-32 resize-none text-sm"
+            rows="1"
+            placeholder="Message the project team, or tap @agent above to dispatch..."
+            aria-label="War Room message"
+          ></textarea>
+          <button type="submit" id="sendBtn" class="btn btn-primary flex-shrink-0" style="min-height: 42px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+            <span class="hidden sm:inline">Send</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Right Column: Councils/Voting + Live Agent Terminal Output + Handoffs/Crew -->
+    <div class="lg:col-span-5 space-y-4">
+      <!-- Project Council & Voting (Visually Distinct Governance Frame) -->
+      <section id="collabCouncilsPanel" class="card border-accent-border hidden lg:flex flex-col overflow-hidden">
+        <div class="card-header px-3.5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h2 class="text-sm font-semibold text-fg">Council &amp; Votes</h2>
+              <span class="badge badge-info font-mono text-[10px]" id="councilScopeBadge">Project: General</span>
+            </div>
+            <p class="text-[11px] text-fg-muted">Strict scope isolation · Security BLOCK cannot be overridden</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="btn btn-primary btn-sm" onclick="openCouncilProposalModal()">+ Proposal</button>
+            <span class="badge badge-primary text-[10px]" id="councilStatusBadge">Checking...</span>
+          </div>
+        </div>
+        <div id="councilsContainer" class="p-3 space-y-2.5 text-xs max-h-72 overflow-y-auto">
+          <div class="text-fg-muted py-3 text-center">Checking project councils...</div>
+        </div>
+      </section>
+
+      <!-- Live Agent Terminal Output (PTY + Command + CLI Snapshot) -->
+      <section id="collabTerminalPanel" class="card hidden lg:flex flex-col overflow-hidden">
+        <div class="card-header px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-semibold text-fg">Agent Terminal Output</h2>
+            <p class="text-[11px] text-fg-muted truncate">Live PTY / CLI stream (per-agent PTY tag: backend pending)</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <select id="wrTerminalSelect" class="form-select text-[11px] py-0.5 px-2 min-h-[30px] w-auto" aria-label="Select PTY or command">
+              <option value="">Auto PTY / latest cmd</option>
+            </select>
+            <span id="wrPtyBadge" class="badge badge-neutral text-[10px]">Idle</span>
+          </div>
+        </div>
+        <div class="p-3 space-y-2">
+          <div id="wrAgentCodingSummary" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+          <pre id="wrTerminalPre" class="rounded-lg border border-border bg-bg p-2.5 text-[11px] font-mono text-fg overflow-auto max-h-48 min-h-[120px] whitespace-pre-wrap break-words" style="overscroll-behavior: contain;">Waiting for PTY session or terminal output...</pre>
+          <div class="flex items-center justify-between text-[11px] text-fg-muted">
+            <span id="wrTerminalCaption" class="truncate">Reads /api/workspace/pty/sessions + /api/workspace/terminal</span>
+            <a id="wrActivityLink" href="/activity" class="text-primary hover:underline flex-shrink-0">Full Activity &rarr;</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Handoffs & Project Crew -->
+      <section id="collabHandoffsPanel" class="card hidden lg:flex flex-col overflow-hidden" style="max-height: 44vh;">
+        <div class="card-header px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-fg">Crew Readiness, Tasks &amp; Handoffs</h2>
+          <span class="badge badge-primary text-[10px]" id="handoffCountBadge">0</span>
+        </div>
+        <div class="p-3 space-y-3 overflow-y-auto text-xs flex-1">
+          <div>
+            <div class="text-xs font-medium text-fg-muted mb-1">CLI lifecycle status (/api/agents/status)</div>
+            <div id="wrAgentReadyStrip" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div id="crewContainer" class="space-y-1.5"></div>
+          <div class="pt-2 border-t border-border">
+            <div class="text-xs font-medium text-fg-muted mb-1.5">Project tasks summary</div>
+            <div id="wrProjectTasksList" class="space-y-1"></div>
+          </div>
+          <div class="pt-2 border-t border-border">
+            <div class="text-xs font-medium text-fg-muted mb-1.5">Recent dispatches &amp; events</div>
+            <div id="handoffsContainer" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- New Council Proposal Modal -->
+<div class="modal-overlay" id="councilProposalModal" role="dialog" aria-modal="true" aria-labelledby="councilProposalTitle">
+  <div class="modal" style="max-width: 520px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="councilProposalTitle">New Council Proposal</h2>
+      <button class="modal-close" type="button" onclick="closeCouncilProposalModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="councilProposalForm" class="modal-body space-y-3 text-xs" onsubmit="submitCouncilProposal(event)">
+      <div>
+        <span class="badge badge-info font-mono" id="councilProposalScopeBadge">Scope: General</span>
+      </div>
+      <div>
+        <label class="form-label" for="cpTitle">Proposal Title *</label>
+        <input type="text" id="cpTitle" class="form-input" placeholder="e.g. Approve schema migration for project auth" required>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label class="form-label" for="cpRisk">Risk Tier</label>
+          <select id="cpRisk" class="form-select">
+            <option value="low">Low Risk</option>
+            <option value="medium" selected>Medium Risk</option>
+            <option value="high">High Risk (Approval Gate)</option>
+            <option value="destructive">Destructive / Secret Change</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="cpQuorum">Quorum Rule</label>
+          <select id="cpQuorum" class="form-select">
+            <option value="majority" selected>Majority + 0 Security BLOCK</option>
+            <option value="unanimous">Unanimous Active Agents</option>
+            <option value="owner_required">Owner Human Approval Required</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="form-label" for="cpSummary">Decision Context &amp; Question *</label>
+        <textarea id="cpSummary" rows="3" class="form-input" placeholder="Explain architecture options, tradeoffs, and what needs votes..." required></textarea>
+      </div>
+      <div id="councilProposalFeedback" class="hidden p-2.5 rounded-lg text-xs"></div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCouncilProposalModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Open Council Vote</button>
       </div>
     </form>
-  </section>
+  </div>
+</div>
+
+<!-- Council Vote & Rationale Modal -->
+<div class="modal-overlay" id="councilVoteModal" role="dialog" aria-modal="true" aria-labelledby="councilVoteTitle">
+  <div class="modal" style="max-width: 460px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="councilVoteTitle">Record Council Vote</h2>
+      <button class="modal-close" type="button" onclick="closeCouncilVoteModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form class="modal-body space-y-3 text-xs" onsubmit="submitCouncilVoteModal(event)">
+      <input type="hidden" id="cvCouncilId">
+      <input type="hidden" id="cvVoteValue">
+      <div class="flex items-center gap-2">
+        <span class="text-fg-muted">Selected Vote:</span>
+        <span class="badge badge-primary font-mono" id="cvVoteBadge">YES</span>
+      </div>
+      <div id="cvBlockWarn" class="hidden p-2.5 rounded-lg border border-error/40 bg-error-subtle text-error-fg">
+        Security BLOCK cannot be overridden by majority vote and requires security evidence.
+      </div>
+      <div>
+        <label class="form-label" for="cvRationale">Evidence / Rationale <span id="cvReqTag">*</span></label>
+        <textarea id="cvRationale" rows="3" class="form-input" placeholder="Provide verifiable reason or evidence for this vote..."></textarea>
+      </div>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeCouncilVoteModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Submit Vote</button>
+      </div>
+    </form>
+  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+const CLI_KEYS = ['claude', 'opencode', 'agy', 'gemini', 'codex', 'qwen'];
 const chatState = {
   project: 'General',
+  councilScope: 'project',
   agents: [],
+  cliLifecycle: [],
+  projectTasks: [],
+  invitedMap: {},
+  messages: [],
+  events: [],
+  executions: [],
+  councils: [],
+  councilsPending: false,
+  ptySessions: [],
+  terminalCmds: [],
+  cliRuns: {},
   selectedAgentId: '',
-  selectedAgentName: ''
+  selectedAgentName: '',
+  activeMobileTab: 'messages',
+  pollTimer: null,
+  eventsEs: null,
+  ptyEs: null,
+  activePtyId: null
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
   setupChatListeners();
   await Promise.all([loadChatProjects(), loadChatAgents()]);
-  await loadMessages();
+  await refreshCollaborationAll(false);
+  connectWarRoomEventStream();
+  chatState.pollTimer = setInterval(() => {
+    if (!document.hidden) refreshCollaborationAll(false, true);
+  }, 6000);
+});
+
+window.addEventListener('beforeunload', () => {
+  if (chatState.pollTimer) clearInterval(chatState.pollTimer);
+  if (chatState.eventsEs) chatState.eventsEs.close();
+  closeWrPtyStream();
 });
 
 async function loadChatProjects() {
@@ -82,24 +308,489 @@ async function loadChatProjects() {
     const projects = await res.json();
     const list = Array.isArray(projects) && projects.length ? projects : ['General'];
     select.innerHTML = list.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
-    chatState.project = list.includes('General') ? 'General' : list[0];
+    const queryProj = new URLSearchParams(window.location.search).get('project');
+    const globalProj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : '';
+    const desired = queryProj || globalProj;
+    chatState.project = (desired && list.includes(desired))
+      ? desired
+      : (list.includes('General') ? 'General' : list[0]);
     select.value = chatState.project;
+    if (window.AI_TEAM?.setActiveProject) window.AI_TEAM.setActiveProject(chatState.project, false);
     updateWorkspaceLink();
   } catch {}
 }
 
+window.addEventListener('ai-team:project-changed', (e) => {
+  const next = e.detail?.project;
+  const select = document.getElementById('chatProjectSelect');
+  if (next && next !== chatState.project) {
+    chatState.project = next;
+    if (select) select.value = next;
+    closeWrPtyStream();
+    updateWorkspaceLink();
+    refreshCollaborationAll(false);
+    connectWarRoomEventStream();
+  }
+});
+
 async function loadChatAgents() {
   const chips = document.getElementById('agentChips');
+  const fromSelect = document.getElementById('handoffFromSelect');
   try {
     const res = await fetch('/api/agents');
     const agents = await res.json();
     chatState.agents = Array.isArray(agents) ? agents : [];
     chips.innerHTML = chatState.agents.map(a => `
-      <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-agent="${escapeHtml(a.id)}" onclick="selectAgentTarget('${escapeHtml(a.id)}', '${escapeHtml(a.name)}')">
+      <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-agent="${escapeHtml(a.id)}" data-agent-name="${escapeHtml(a.name)}">
         @${escapeHtml(a.name)}
       </button>
     `).join('');
+    chips.querySelectorAll('button[data-agent]').forEach(btn => {
+      btn.addEventListener('click', () => selectAgentTarget(btn.dataset.agent || '', btn.dataset.agentName || ''));
+    });
+    if (fromSelect) {
+      fromSelect.innerHTML = chatState.agents.map(a => `<option value="${escapeHtml(a.name)}">${escapeHtml(a.name)}</option>`).join('');
+    }
   } catch {}
+}
+
+function connectWarRoomEventStream() {
+  if (chatState.eventsEs) {
+    chatState.eventsEs.close();
+    chatState.eventsEs = null;
+  }
+  const badge = document.getElementById('wrLiveStreamBadge');
+  badge.className = 'badge badge-neutral text-[10px]';
+  badge.textContent = 'SSE: Connecting';
+  try {
+    const es = new EventSource(`/api/live-workspace/events/stream?project=${encodeURIComponent(chatState.project)}`);
+    chatState.eventsEs = es;
+    es.onopen = () => {
+      badge.className = 'badge badge-success text-[10px]';
+      badge.textContent = 'SSE: Live';
+    };
+    es.onmessage = () => {
+      if (!document.hidden) refreshCollaborationAll(false, true);
+    };
+    es.onerror = () => {
+      badge.className = 'badge badge-warning text-[10px]';
+      badge.textContent = 'SSE: Polling';
+    };
+  } catch (_) {}
+}
+
+async function refreshCollaborationAll(showToast = false, silent = false) {
+  const banner = document.getElementById('collabStateBanner');
+  const proj = encodeURIComponent(chatState.project);
+  try {
+    const councilEndpoint = chatState.councilScope === 'global'
+      ? '/api/councils/global'
+      : `/api/projects/${proj}/councils`;
+    const [chatRes, crewRes, evRes, execRes, ptyRes, termRes, councilRes, cliLifeRes, tasksRes] = await Promise.all([
+      fetch(`/api/chat?project=${proj}`),
+      fetch(`/api/live-workspace/agents?project=${proj}`),
+      fetch(`/api/live-workspace/events?project=${proj}&limit=80`),
+      fetch(`/api/live-workspace/task-executions?project=${proj}&limit=40`),
+      fetch(`/api/workspace/pty/sessions?project=${proj}`),
+      fetch(`/api/workspace/terminal?project=${proj}&limit=20`),
+      fetch(councilEndpoint),
+      fetch('/api/agents/status'),
+      fetch('/api/tasks')
+    ]);
+    if (!chatRes.ok) {
+      const p = await chatRes.json().catch(() => ({}));
+      const cls = window.AI_TEAM.classifyApiFailure(null, chatRes.status, p);
+      throw Object.assign(new Error(cls.detail), { apiFailure: cls });
+    }
+
+    const chatData = await chatRes.json();
+    const crewData = crewRes.ok ? await crewRes.json().catch(() => ({})) : {};
+    const evData = evRes.ok ? await evRes.json().catch(() => ({})) : {};
+    const execData = execRes.ok ? await execRes.json().catch(() => ({})) : {};
+    const ptyData = ptyRes.ok ? await ptyRes.json().catch(() => ({})) : {};
+    const termData = termRes.ok ? await termRes.json().catch(() => ({})) : {};
+    const cliLifeData = cliLifeRes.ok ? await cliLifeRes.json().catch(() => ({})) : {};
+    const allTasks = tasksRes.ok ? await tasksRes.json().catch(() => []) : [];
+
+    chatState.messages = Array.isArray(chatData) ? [...chatData].reverse() : [];
+    chatState.invitedMap = {};
+    (crewData.agents || []).forEach(a => { chatState.invitedMap[a.id] = a; });
+    chatState.events = Array.isArray(evData.events) ? evData.events : [];
+    chatState.executions = Array.isArray(execData.executions) ? execData.executions : [];
+    chatState.ptySessions = Array.isArray(ptyData.sessions) ? ptyData.sessions : [];
+    chatState.terminalCmds = Array.isArray(termData.commands) ? termData.commands : [];
+    chatState.cliLifecycle = Array.isArray(cliLifeData.agents) ? cliLifeData.agents : [];
+    chatState.projectTasks = (Array.isArray(allTasks) ? allTasks : []).filter(t => t.project === chatState.project);
+
+    if (councilRes.status === 404 || councilRes.status === 405) {
+      chatState.councilsPending = true;
+      chatState.councils = [];
+    } else if (councilRes.ok) {
+      const cd = await councilRes.json().catch(() => ({}));
+      chatState.councilsPending = false;
+      chatState.councils = Array.isArray(cd.councils) ? cd.councils : [];
+    }
+
+    // Load active CLI coding snapshots in parallel
+    const cliPairs = await Promise.all(CLI_KEYS.map(async (k) => {
+      try {
+        const r = await fetch(`/api/workspace/cli-chat?project=${proj}&agent=${encodeURIComponent(k)}`);
+        return [k, r.ok ? await r.json().catch(() => null) : null];
+      } catch (_) {
+        return [k, null];
+      }
+    }));
+    chatState.cliRuns = Object.fromEntries(cliPairs);
+
+    banner.classList.add('hidden');
+    updateMentionInviteBanner();
+    renderMessages();
+    renderCouncilsPanel();
+    syncWrTerminal();
+    renderHandoffs();
+    renderCrewPanel();
+    if (showToast) window.AI_TEAM.showToast('War Room synced', 'info');
+  } catch (err) {
+    if (!silent) {
+      const cls = err.apiFailure || window.AI_TEAM.classifyApiFailure(err, 0, {});
+      banner.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: cls.kind,
+        title: cls.title,
+        detail: cls.detail,
+        retryOnClick: 'refreshCollaborationAll(true)'
+      });
+      banner.classList.remove('hidden');
+    }
+  }
+}
+
+function setCouncilScope(scope) {
+  chatState.councilScope = scope === 'global' ? 'global' : 'project';
+  const projBtn = document.getElementById('councilScopeProjBtn');
+  const globBtn = document.getElementById('councilScopeGlobalBtn');
+  if (projBtn) projBtn.className = `btn btn-sm ${chatState.councilScope === 'project' ? 'btn-primary' : 'btn-ghost'}`;
+  if (globBtn) globBtn.className = `btn btn-sm ${chatState.councilScope === 'global' ? 'btn-primary' : 'btn-ghost'}`;
+  refreshCollaborationAll(false, true);
+}
+
+function openCouncilProposalModal() {
+  const scopeTxt = chatState.councilScope === 'global' ? 'Global AI-TEAM Council' : `Project: ${chatState.project}`;
+  const b = document.getElementById('councilProposalScopeBadge');
+  const fb = document.getElementById('councilProposalFeedback');
+  if (b) b.textContent = scopeTxt;
+  if (fb) fb.classList.add('hidden');
+  document.getElementById('councilProposalModal')?.classList.add('open');
+}
+
+function closeCouncilProposalModal() {
+  document.getElementById('councilProposalModal')?.classList.remove('open');
+}
+
+async function submitCouncilProposal(e) {
+  e.preventDefault();
+  const fb = document.getElementById('councilProposalFeedback');
+  const title = (document.getElementById('cpTitle')?.value || '').trim();
+  const risk = document.getElementById('cpRisk')?.value || 'medium';
+  const quorum = document.getElementById('cpQuorum')?.value || 'majority';
+  const summary = (document.getElementById('cpSummary')?.value || '').trim();
+  const url = chatState.councilScope === 'global'
+    ? '/api/councils/global'
+    : `/api/projects/${encodeURIComponent(chatState.project)}/councils`;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project_id: chatState.councilScope === 'global' ? '__global__' : chatState.project,
+        title,
+        risk_tier: risk,
+        quorum_rule: quorum,
+        summary,
+        moderator: 'owner'
+      })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (fb) {
+        fb.className = 'p-2.5 rounded-lg border border-warning/40 bg-warning-subtle text-warning-fg text-xs';
+        fb.textContent = (res.status === 404 || res.status === 405 || res.status === 501)
+          ? `Contract 1 Pending (HTTP ${res.status}): Backend endpoint ${url} is not implemented yet by Claude Code.`
+          : (d.error || `HTTP ${res.status}`);
+        fb.classList.remove('hidden');
+      }
+      return;
+    }
+    closeCouncilProposalModal();
+    document.getElementById('councilProposalForm')?.reset();
+    window.AI_TEAM.showToast('Council proposal opened', 'success');
+    refreshCollaborationAll(false, true);
+  } catch (err) {
+    if (fb) {
+      fb.className = 'p-2.5 rounded-lg border border-error/40 bg-error-subtle text-error-fg text-xs';
+      fb.textContent = err.message || 'Network error';
+      fb.classList.remove('hidden');
+    }
+  }
+}
+
+async function ownerApproveCouncil(councilId, decision) {
+  const base = chatState.councilScope === 'global'
+    ? '/api/councils/global'
+    : `/api/projects/${encodeURIComponent(chatState.project)}/councils`;
+  try {
+    const res = await fetch(`${base}/${encodeURIComponent(councilId)}/owner-approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approved: decision === 'approve' })
+    });
+    const d = await res.json().catch(() => ({}));
+    window.AI_TEAM.showToast(res.ok ? `Owner ${decision} recorded` : (d.error || `HTTP ${res.status}`), res.ok ? 'success' : 'error');
+    refreshCollaborationAll(false, true);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Approval failed', 'error');
+  }
+}
+
+function renderCouncilsPanel() {
+  const container = document.getElementById('councilsContainer');
+  const badge = document.getElementById('councilStatusBadge');
+  const scopeBadge = document.getElementById('councilScopeBadge');
+  const isGlobal = chatState.councilScope === 'global';
+  if (scopeBadge) {
+    scopeBadge.textContent = isGlobal ? 'Global AI-TEAM Council' : `Project: ${chatState.project}`;
+  }
+  document.getElementById('mobVoteCount').textContent = chatState.councils.length;
+
+  if (chatState.councilsPending) {
+    badge.className = 'badge badge-warning text-[10px]';
+    badge.textContent = 'Backend Pending';
+    const endpointStr = isGlobal ? '/api/councils/global' : `/api/projects/${chatState.project}/councils`;
+    container.innerHTML = `
+      <div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 text-warning-fg space-y-1.5">
+        <div class="font-semibold">Council &amp; Voting Backend Pending (Contract 1)</div>
+        <p><code>${escapeHtml(endpointStr)}</code> is not implemented yet. Scope isolation between <strong>${escapeHtml(isGlobal ? 'Global AI-TEAM Council' : chatState.project)}</strong> and all other projects is ready. Supports <code>YES / NO / ABSTAIN / BLOCK</code> votes, non-overridable Security Blocks, moderator/quorum status, and Owner Approval.</p>
+      </div>
+    `;
+    return;
+  }
+
+  badge.className = 'badge badge-success text-[10px]';
+  badge.textContent = `${chatState.councils.length} Active`;
+  if (!chatState.councils.length) {
+    container.innerHTML = window.AI_TEAM.renderStateBox({
+      kind: 'empty',
+      title: `No proposals open in ${isGlobal ? 'Global Council' : chatState.project}`,
+      detail: 'Click + Proposal to open an architectural or security review vote.'
+    });
+    return;
+  }
+
+  container.innerHTML = chatState.councils.map(c => {
+    const t = c.tally || {};
+    const st = String(c.status || 'OPEN');
+    const secBlocked = Boolean(c.security_blocked || st === 'BLOCKED_SECURITY' || (t.BLOCK || 0) > 0);
+    const stCls = secBlocked ? 'badge-error' : st === 'APPROVED' ? 'badge-success' : 'badge-warning';
+    const votes = Array.isArray(c.votes) ? c.votes : [];
+    return `
+      <div class="rounded-lg border ${secBlocked ? 'border-error/50 bg-error-subtle/40' : 'border-border bg-bg-tertiary'} p-2.5 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-semibold text-fg">${escapeHtml(c.title)}</div>
+            <div class="text-[10px] text-fg-muted font-mono">Moderator: ${escapeHtml(c.moderator || 'owner')} · Quorum: ${escapeHtml(c.quorum_rule || 'majority')} · Gate: ${escapeHtml(c.human_approval || (secBlocked ? 'Blocked by Security' : 'Pending'))}</div>
+          </div>
+          <span class="badge ${stCls} text-[10px] flex-shrink-0">${escapeHtml(st)}</span>
+        </div>
+        ${c.summary ? `<p class="text-[11px] text-fg-muted">${escapeHtml(c.summary)}</p>` : ''}
+        <div class="flex flex-wrap gap-1 text-[10px] font-mono">
+          <span class="badge badge-success">YES: ${t.YES || 0}</span>
+          <span class="badge badge-neutral">NO: ${t.NO || 0}</span>
+          <span class="badge badge-neutral">ABSTAIN: ${t.ABSTAIN || 0}</span>
+          <span class="badge badge-error">BLOCK: ${t.BLOCK || 0}</span>
+        </div>
+        ${votes.length ? `<div class="space-y-1 text-[10px] font-mono text-fg-muted border-t border-border/60 pt-1.5">${votes.slice(-4).map(v => `<div>@${escapeHtml(v.voter_id)} [${escapeHtml(v.vote)}]: ${escapeHtml(v.rationale || 'no comment')}</div>`).join('')}</div>` : ''}
+        <div class="flex flex-wrap gap-1 pt-1">
+          <button type="button" class="btn btn-secondary btn-sm text-[10px] px-2 py-0.5" onclick="castCouncilVote('${escapeHtml(c.council_id)}', 'YES')">YES</button>
+          <button type="button" class="btn btn-secondary btn-sm text-[10px] px-2 py-0.5" onclick="castCouncilVote('${escapeHtml(c.council_id)}', 'NO')">NO</button>
+          <button type="button" class="btn btn-secondary btn-sm text-[10px] px-2 py-0.5" onclick="castCouncilVote('${escapeHtml(c.council_id)}', 'ABSTAIN')">ABSTAIN</button>
+          <button type="button" class="btn btn-error btn-sm text-[10px] px-2 py-0.5" onclick="castCouncilVote('${escapeHtml(c.council_id)}', 'BLOCK')">Security BLOCK</button>
+          <button type="button" class="btn btn-primary btn-sm text-[10px] px-2 py-0.5" ${secBlocked ? 'disabled title="Security BLOCK cannot be overridden"' : ''} onclick="ownerApproveCouncil('${escapeHtml(c.council_id)}', 'approve')">Owner Approve</button>
+          <button type="button" class="btn btn-ghost btn-sm text-[10px] px-2 py-0.5" onclick="ownerApproveCouncil('${escapeHtml(c.council_id)}', 'reject')">Reject</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function castCouncilVote(councilId, vote) {
+  document.getElementById('cvCouncilId').value = councilId;
+  document.getElementById('cvVoteValue').value = vote;
+  const badgeEl = document.getElementById('cvVoteBadge');
+  if (badgeEl) {
+    badgeEl.textContent = vote;
+    badgeEl.className = `badge font-mono ${vote === 'BLOCK' ? 'badge-error' : vote === 'YES' ? 'badge-success' : 'badge-warning'}`;
+  }
+  const req = vote === 'NO' || vote === 'BLOCK';
+  document.getElementById('cvBlockWarn')?.classList.toggle('hidden', vote !== 'BLOCK');
+  const reqTag = document.getElementById('cvReqTag');
+  if (reqTag) reqTag.textContent = req ? '(required)' : '(optional)';
+  const rInp = document.getElementById('cvRationale');
+  if (rInp) {
+    rInp.value = '';
+    rInp.required = req;
+  }
+  document.getElementById('councilVoteModal')?.classList.add('open');
+  rInp?.focus();
+}
+
+function closeCouncilVoteModal() {
+  document.getElementById('councilVoteModal')?.classList.remove('open');
+}
+
+async function submitCouncilVoteModal(e) {
+  e.preventDefault();
+  const councilId = document.getElementById('cvCouncilId')?.value || '';
+  const vote = document.getElementById('cvVoteValue')?.value || 'YES';
+  const rationale = (document.getElementById('cvRationale')?.value || '').trim();
+  const base = chatState.councilScope === 'global'
+    ? '/api/councils/global'
+    : `/api/projects/${encodeURIComponent(chatState.project)}/councils`;
+  try {
+    const res = await fetch(`${base}/${encodeURIComponent(councilId)}/vote`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project_id: chatState.councilScope === 'global' ? '__global__' : chatState.project,
+        voter_id: 'owner',
+        voter_type: 'owner',
+        vote,
+        security_block: vote === 'BLOCK',
+        rationale
+      })
+    });
+    const d = await res.json().catch(() => ({}));
+    closeCouncilVoteModal();
+    window.AI_TEAM.showToast(res.ok ? `Recorded ${vote}` : (d.error || `Vote rejected (${res.status})`), res.ok ? 'success' : 'error');
+    refreshCollaborationAll(false, true);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Vote failed', 'error');
+  }
+}
+
+function syncWrTerminal() {
+  const codingStrip = document.getElementById('wrAgentCodingSummary');
+  const activeBadges = [];
+  CLI_KEYS.forEach(k => {
+    const run = chatState.cliRuns[k]?.active_run;
+    if (run && run.status === 'running') {
+      activeBadges.push(`<span class="badge badge-success text-[10px]">@${escapeHtml(k)} coding (run #${run.id})</span>`);
+    }
+  });
+  chatState.executions.filter(ex => ex.status === 'running').forEach(ex => {
+    activeBadges.push(`<span class="badge badge-info text-[10px]">@${escapeHtml(ex.agent_id || 'agent')} exec #${ex.id}</span>`);
+  });
+  codingStrip.innerHTML = activeBadges.length ? activeBadges.join('') : '<span class="text-fg-muted">No agent actively running a coding step in this project.</span>';
+
+  const select = document.getElementById('wrTerminalSelect');
+  const prev = select.value;
+  const opts = ['<option value="">Auto PTY / latest cmd</option>'];
+  chatState.ptySessions.forEach(s => opts.push(`<option value="pty:${s.session_id}">Live PTY #${s.session_id}</option>`));
+  [...chatState.terminalCmds].reverse().slice(0, 12).forEach(c => opts.push(`<option value="cmd:${c.id}">Cmd #${c.id}: ${escapeHtml(String(c.command || '').slice(0, 26))}</option>`));
+  select.innerHTML = opts.join('');
+  if (prev && Array.from(select.options).some(o => o.value === prev)) select.value = prev;
+
+  renderWrTerminalChoice(select.value);
+}
+
+function renderWrTerminalChoice(choice) {
+  const pre = document.getElementById('wrTerminalPre');
+  const badge = document.getElementById('wrPtyBadge');
+  const caption = document.getElementById('wrTerminalCaption');
+
+  if (choice.startsWith('pty:') || (!choice && chatState.ptySessions.length > 0)) {
+    const sid = choice.startsWith('pty:') ? Number(choice.slice(4)) : chatState.ptySessions[0].session_id;
+    attachWrPtyStream(sid);
+    return;
+  }
+
+  closeWrPtyStream();
+  let cmd = null;
+  if (choice.startsWith('cmd:')) {
+    const cid = Number(choice.slice(4));
+    cmd = chatState.terminalCmds.find(c => c.id === cid);
+  } else if (chatState.terminalCmds.length > 0) {
+    cmd = chatState.terminalCmds[chatState.terminalCmds.length - 1];
+  }
+
+  if (!cmd) {
+    badge.className = 'badge badge-neutral text-[10px]';
+    badge.textContent = 'No PTY';
+    caption.textContent = `No active PTY or command output in ${chatState.project}`;
+    pre.textContent = 'No active PTY session running. Start commands in /live-workspace.';
+    return;
+  }
+
+  badge.className = cmd.status === 'running' ? 'badge badge-success text-[10px]' : 'badge badge-neutral text-[10px]';
+  badge.textContent = `Cmd · ${cmd.status || 'done'}`;
+  caption.textContent = `(${cmd.actor || 'user'}) $ ${cmd.command || ''}`;
+  fetch(`/api/workspace/terminal/output?project=${encodeURIComponent(chatState.project)}&command_id=${encodeURIComponent(cmd.id)}`)
+    .then(r => r.ok ? r.json() : null)
+    .then(d => {
+      pre.textContent = (d?.output ?? cmd.output) || `(No stdout; exit_code=${cmd.exit_code ?? 'pending'})`;
+      pre.scrollTop = pre.scrollHeight;
+    })
+    .catch(() => { pre.textContent = cmd.output || 'Unable to load output.'; });
+}
+
+function attachWrPtyStream(sessionId) {
+  if (chatState.activePtyId === sessionId && chatState.ptyEs) return;
+  closeWrPtyStream();
+  const pre = document.getElementById('wrTerminalPre');
+  const badge = document.getElementById('wrPtyBadge');
+  const caption = document.getElementById('wrTerminalCaption');
+  chatState.activePtyId = sessionId;
+  pre.textContent = `Connecting to PTY #${sessionId}...\n`;
+  badge.className = 'badge badge-info text-[10px]';
+  badge.textContent = `PTY #${sessionId}`;
+  caption.textContent = `Live stream: /api/workspace/pty/${sessionId}/stream`;
+
+  const es = new EventSource(`/api/workspace/pty/${encodeURIComponent(sessionId)}/stream?project=${encodeURIComponent(chatState.project)}`);
+  chatState.ptyEs = es;
+  es.onopen = () => {
+    badge.className = 'badge badge-success text-[10px]';
+    badge.textContent = `PTY #${sessionId} Live`;
+  };
+  es.addEventListener('output', (ev) => {
+    try {
+      const p = JSON.parse(ev.data);
+      if (p.data) {
+        pre.textContent += p.data;
+        if (pre.textContent.length > 20000) pre.textContent = pre.textContent.slice(-20000);
+        pre.scrollTop = pre.scrollHeight;
+      }
+    } catch (_) {}
+  });
+  es.addEventListener('exit', (ev) => {
+    try {
+      const p = JSON.parse(ev.data);
+      pre.textContent += `\n[Exited code ${p.exit_code}]\n`;
+    } catch (_) {}
+    badge.className = 'badge badge-neutral text-[10px]';
+    badge.textContent = 'Exited';
+    closeWrPtyStream();
+  });
+  es.onerror = () => {
+    badge.className = 'badge badge-warning text-[10px]';
+    badge.textContent = 'Closed';
+    closeWrPtyStream();
+  };
+}
+
+function closeWrPtyStream() {
+  if (chatState.ptyEs) {
+    chatState.ptyEs.close();
+    chatState.ptyEs = null;
+  }
+  chatState.activePtyId = null;
 }
 
 function selectAgentTarget(agentId, agentName) {
@@ -111,48 +802,224 @@ function selectAgentTarget(agentId, agentName) {
     btn.classList.toggle('btn-primary', active);
     btn.classList.toggle('btn-secondary', !active);
   });
+  updateMentionInviteBanner();
+}
 
+function updateMentionInviteBanner() {
   const banner = document.getElementById('mentionBanner');
-  if (agentId) {
-    document.getElementById('mentionBannerName').textContent = agentName;
-    banner.classList.remove('hidden');
-  } else {
+  const inviteBtn = document.getElementById('quickInviteTargetBtn');
+  const hintEl = document.getElementById('mentionInviteHint');
+  if (!chatState.selectedAgentId) {
     banner.classList.add('hidden');
+    return;
+  }
+  document.getElementById('mentionBannerName').textContent = chatState.selectedAgentName;
+  const isInvited = Boolean(chatState.invitedMap[chatState.selectedAgentId]);
+  if (isInvited) {
+    hintEl.textContent = '(Invited to project)';
+    inviteBtn.classList.add('hidden');
+  } else {
+    hintEl.textContent = '(Not yet invited to project)';
+    inviteBtn.classList.remove('hidden');
+  }
+  banner.classList.remove('hidden');
+}
+
+async function inviteSelectedAgent() {
+  if (!chatState.selectedAgentId) return;
+  await inviteAgentToProject(chatState.selectedAgentId);
+}
+
+async function inviteAgentToProject(agentId) {
+  try {
+    const res = await fetch('/api/live-workspace/agents/invite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project: chatState.project, agent_id: agentId })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Invite failed');
+    window.AI_TEAM.showToast(data.message || `Invited ${agentId}`, 'success');
+    await refreshCollaborationAll(false);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
   }
 }
 
-async function loadMessages() {
+function renderMessages() {
   const container = document.getElementById('messagesContainer');
-  try {
-    const res = await fetch(`/api/chat?project=${encodeURIComponent(chatState.project)}`);
-    const data = await res.json();
-    const messages = Array.isArray(data) ? [...data].reverse() : [];
-    if (messages.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <p class="empty-state-title">No messages in ${escapeHtml(chatState.project)}</p>
-          <p class="empty-state-description mb-0">Send a message below to record context or queue an agent task.</p>
-        </div>
-      `;
-      return;
-    }
-    container.innerHTML = messages.map(m => {
-      const isOwner = (m.sender || '').toLowerCase() === 'owner' || (m.sender || '').toLowerCase() === 'you';
-      return `
-        <div class="flex flex-col ${isOwner ? 'items-end' : 'items-start'}">
-          <div class="max-w-[85%] sm:max-w-[75%] rounded-xl px-3.5 py-2.5 border ${isOwner ? 'bg-primary-subtle border-primary-border' : 'bg-bg-tertiary border-border'}">
-            <div class="flex items-center gap-2 mb-1 text-xs">
-              <span class="font-semibold ${isOwner ? 'text-primary' : 'text-fg'}">${escapeHtml(m.sender || 'System')}</span>
-              <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(m.created || '')}</span>
-            </div>
-            <div class="text-sm text-fg whitespace-pre-wrap break-words">${escapeHtml(m.message || '')}</div>
+  const filter = document.getElementById('messageSenderFilter')?.value || 'all';
+  document.getElementById('mobMsgCount').textContent = chatState.messages.length;
+
+  const list = chatState.messages.filter(m => {
+    const sender = String(m.sender || '').toLowerCase();
+    const isOwner = sender === 'owner' || sender === 'you' || sender === 'user';
+    const isHandoff = sender.includes('handoff') || String(m.message || '').includes('->') || String(m.message || '').startsWith('Task created:');
+    if (filter === 'owner') return isOwner;
+    if (filter === 'agents') return !isOwner;
+    if (filter === 'handoffs') return isHandoff;
+    return true;
+  });
+
+  if (list.length === 0) {
+    container.innerHTML = window.AI_TEAM.renderStateBox({
+      kind: 'empty',
+      title: `No messages in ${chatState.project}`,
+      detail: 'Send a collaboration message, record a handoff, or select an @agent above.'
+    });
+    return;
+  }
+
+  container.innerHTML = list.map(m => {
+    const sender = String(m.sender || 'System');
+    const lower = sender.toLowerCase();
+    const isOwner = lower === 'owner' || lower === 'you' || lower === 'user';
+    const isHandoff = lower.includes('handoff') || String(m.message || '').startsWith('[Handoff') || String(m.message || '').startsWith('Task created:');
+    const bubbleCls = isOwner
+      ? 'bg-primary-subtle border-primary-border'
+      : isHandoff
+        ? 'bg-bg-elevated border-warning/40'
+        : 'bg-bg-tertiary border-border';
+
+    return `
+      <div class="flex flex-col ${isOwner ? 'items-end' : 'items-start'}">
+        <div class="max-w-[90%] sm:max-w-[78%] rounded-xl px-3.5 py-2.5 border ${bubbleCls}">
+          <div class="flex items-center gap-2 mb-1 text-xs flex-wrap">
+            <span class="font-semibold ${isOwner ? 'text-primary' : isHandoff ? 'text-warning-fg' : 'text-fg'}">${escapeHtml(sender)}</span>
+            ${isHandoff ? '<span class="badge badge-warning text-[10px]">Handoff / Task</span>' : ''}
+            <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(m.created || '')}</span>
           </div>
+          <div class="text-sm text-fg whitespace-pre-wrap break-words">${escapeHtml(m.message || '')}</div>
         </div>
-      `;
-    }).join('');
-    container.scrollTop = container.scrollHeight;
-  } catch {
-    container.innerHTML = '<div class="empty-state"><p class="text-sm text-error">Failed to load messages</p></div>';
+      </div>
+    `;
+  }).join('');
+  container.scrollTop = container.scrollHeight;
+}
+
+function renderHandoffs() {
+  const container = document.getElementById('handoffsContainer');
+  const items = [];
+
+  chatState.executions.forEach(ex => {
+    items.push({
+      id: `ex-${ex.id}`,
+      ts: ex.completed || ex.started || '',
+      title: `Owner → @${ex.agent_id || 'agent'} (Task #${ex.task_id})`,
+      badge: ex.status,
+      badgeCls: ex.status === 'completed' ? 'badge-success' : ex.status === 'failed' || ex.status === 'cancelled' ? 'badge-error' : 'badge-primary',
+      detail: ex.error || (ex.output ? String(ex.output).slice(0, 140) : `Execution #${ex.id} ${ex.status}`)
+    });
+  });
+
+  [...chatState.events].reverse().slice(0, 20).forEach(ev => {
+    items.push({
+      id: `ev-${ev.id}`,
+      ts: ev.created || '',
+      title: `@${ev.agent_id || 'system'} · ${ev.event_type}`,
+      badge: ev.event_type === 'agent_failed' ? 'failed' : ev.event_type === 'agent_completed' ? 'done' : 'event',
+      badgeCls: ev.event_type === 'agent_failed' ? 'badge-error' : ev.event_type === 'agent_completed' ? 'badge-success' : 'badge-neutral',
+      detail: JSON.stringify(ev.payload || {})
+    });
+  });
+
+  document.getElementById('handoffCountBadge').textContent = items.length;
+
+  if (!items.length) {
+    container.innerHTML = '<div class="text-fg-muted text-center py-3">No dispatches or events yet.</div>';
+    return;
+  }
+
+  container.innerHTML = items.map(it => `
+    <div class="p-2 rounded-lg bg-bg-tertiary border border-border space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold text-fg truncate">${escapeHtml(it.title)}</span>
+        <span class="badge ${it.badgeCls} text-[10px] flex-shrink-0">${escapeHtml(it.badge)}</span>
+      </div>
+      <div class="text-[11px] font-mono text-fg-muted break-words line-clamp-2">${escapeHtml(it.detail)}</div>
+    </div>
+  `).join('');
+}
+
+function renderCrewPanel() {
+  const readyStrip = document.getElementById('wrAgentReadyStrip');
+  if (readyStrip) {
+    if (!chatState.cliLifecycle.length) {
+      readyStrip.innerHTML = '<span class="text-fg-subtle">No CLI lifecycle rows yet</span>';
+    } else {
+      readyStrip.innerHTML = chatState.cliLifecycle.map(ca => {
+        const key = String(ca.status || 'unknown').toLowerCase();
+        const norm = key === 'ready' ? 'online' : key === 'busy' ? 'busy' : key === 'error' ? 'error' : 'offline';
+        return window.AI_TEAM?.renderStatusBadge
+          ? window.AI_TEAM.renderStatusBadge(norm, `${ca.name || ca.key}: ${ca.status || 'unknown'}`)
+          : `<span class="badge badge-neutral text-[10px]">${escapeHtml(ca.name || ca.key)} (${escapeHtml(ca.status || 'unknown')})</span>`;
+      }).join('');
+    }
+  }
+
+  const tasksBox = document.getElementById('wrProjectTasksList');
+  if (tasksBox) {
+    const tasks = chatState.projectTasks || [];
+    tasksBox.innerHTML = tasks.length
+      ? tasks.slice(0, 6).map(t => `
+          <div class="p-1.5 rounded border border-border bg-bg flex items-center justify-between gap-2 text-[11px]">
+            <span class="truncate text-fg">#${escapeHtml(t.id)} ${escapeHtml(t.task || '')}</span>
+            ${window.AI_TEAM?.renderStatusBadge ? window.AI_TEAM.renderStatusBadge(t.status || 'pending') : escapeHtml(t.status || 'pending')}
+          </div>
+        `).join('')
+      : '<div class="text-fg-subtle">No tasks queued in this project yet.</div>';
+  }
+
+  const container = document.getElementById('crewContainer');
+  if (!chatState.agents.length) {
+    container.innerHTML = '<div class="text-fg-muted text-center py-3">No agents registered.</div>';
+    return;
+  }
+
+  container.innerHTML = chatState.agents.map(a => {
+    const live = chatState.invitedMap[a.id];
+    const enabled = Number(a.enabled) === 1;
+    const statusLabel = live ? (live.live_status?.status || 'idle') : (enabled ? 'uninvited' : 'disabled');
+    const badgeCls = live?.live_status?.status === 'working' ? 'badge-primary' : live ? 'badge-success' : 'badge-neutral';
+    return `
+      <div class="p-2 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-medium text-fg truncate">${escapeHtml(a.name)} <span class="text-fg-subtle font-normal">(${escapeHtml(a.role)})</span></div>
+        </div>
+        ${live
+          ? `<span class="badge ${badgeCls} text-[10px] flex-shrink-0">${escapeHtml(statusLabel)}</span>`
+          : `<button type="button" class="btn btn-outline btn-sm px-2 py-0.5 text-[11px] flex-shrink-0" data-invite-agent="${escapeHtml(a.id)}">Invite</button>`
+        }
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('button[data-invite-agent]').forEach(btn => {
+    btn.addEventListener('click', () => inviteAgentToProject(btn.dataset.inviteAgent));
+  });
+}
+
+function switchCollabMobileTab(tab) {
+  chatState.activeMobileTab = tab;
+  document.querySelectorAll('[data-collab-tab]').forEach(btn => {
+    const active = btn.dataset.collabTab === tab;
+    btn.classList.toggle('btn-primary', active);
+    btn.classList.toggle('btn-secondary', !active);
+  });
+  const msgPanel = document.getElementById('collabMessagesPanel');
+  const councilsPanel = document.getElementById('collabCouncilsPanel');
+  const termPanel = document.getElementById('collabTerminalPanel');
+  const handoffPanel = document.getElementById('collabHandoffsPanel');
+  if (window.innerWidth < 1024) {
+    msgPanel.classList.toggle('hidden', tab !== 'messages');
+    councilsPanel.classList.toggle('hidden', tab !== 'councils');
+    termPanel.classList.toggle('hidden', tab !== 'terminal');
+    handoffPanel.classList.toggle('hidden', tab !== 'handoffs');
+  } else {
+    msgPanel.classList.remove('hidden');
+    councilsPanel.classList.remove('hidden');
+    termPanel.classList.remove('hidden');
+    handoffPanel.classList.remove('hidden');
   }
 }
 
@@ -161,16 +1028,37 @@ function updateWorkspaceLink() {
 }
 
 function setupChatListeners() {
+  window.addEventListener('resize', () => {
+    if (window.innerWidth >= 1024) {
+      document.getElementById('collabMessagesPanel').classList.remove('hidden');
+      document.getElementById('collabCouncilsPanel').classList.remove('hidden');
+      document.getElementById('collabTerminalPanel').classList.remove('hidden');
+      document.getElementById('collabHandoffsPanel').classList.remove('hidden');
+    } else {
+      switchCollabMobileTab(chatState.activeMobileTab);
+    }
+  });
+
   document.getElementById('chatProjectSelect').addEventListener('change', (e) => {
     chatState.project = e.target.value;
+    closeWrPtyStream();
     updateWorkspaceLink();
-    loadMessages();
+    refreshCollaborationAll(false);
+    connectWarRoomEventStream();
+  });
+
+  document.getElementById('wrTerminalSelect').addEventListener('change', (e) => {
+    renderWrTerminalChoice(e.target.value);
+  });
+
+  document.getElementById('handoffModeCheckbox').addEventListener('change', (e) => {
+    document.getElementById('handoffSenderWrap').classList.toggle('hidden', !e.target.checked);
   });
 
   const input = document.getElementById('chatInput');
   input.addEventListener('input', () => {
     input.style.height = 'auto';
-    input.style.height = Math.min(input.scrollHeight, 144) + 'px';
+    input.style.height = Math.min(input.scrollHeight, 128) + 'px';
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -181,32 +1069,39 @@ function setupChatListeners() {
 
   document.getElementById('chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const message = input.value.trim();
-    if (!message) return;
+    const rawMsg = input.value.trim();
+    if (!rawMsg) return;
 
     const sendBtn = document.getElementById('sendBtn');
     sendBtn.disabled = true;
 
+    const isHandoff = document.getElementById('handoffModeCheckbox').checked;
+    const fromAgent = document.getElementById('handoffFromSelect').value || 'Agent';
+    const targetName = chatState.selectedAgentName || 'Team';
+    const finalMessage = isHandoff ? `[Handoff ${fromAgent} → ${targetName}] ${rawMsg}` : rawMsg;
+    const sender = isHandoff ? `${fromAgent} (Handoff)` : 'Owner';
+
     try {
       const endpoint = chatState.selectedAgentId ? '/api/chat/send' : '/api/chat';
       const payload = chatState.selectedAgentId
-        ? { project: chatState.project, message, agent_id: chatState.selectedAgentId, sender: 'Owner' }
-        : { project: chatState.project, message, sender: 'Owner' };
+        ? { project: chatState.project, message: finalMessage, agent_id: chatState.selectedAgentId, sender }
+        : { project: chatState.project, message: finalMessage, sender };
 
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to send message');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        await refreshCollaborationAll(false, true);
+        throw new Error(data.error || 'Failed to send message');
+      }
 
       input.value = '';
       input.style.height = 'auto';
-      await loadMessages();
-      if (data.task_id) {
-        window.AI_TEAM.showToast(`Task #${data.task_id} created`, 'success');
-      }
+      await refreshCollaborationAll(false, true);
+      window.AI_TEAM.showToast(data.task_id ? `Task #${data.task_id} dispatched` : (isHandoff ? 'Handoff recorded' : 'Message sent'), 'success');
     } catch (err) {
       window.AI_TEAM.showToast(err.message, 'error');
     } finally {

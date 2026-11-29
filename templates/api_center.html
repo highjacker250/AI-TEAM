@@ -1,0 +1,1359 @@
+{% extends "base.html" %}
+
+{% block title %}API Control Center — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-4 sm:gap-5">
+  <!-- Header -->
+  <div class="hud-stage p-4 sm:p-5 mb-0">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative page-header-row">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="hud-chip">Sector 07 // Models &amp; Quota Matrix</span>
+          <span class="text-xs font-mono text-fg-muted hidden sm:inline">Unified APIs &amp; Telemetry</span>
+        </div>
+        <h1 class="page-title">API Control Center</h1>
+        <p class="page-description">Real-time provider health, encrypted credentials, model discovery, token analytics, quotas, alerts, and smart routing.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+        <button type="button" class="btn btn-secondary btn-sm" id="ccAutoRefreshBtn" onclick="toggleCcAutoRefresh()">Auto: ON</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="ccRefreshAllHealthBtn" onclick="refreshAllProviderHealth()">Health Check All</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadControlCenter(true)">Refresh</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openProviderModal()">+ Add Provider</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sub-Navigation Tabs -->
+  <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="tablist" aria-label="API Control Center sections">
+    <button type="button" class="btn btn-primary btn-sm flex-shrink-0" data-cc-tab="overview" onclick="switchCcTab('overview')">Dashboard</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-cc-tab="providers" onclick="switchCcTab('providers')">Providers</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-cc-tab="models" onclick="switchCcTab('models')">Models</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-cc-tab="analytics" onclick="switchCcTab('analytics')">Usage Analytics</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-cc-tab="quotas" onclick="switchCcTab('quotas')">Rate Limits &amp; Quotas</button>
+    <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-cc-tab="alerts" onclick="switchCcTab('alerts')">API Alerts <span class="badge badge-error text-[10px] ml-1 hidden" id="ccAlertCountPill">0</span></button>
+    <button type="button" class="btn btn-secondary btn-sm flex-shrink-0" data-cc-tab="routing" onclick="switchCcTab('routing')">Routing &amp; Preferences</button>
+  </nav>
+
+  <!-- State Feedback Banner -->
+  <div id="ccStateBanner" class="hidden"></div>
+
+  <!-- 1. DASHBOARD OVERVIEW TAB -->
+  <section id="ccPanelOverview" class="space-y-4">
+    <!-- Primary KPIs -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular-nums" id="ccPrimaryKpis">
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Configured</span><div class="text-xl font-display font-semibold text-fg mt-1" id="kpiConfigured">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Healthy</span><div class="text-xl font-display font-semibold text-success-fg mt-1" id="kpiHealthy">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Offline / Error</span><div class="text-xl font-display font-semibold text-error-fg mt-1" id="kpiOffline">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Enabled</span><div class="text-xl font-display font-semibold text-primary mt-1" id="kpiEnabled">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Total Requests</span><div class="text-xl font-display font-semibold text-fg mt-1" id="kpiTotalReqs">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Today Requests</span><div class="text-xl font-display font-semibold text-fg mt-1" id="kpiTodayReqs">—</div></div>
+    </div>
+
+    <!-- Token & Cost Metrics Strip -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular-nums">
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Total Tokens</span><div class="text-lg font-mono font-semibold text-fg mt-1" id="kpiTotalTokens">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Input Tokens</span><div class="text-lg font-mono font-semibold text-fg mt-1" id="kpiInputTokens">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Output Tokens</span><div class="text-lg font-mono font-semibold text-primary mt-1" id="kpiOutputTokens">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Cached Tokens</span><div class="text-lg font-mono font-semibold text-fg mt-1" id="kpiCachedTokens">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Reasoning Tokens</span><div class="text-lg font-mono font-semibold text-fg mt-1" id="kpiReasoningTokens">—</div></div>
+      <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Est. Cost</span><div class="text-sm font-mono font-semibold text-fg mt-1.5 truncate" id="kpiCost">—</div><div class="text-[11px] text-fg-subtle truncate" id="kpiCostNote">Pricing check</div></div>
+    </div>
+
+    <!-- Provider Cards Grid -->
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-base font-semibold text-fg">Configured Providers</h2>
+        <div class="flex items-center gap-2 text-xs text-fg-muted">
+          <span>Top Provider: <strong class="font-mono text-fg" id="kpiTopProvider">—</strong></span>
+          <span>·</span>
+          <span>Top Model: <strong class="font-mono text-primary" id="kpiTopModel">—</strong></span>
+        </div>
+      </div>
+      <div id="ccProviderCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div class="col-span-full py-8 text-center text-xs text-fg-muted">Loading provider cards...</div>
+      </div>
+    </div>
+
+    <!-- Agent API Consumption -->
+    <section class="card overflow-hidden">
+      <div class="card-header px-4 py-3 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-semibold text-fg">AI Agent API Consumption</h2>
+          <p class="text-xs text-fg-muted">Tracks which agents consume which providers, tokens, latency, and errors.</p>
+        </div>
+        <a href="/agent-config" class="btn btn-outline btn-sm">Agent Config</a>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Provider</th>
+              <th>Requests</th>
+              <th>Tokens</th>
+              <th>Errors</th>
+              <th>Avg Latency</th>
+              <th>Last Used</th>
+            </tr>
+          </thead>
+          <tbody id="ccAgentConsumptionBody">
+            <tr><td colspan="7" class="text-center text-xs text-fg-muted py-6">No agent requests recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <!-- 2. PROVIDERS MANAGEMENT TAB -->
+  <section id="ccPanelProviders" class="hidden space-y-4">
+    <section class="card overflow-hidden">
+      <div class="card-header px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-semibold text-fg">Provider Connections &amp; Credentials</h2>
+          <span class="badge badge-primary" id="ccProvidersTableCount">0</span>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input type="search" id="ccProviderSearch" class="form-input text-xs min-h-[34px] py-1 w-44" placeholder="Search providers..." oninput="renderProvidersTable()">
+          <select id="ccCategoryFilter" class="form-select text-xs min-h-[34px] py-1 w-32" onchange="renderProvidersTable()">
+            <option value="all">All Types</option>
+            <option value="llm">LLM Inference</option>
+            <option value="search">Search APIs</option>
+            <option value="web">Web Tools</option>
+          </select>
+        </div>
+      </div>
+      <div id="ccProvidersManageList" class="divide-y divide-border"></div>
+    </section>
+  </section>
+
+  <!-- 3. MODELS REGISTRY TAB -->
+  <section id="ccPanelModels" class="hidden space-y-4">
+    <section class="card overflow-hidden">
+      <div class="card-header px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div>
+          <h2 class="text-base font-semibold text-fg">Model Registry &amp; Discovery</h2>
+          <p class="text-xs text-fg-muted">Discovered models across connected providers with context limits and pricing when officially provided.</p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <select id="ccModelsProviderSelect" class="form-select text-xs min-h-[34px] py-1 w-44" onchange="renderModelsRegistry()">
+            <option value="all">All Providers</option>
+          </select>
+          <input type="search" id="ccModelSearch" class="form-input text-xs min-h-[34px] py-1 w-44" placeholder="Search model ID..." oninput="renderModelsRegistry()">
+          <button type="button" class="btn btn-primary btn-sm" id="ccDiscoverModelsBtn" onclick="loadAllModelsCatalog(true)">Discover Live</button>
+        </div>
+      </div>
+      <div id="ccModelsContent" class="p-3 sm:p-4">
+        <div class="text-xs text-fg-muted py-6 text-center">Switch to Models tab or click Discover Live to load model catalog.</div>
+      </div>
+    </section>
+  </section>
+
+  <!-- 4. USAGE ANALYTICS TAB -->
+  <section id="ccPanelAnalytics" class="hidden space-y-4">
+    <div class="card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2 flex-wrap">
+        <select id="ccAnalyticsProvider" class="form-select text-xs min-h-[34px] py-1 w-44" onchange="loadAnalyticsTab()">
+          <option value="">All Providers</option>
+        </select>
+        <select id="ccAnalyticsDays" class="form-select text-xs min-h-[34px] py-1 w-36" onchange="loadAnalyticsTab()">
+          <option value="7">Last 7 Days</option>
+          <option value="30" selected>Last 30 Days</option>
+          <option value="90">Last 90 Days</option>
+        </select>
+      </div>
+      <div class="text-xs font-mono text-fg-muted" id="ccAnalyticsWindowSummary">Loading window metrics...</div>
+    </div>
+
+    <!-- Daily / Weekly / Monthly Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="ccAnalyticsWindowsGrid"></div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <section class="card p-4 space-y-2">
+        <h3 class="text-sm font-semibold text-fg">API Requests Over Time</h3>
+        <div id="ccRequestsChart" class="min-h-[170px] flex items-center justify-center text-xs text-fg-muted">Loading...</div>
+      </section>
+      <section class="card p-4 space-y-2">
+        <h3 class="text-sm font-semibold text-fg">Daily Token Consumption</h3>
+        <div id="ccTokensChart" class="min-h-[170px] flex items-center justify-center text-xs text-fg-muted">Loading...</div>
+      </section>
+    </div>
+
+    <!-- Breakdown Tables -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <section class="card overflow-hidden">
+        <div class="card-header px-4 py-2.5"><h3 class="text-sm font-semibold text-fg">Provider Breakdown</h3></div>
+        <div class="table-container">
+          <table>
+            <thead><tr><th>Provider</th><th>Reqs</th><th>Errors</th><th>Tokens</th><th>Avg Lat</th></tr></thead>
+            <tbody id="ccByProviderBody"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card overflow-hidden">
+        <div class="card-header px-4 py-2.5"><h3 class="text-sm font-semibold text-fg">Top Models</h3></div>
+        <div class="table-container">
+          <table>
+            <thead><tr><th>Model</th><th>Provider</th><th>Reqs</th><th>Tokens</th><th>Lat</th></tr></thead>
+            <tbody id="ccByModelBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Recent Tracked Requests -->
+    <section class="card overflow-hidden">
+      <div class="card-header px-4 py-2.5"><h3 class="text-sm font-semibold text-fg">Recent Request Telemetry Log</h3></div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Time</th><th>Provider / Model</th><th>Agent · Task</th><th>In / Out / Cached</th><th>HTTP · Lat</th><th>Routing</th></tr></thead>
+          <tbody id="ccRecentReqsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <!-- 5. RATE LIMITS & QUOTAS TAB -->
+  <section id="ccPanelQuotas" class="hidden space-y-4">
+    <div class="card p-3.5 flex items-center justify-between gap-2 flex-wrap">
+      <div class="text-xs text-fg-muted">
+        Badges distinguish <span class="badge badge-success text-[10px]">OFFICIAL DATA</span>,
+        <span class="badge badge-primary text-[10px]">RESPONSE METADATA</span>,
+        and <span class="badge badge-neutral text-[10px]">UNAVAILABLE</span>. No quota numbers are ever invented.
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="refreshAllProviderQuotas()">Check All Official Quotas</button>
+    </div>
+    <div id="ccQuotasGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+  </section>
+
+  <!-- 6. API ALERTS TAB -->
+  <section id="ccPanelAlerts" class="hidden space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <section class="card lg:col-span-7 overflow-hidden">
+        <div class="card-header px-4 py-3 flex items-center justify-between gap-2">
+          <h2 class="text-base font-semibold text-fg">Alert History</h2>
+          <label class="inline-flex items-center gap-1.5 text-xs text-fg-muted cursor-pointer">
+            <input type="checkbox" id="ccShowResolvedAlerts" class="accent-primary-solid" onchange="loadAlertsTab()">
+            <span>Include resolved</span>
+          </label>
+        </div>
+        <div id="ccAlertsList" class="p-3.5 space-y-2.5 max-h-[65vh] overflow-y-auto"></div>
+      </section>
+
+      <section class="card lg:col-span-5 p-4 space-y-3.5">
+        <h2 class="text-base font-semibold text-fg">Alert Thresholds &amp; Telegram</h2>
+        <form id="ccAlertSettingsForm" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="flex items-center gap-2 p-2.5 rounded-lg bg-bg-tertiary border border-border cursor-pointer">
+              <input type="checkbox" id="alOffline" class="accent-primary-solid"> <span>Provider offline</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg bg-bg-tertiary border border-border cursor-pointer">
+              <input type="checkbox" id="alInvalidKey" class="accent-primary-solid"> <span>Invalid key</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-lg bg-bg-tertiary border border-border cursor-pointer">
+              <input type="checkbox" id="alRateLimit" class="accent-primary-solid"> <span>Rate limit</span>
+            </label>
+            <div>
+              <label class="form-label text-[11px] mb-1" for="alConsecFail">Failure streak</label>
+              <input type="number" id="alConsecFail" min="1" max="20" class="form-input text-xs min-h-[34px]">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="form-label text-[11px] mb-1" for="alQuotaPct">Quota % warn</label>
+              <input type="number" id="alQuotaPct" min="10" max="99" class="form-input text-xs min-h-[34px]">
+            </div>
+            <div>
+              <label class="form-label text-[11px] mb-1" for="alDailyReq">Daily reqs cap</label>
+              <input type="number" id="alDailyReq" min="10" class="form-input text-xs min-h-[34px]">
+            </div>
+            <div>
+              <label class="form-label text-[11px] mb-1" for="alDailyTok">Daily tokens cap</label>
+              <input type="number" id="alDailyTok" min="1000" step="1000" class="form-input text-xs min-h-[34px]">
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-border space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-fg">Telegram Notifications</span>
+              <input type="checkbox" id="alTgEnabled" class="accent-primary-solid">
+            </div>
+            <div>
+              <label class="form-label text-[11px] mb-1" for="alTgToken">Bot Token (encrypted at rest)</label>
+              <input type="password" id="alTgToken" class="form-input text-xs font-mono min-h-[34px]" placeholder="Leave blank to keep stored token">
+              <div class="text-[11px] text-fg-subtle mt-0.5 font-mono" id="alTgTokenStatus">Not set</div>
+            </div>
+            <div>
+              <label class="form-label text-[11px] mb-1" for="alTgChatId">Telegram Chat ID</label>
+              <input type="text" id="alTgChatId" class="form-input text-xs font-mono min-h-[34px]" placeholder="e.g. 123456789">
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap pt-1">
+            <button type="submit" class="btn btn-primary btn-sm">Save Alert Settings</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="testTelegramChannel()">Test Telegram</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </section>
+
+  <!-- 7. MODEL ROUTING & PREFERENCES TAB -->
+  <section id="ccPanelRouting" class="hidden space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <section class="card lg:col-span-7 p-4 space-y-3.5">
+        <h2 class="text-base font-semibold text-fg">Routing Policy &amp; Approved Fallbacks</h2>
+        <form id="ccRoutingForm" class="space-y-3 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="form-label text-xs mb-1" for="rtStrategy">Routing Strategy</label>
+              <select id="rtStrategy" class="form-select text-xs">
+                <option value="health_latency">Health + Lowest Latency</option>
+                <option value="quota_aware">Quota-Aware (Highest Remaining)</option>
+                <option value="priority">Configured Priority Order</option>
+                <option value="preferred_first">Agent Preferred First</option>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 p-3 rounded-lg bg-bg-tertiary border border-border cursor-pointer mt-auto">
+              <input type="checkbox" id="rtAllowPaid" class="accent-primary-solid">
+              <span>Allow paid-only providers in automatic fallback</span>
+            </label>
+          </div>
+
+          <div>
+            <div class="form-label text-xs mb-1">Approved Fallback Providers (never routes silently to unapproved APIs)</div>
+            <div id="rtApprovedList" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
+
+          <div>
+            <label class="form-label text-xs mb-1" for="rtFallbackChain">Fallback Priority Order (comma-separated IDs)</label>
+            <input type="text" id="rtFallbackChain" class="form-input font-mono text-xs" placeholder="gemini, groq, openrouter, sambanova, mistral">
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-sm">Save Routing Config</button>
+        </form>
+      </section>
+
+      <section class="card lg:col-span-5 p-4 space-y-3">
+        <h2 class="text-base font-semibold text-fg">Route Decision Simulator</h2>
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="form-label text-xs mb-1" for="simAgentId">Agent ID</label>
+            <input type="text" id="simAgentId" class="form-input font-mono text-xs" placeholder="atlas, forge, scout...">
+          </div>
+          <div>
+            <label class="form-label text-xs mb-1" for="simPreferred">Preferred Provider (optional)</label>
+            <select id="simPreferred" class="form-select text-xs">
+              <option value="">Use Agent Assignment / Auto</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="simulateRouteDecision()">Simulate Route</button>
+          <div id="simRouteResult" class="p-3 rounded-lg bg-bg border border-border text-xs text-fg-muted">Run a simulation to inspect routing eligibility &amp; fallback explanation.</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Planned Gateways (Contract 4: Backend Pending) -->
+    <section class="card p-4 space-y-3" aria-label="Planned Model Gateways">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-semibold text-fg">Planned Gateway Candidates</h2>
+          <p class="text-xs text-fg-muted">FreeLLMAPI (OpenAI-compatible free-tier gateway) &amp; LiteLLM proxy fallback routing. Configured via Contract 4 when backend endpoints land.</p>
+        </div>
+        <span class="badge badge-warning">Backend Pending (Contract 4)</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div class="rounded-xl border border-border bg-bg-tertiary p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-display font-semibold text-sm text-fg">FreeLLMAPI</div>
+            <div class="flex items-center gap-1.5">
+              <span class="badge badge-success">Free Tier Gateway</span>
+              <span class="badge badge-warning">Backend Pending</span>
+            </div>
+          </div>
+          <p class="text-fg-muted">OpenAI-compatible free-tier API gateway for rate-limited experimentation and low-cost fallback chains.</p>
+          <div class="text-[11px] font-mono text-fg-subtle">Contract: <code>POST /api/providers/gateways/freellmapi/configure</code></div>
+          <button type="button" class="btn btn-secondary btn-sm" disabled title="Backend Contract 4 pending">Configure FreeLLMAPI (Pending)</button>
+        </div>
+
+        <div class="rounded-xl border border-border bg-bg-tertiary p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-display font-semibold text-sm text-fg">LiteLLM Proxy</div>
+            <div class="flex items-center gap-1.5">
+              <span class="badge badge-info">Unified Router</span>
+              <span class="badge badge-warning">Backend Pending</span>
+            </div>
+          </div>
+          <p class="text-fg-muted">Local/remote OpenAI-compatible proxy unifying 100+ LLMs with virtual project keys and automatic fallback.</p>
+          <div class="text-[11px] font-mono text-fg-subtle">Contract: <code>POST /api/providers/gateways/litellm/configure</code></div>
+          <button type="button" class="btn btn-secondary btn-sm" disabled title="Backend Contract 4 pending">Configure LiteLLM (Pending)</button>
+        </div>
+      </div>
+    </section>
+  </section>
+</div>
+
+<!-- Add / Edit Provider Modal -->
+<div class="modal-overlay" id="providerModal" role="dialog" aria-modal="true" aria-labelledby="providerModalTitle">
+  <div class="modal" style="max-width: 560px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="providerModalTitle">Add API Provider</h2>
+      <button class="modal-close" type="button" onclick="closeProviderModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="providerForm" class="modal-body space-y-3.5 text-xs">
+      <input type="hidden" id="pmMode" value="create">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="form-label text-xs" for="pmType">Provider Adapter Type</label>
+          <select id="pmType" class="form-select text-xs" onchange="onProviderTypeChange()"></select>
+        </div>
+        <div>
+          <label class="form-label text-xs" for="pmId">Provider Instance ID</label>
+          <input type="text" id="pmId" class="form-input font-mono text-xs" placeholder="e.g., groq" required>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="form-label text-xs" for="pmName">Display Name</label>
+          <input type="text" id="pmName" class="form-input text-xs" placeholder="e.g., Groq" required>
+        </div>
+        <div>
+          <label class="form-label text-xs" for="pmDefaultModel">Preferred Default Model</label>
+          <input type="text" id="pmDefaultModel" class="form-input font-mono text-xs" placeholder="Auto / select after test">
+        </div>
+      </div>
+      <div>
+        <label class="form-label text-xs" for="pmApiKey">API Key / Token</label>
+        <input type="password" id="pmApiKey" class="form-input font-mono text-xs" placeholder="Enter real key (leave blank on edit to preserve)">
+        <div class="text-[11px] font-mono text-fg-subtle mt-0.5" id="pmMaskedHint"></div>
+      </div>
+      <div id="pmAccountIdWrap" class="hidden">
+        <label class="form-label text-xs" for="pmAccountId">Cloudflare Account ID</label>
+        <input type="text" id="pmAccountId" class="form-input font-mono text-xs" placeholder="32-char Cloudflare account ID">
+      </div>
+      <div id="pmEndpointWrap" class="hidden">
+        <label class="form-label text-xs" for="pmEndpoint">Base Endpoint URL (OpenAI-compatible)</label>
+        <input type="url" id="pmEndpoint" class="form-input font-mono text-xs" placeholder="https://api.example.com/v1">
+      </div>
+      <div>
+        <label class="form-label text-xs" for="pmBackupKeys">Backup Keys (optional, one per line for failover rotation)</label>
+        <textarea id="pmBackupKeys" class="form-input form-textarea text-xs" rows="2" placeholder="Optional backup API keys (encrypted at rest)"></textarea>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div>
+          <label class="form-label text-[11px]" for="pmTimeout">Timeout (ms)</label>
+          <input type="number" id="pmTimeout" class="form-input font-mono text-xs" value="30000" min="3000" max="120000">
+        </div>
+        <div>
+          <label class="form-label text-[11px]" for="pmPriority">Priority</label>
+          <input type="number" id="pmPriority" class="form-input font-mono text-xs" value="50" min="1" max="999">
+        </div>
+        <div>
+          <label class="form-label text-[11px]" for="pmDailyReq">Daily Reqs Cap</label>
+          <input type="number" id="pmDailyReq" class="form-input font-mono text-xs" placeholder="Unlimited">
+        </div>
+        <div>
+          <label class="form-label text-[11px]" for="pmDailyTok">Daily Tok Cap</label>
+          <input type="number" id="pmDailyTok" class="form-input font-mono text-xs" placeholder="Unlimited">
+        </div>
+      </div>
+      <label class="flex items-center gap-2 p-2.5 rounded-lg bg-bg-tertiary border border-border cursor-pointer">
+        <input type="checkbox" id="pmEnabled" class="accent-primary-solid" checked>
+        <span>Provider Enabled</span>
+      </label>
+      <div class="modal-footer -mx-5 -mb-5 mt-2">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeProviderModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="pmSaveBtn">Save Provider</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete Provider Confirm Modal -->
+<div class="modal-overlay" id="deleteProviderModal" role="dialog" aria-modal="true" aria-labelledby="deleteProviderTitle">
+  <div class="modal" style="max-width: 420px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="deleteProviderTitle">Delete Provider</h2>
+      <button class="modal-close" type="button" onclick="closeDeleteProviderModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-fg-muted">Remove <strong class="font-mono text-fg" id="deleteProviderLabel"></strong>, its encrypted keys, and test history?</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeDeleteProviderModal()">Cancel</button>
+      <button type="button" class="btn btn-error btn-sm" id="confirmDeleteProviderBtn" onclick="confirmDeleteProvider()">Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const ccState = {
+  tab: 'overview',
+  overview: null,
+  providers: [],
+  catalog: [],
+  agentConsumption: [],
+  routing: null,
+  modelsByProvider: null,
+  analytics: null,
+  alertsData: null,
+  autoRefresh: true,
+  pollTimer: null,
+  pendingDeleteId: null
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  const valid = new Set(['overview', 'providers', 'models', 'analytics', 'quotas', 'alerts', 'routing']);
+  if (valid.has(tab)) ccState.tab = tab;
+
+  setupCcListeners();
+  await loadControlCenter(false);
+  switchCcTab(ccState.tab, false);
+
+  ccState.pollTimer = setInterval(() => {
+    if (ccState.autoRefresh && !document.hidden) loadControlCenter(false, true);
+  }, 15000);
+});
+
+window.addEventListener('beforeunload', () => {
+  if (ccState.pollTimer) clearInterval(ccState.pollTimer);
+});
+
+function setupCcListeners() {
+  document.getElementById('providerModal').addEventListener('click', (e) => { if (e.target.id === 'providerModal') closeProviderModal(); });
+  document.getElementById('deleteProviderModal').addEventListener('click', (e) => { if (e.target.id === 'deleteProviderModal') closeDeleteProviderModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { closeProviderModal(); closeDeleteProviderModal(); }
+  });
+  document.getElementById('providerForm').addEventListener('submit', saveProviderForm);
+  document.getElementById('ccAlertSettingsForm').addEventListener('submit', saveAlertSettingsForm);
+  document.getElementById('ccRoutingForm').addEventListener('submit', saveRoutingForm);
+}
+
+function fmtNum(val, fallback = 'Unavailable') {
+  if (val === null || val === undefined || val === '') return fallback;
+  return Number(val).toLocaleString();
+}
+
+function statusBadgeHtml(hs, enabled) {
+  if (!enabled) return '<span class="badge badge-neutral text-[10px]">Disabled</span>';
+  const map = {
+    online: ['badge-success', 'Online'],
+    connected: ['badge-success', 'Online'],
+    offline: ['badge-error', 'Offline'],
+    degraded: ['badge-warning', 'Degraded'],
+    rate_limited: ['badge-warning', 'Rate Limited'],
+    auth_error: ['badge-error', 'Auth Error'],
+    quota_exhausted: ['badge-error', 'Quota Exhausted'],
+    not_configured: ['badge-neutral', 'Unconfigured'],
+    configured: ['badge-primary', 'Configured'],
+    unknown: ['badge-neutral', 'Unknown']
+  };
+  const [cls, label] = map[String(hs || 'unknown').toLowerCase()] || ['badge-neutral', hs || 'Unknown'];
+  return `<span class="badge ${cls} text-[10px] font-mono">${escapeHtml(label)}</span>`;
+}
+
+function quotaSourceBadge(src) {
+  const s = String(src || 'UNAVAILABLE').toUpperCase();
+  if (s === 'OFFICIAL DATA') return '<span class="badge badge-success text-[10px]">OFFICIAL DATA</span>';
+  if (s === 'RESPONSE METADATA') return '<span class="badge badge-primary text-[10px]">RESPONSE METADATA</span>';
+  if (s === 'AI-TEAM ESTIMATE') return '<span class="badge badge-warning text-[10px]">AI-TEAM ESTIMATE</span>';
+  return '<span class="badge badge-neutral text-[10px]">UNAVAILABLE</span>';
+}
+
+function switchCcTab(tab, pushUrl = true) {
+  ccState.tab = tab;
+  document.querySelectorAll('[data-cc-tab]').forEach(btn => {
+    const active = btn.dataset.ccTab === tab;
+    btn.classList.toggle('btn-primary', active);
+    btn.classList.toggle('btn-secondary', !active);
+  });
+  const panels = {
+    overview: 'ccPanelOverview',
+    providers: 'ccPanelProviders',
+    models: 'ccPanelModels',
+    analytics: 'ccPanelAnalytics',
+    quotas: 'ccPanelQuotas',
+    alerts: 'ccPanelAlerts',
+    routing: 'ccPanelRouting'
+  };
+  Object.entries(panels).forEach(([k, id]) => {
+    document.getElementById(id)?.classList.toggle('hidden', k !== tab);
+  });
+  if (pushUrl) {
+    try { window.history.replaceState(null, '', `/api-center?tab=${encodeURIComponent(tab)}`); } catch {}
+  }
+  if (tab === 'models' && !ccState.modelsByProvider) loadAllModelsCatalog(false);
+  if (tab === 'analytics') loadAnalyticsTab();
+  if (tab === 'quotas') renderQuotasTab();
+  if (tab === 'alerts') loadAlertsTab();
+  if (tab === 'routing') renderRoutingTab();
+}
+
+async function loadControlCenter(showToast = false, silent = false) {
+  const banner = document.getElementById('ccStateBanner');
+  try {
+    const res = await fetch('/api/providers/control-center/overview');
+    if (!res.ok) {
+      const p = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(p.error || `HTTP ${res.status}`), { apiFailure: window.AI_TEAM.classifyApiFailure(null, res.status, p) });
+    }
+    const data = await res.json();
+    ccState.overview = data.overview;
+    ccState.providers = data.providers || [];
+    ccState.catalog = data.catalog || [];
+    ccState.agentConsumption = data.agent_consumption || [];
+    ccState.routing = data.routing || {};
+
+    banner.classList.add('hidden');
+    renderOverview();
+    renderProvidersTable();
+    populateProviderSelects();
+    if (ccState.tab === 'quotas') renderQuotasTab();
+    if (ccState.tab === 'routing') renderRoutingTab();
+    if (showToast) window.AI_TEAM.showToast('Control center refreshed', 'info');
+  } catch (err) {
+    if (!silent) {
+      const cls = err.apiFailure || window.AI_TEAM.classifyApiFailure(err, 0, {});
+      banner.innerHTML = window.AI_TEAM.renderStateBox({ kind: cls.kind, title: cls.title, detail: cls.detail, retryOnClick: 'loadControlCenter(true)' });
+      banner.classList.remove('hidden');
+    }
+  }
+}
+
+function tierBadgeHtml(p) {
+  const tier = String(p.pricing_tier || '').toLowerCase();
+  if (tier === 'free') return '<span class="badge badge-success text-[10px]">Free</span>';
+  if (tier === 'local' || ['ollama', 'lmstudio'].includes(p.id)) return '<span class="badge badge-success text-[10px]">Local / Free</span>';
+  if (tier === 'freemium' || ['gemini', 'groq', 'openrouter', 'cloudflare', 'cohere', 'mistral', 'sambanova'].includes(p.id)) {
+    return '<span class="badge badge-info text-[10px]">Free Tier / Keyed</span>';
+  }
+  if (tier === 'paid') return '<span class="badge badge-warning text-[10px]">Paid</span>';
+  return p.requires_api_key
+    ? '<span class="badge badge-warning text-[10px]">Paid / Keyed</span>'
+    : '<span class="badge badge-neutral text-[10px]">Free / Local</span>';
+}
+
+function renderOverview() {
+  const ov = ccState.overview || {};
+  document.getElementById('kpiConfigured').textContent = fmtNum(ov.total_configured, '0');
+  document.getElementById('kpiHealthy').textContent = fmtNum(ov.healthy_providers, '0');
+  document.getElementById('kpiOffline').textContent = fmtNum(ov.offline_error_providers, '0');
+  document.getElementById('kpiEnabled').textContent = fmtNum(ov.enabled_providers, '0');
+  document.getElementById('kpiTotalReqs').textContent = fmtNum(ov.total_requests, '0');
+  document.getElementById('kpiTodayReqs').textContent = fmtNum(ov.today_requests, '0');
+
+  document.getElementById('kpiTotalTokens').textContent = fmtNum(ov.total_tokens);
+  document.getElementById('kpiInputTokens').textContent = fmtNum(ov.input_tokens);
+  document.getElementById('kpiOutputTokens').textContent = fmtNum(ov.output_tokens);
+  document.getElementById('kpiCachedTokens').textContent = fmtNum(ov.cached_tokens);
+  document.getElementById('kpiReasoningTokens').textContent = fmtNum(ov.reasoning_tokens);
+  document.getElementById('kpiCost').textContent = ov.estimated_cost !== null && ov.estimated_cost !== undefined ? `$${Number(ov.estimated_cost).toFixed(4)}` : 'Unavailable';
+  document.getElementById('kpiCostNote').textContent = ov.cost_note || 'Pricing unavailable';
+  document.getElementById('kpiTopProvider').textContent = ov.most_used_provider || 'None yet';
+  document.getElementById('kpiTopModel').textContent = ov.most_used_model || 'None yet';
+
+  const alertPill = document.getElementById('ccAlertCountPill');
+  if (ov.open_alerts > 0) {
+    alertPill.textContent = String(ov.open_alerts);
+    alertPill.classList.remove('hidden');
+  } else {
+    alertPill.classList.add('hidden');
+  }
+
+  const grid = document.getElementById('ccProviderCardsGrid');
+  if (!ccState.providers.length) {
+    grid.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No Providers Configured', detail: 'Add your first AI inference or search API provider.', retryOnClick: 'openProviderModal()', retryLabel: '+ Add Provider' })}</div>`;
+    return;
+  }
+
+  grid.innerHTML = ccState.providers.map(p => {
+    const u = p.usage || {};
+    const q = p.quota || {};
+    const quotaText = q.monthly_limit
+      ? `${q.rate_limit_remaining ?? '?'} / ${q.monthly_limit} rem`
+      : q.rpm_limit
+        ? `RPM ${q.rpm_remaining ?? '?'}/${q.rpm_limit}`
+        : 'Unavailable';
+    const rlText = q.tpm_limit ? `TPM ${q.tpm_remaining ?? '?'}/${q.tpm_limit}` : (q.quota_source === 'UNAVAILABLE' ? 'Unavailable' : q.quota_source);
+
+    return `
+      <article class="card p-4 flex flex-col gap-3">
+        <div class="flex items-start justify-between gap-2">
+          <a href="/api-center/provider/${encodeURIComponent(p.id)}" class="flex items-center gap-2.5 min-w-0 group">
+            <div class="w-10 h-10 rounded-lg bg-primary-subtle border border-primary-border flex items-center justify-center text-primary font-display font-semibold flex-shrink-0">
+              ${escapeHtml((p.name || p.id).slice(0, 2).toUpperCase())}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h3 class="text-sm font-semibold text-fg group-hover:text-primary truncate">${escapeHtml(p.name)}</h3>
+                <span class="badge badge-neutral text-[10px] font-mono">${escapeHtml(p.category || 'llm')}</span>
+                ${tierBadgeHtml(p)}
+              </div>
+              <div class="text-[11px] font-mono text-fg-subtle truncate">${escapeHtml(p.id)} · ${p.models_count ?? 0} models</div>
+            </div>
+          </a>
+          <div class="flex flex-col items-end gap-1 flex-shrink-0">
+            ${statusBadgeHtml(p.health_state, p.enabled)}
+            <span class="text-[10px] font-mono text-fg-subtle">${p.latency_ms !== null && p.latency_ms !== undefined ? `${p.latency_ms}ms` : '—'}</span>
+          </div>
+        </div>
+
+        <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border text-xs space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Key</span>
+            <span class="font-mono ${p.has_key ? 'text-fg' : 'text-warning-fg'} truncate">${p.has_key ? escapeHtml(p.api_key_masked || 'Configured') : (p.requires_api_key ? 'Not configured' : 'Local / Keyless')}${p.backup_keys_count ? ` (+${p.backup_keys_count})` : ''}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Reqs Today / Tokens</span>
+            <span class="font-mono text-fg">${fmtNum(u.requests_today, '0')} · ${fmtNum(u.total_tokens, 'Unavail.')}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Rate / Quota</span>
+            <span class="font-mono text-fg truncate">${escapeHtml(quotaText)} · ${escapeHtml(rlText)}</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-fg-subtle">Last Success</span>
+            <span class="font-mono text-fg-muted truncate">${escapeHtml(p.last_success_at || 'Never')}</span>
+          </div>
+          ${p.last_error ? `<div class="text-[11px] font-mono text-error-fg truncate" title="${escapeHtml(p.last_error)}">Error: ${escapeHtml(p.last_error)}</div>` : ''}
+        </div>
+
+        <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-border">
+          <div class="flex items-center gap-1">
+            <button type="button" class="btn btn-secondary btn-sm px-2.5" onclick="quickTestProvider('${escapeHtml(p.id)}', this)">Test</button>
+            <button type="button" class="btn btn-ghost btn-sm px-2.5" onclick="openEditProviderModal('${escapeHtml(p.id)}')">Settings</button>
+          </div>
+          <a href="/api-center/provider/${encodeURIComponent(p.id)}" class="text-xs font-medium text-primary hover:underline">Details &rarr;</a>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  const agentBody = document.getElementById('ccAgentConsumptionBody');
+  if (!ccState.agentConsumption.length) {
+    agentBody.innerHTML = '<tr><td colspan="7" class="text-center text-xs text-fg-muted py-6">No AI agent API calls recorded yet.</td></tr>';
+  } else {
+    agentBody.innerHTML = ccState.agentConsumption.map(r => `
+      <tr>
+        <td class="font-mono font-semibold text-primary">@${escapeHtml(r.agent_id)}</td>
+        <td class="font-mono">${escapeHtml(r.provider_id)}</td>
+        <td class="font-mono">${fmtNum(r.requests, '0')}</td>
+        <td class="font-mono">${fmtNum(r.total_tokens)}</td>
+        <td class="font-mono ${r.errors > 0 ? 'text-error-fg' : ''}">${fmtNum(r.errors, '0')}</td>
+        <td class="font-mono">${r.avg_latency_ms !== null ? `${Math.round(r.avg_latency_ms)}ms` : '—'}</td>
+        <td class="font-mono text-xs text-fg-subtle">${escapeHtml(r.last_used || '—')}</td>
+      </tr>
+    `).join('');
+  }
+}
+
+function renderProvidersTable() {
+  const wrap = document.getElementById('ccProvidersManageList');
+  const q = (document.getElementById('ccProviderSearch')?.value || '').trim().toLowerCase();
+  const cat = document.getElementById('ccCategoryFilter')?.value || 'all';
+  const filtered = ccState.providers.filter(p => {
+    if (cat !== 'all' && p.category !== cat) return false;
+    if (q && !`${p.id} ${p.name} ${p.default_model}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById('ccProvidersTableCount').textContent = String(filtered.length);
+
+  if (!filtered.length) {
+    wrap.innerHTML = `<div class="p-4">${window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No matching providers', detail: 'Adjust filter or add a new provider.' })}</div>`;
+    return;
+  }
+
+  wrap.innerHTML = filtered.map(p => `
+    <div class="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="min-w-0 space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <a href="/api-center/provider/${encodeURIComponent(p.id)}" class="font-semibold text-sm text-fg hover:text-primary">${escapeHtml(p.name)}</a>
+          ${statusBadgeHtml(p.health_state, p.enabled)}
+          <span class="badge badge-neutral text-[10px] font-mono">${escapeHtml(p.provider_type)}</span>
+        </div>
+        <div class="text-xs font-mono text-fg-muted truncate">Key: ${p.has_key ? escapeHtml(p.api_key_masked) : 'None'} · Model: ${escapeHtml(p.default_model || 'Default')} · Priority: ${p.priority}</div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="quickTestProvider('${escapeHtml(p.id)}', this)">Test</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="openEditProviderModal('${escapeHtml(p.id)}')">Edit</button>
+        <button type="button" class="btn btn-ghost btn-sm text-error" onclick="openDeleteProviderModal('${escapeHtml(p.id)}', '${escapeHtml(p.name)}')">Delete</button>
+        <button type="button" role="switch" aria-checked="${Boolean(p.enabled)}" class="switch" onclick="toggleProviderEnabled('${escapeHtml(p.id)}', ${!p.enabled})" aria-label="Toggle ${escapeHtml(p.name)}"><span class="switch-thumb"></span></button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function quickTestProvider(id, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(id)}/test`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    window.AI_TEAM.showToast(`${id}: ${data.message || data.status || 'Tested'}`, data.success ? 'success' : 'error');
+    await loadControlCenter(false, true);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Test failed', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function refreshAllProviderHealth() {
+  const btn = document.getElementById('ccRefreshAllHealthBtn');
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  try {
+    const res = await fetch('/api/providers/control-center/refresh-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    window.AI_TEAM.showToast(`Checked ${data.checked || 0} configured providers`, 'success');
+    await loadControlCenter(false, true);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message || 'Health check failed', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Health Check All';
+  }
+}
+
+async function toggleProviderEnabled(id, enabled) {
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(id)}/toggle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Toggle failed');
+    window.AI_TEAM.showToast(`${id} ${enabled ? 'enabled' : 'disabled'}`, 'success');
+    await loadControlCenter(false, true);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function populateProviderSelects() {
+  const opts = ccState.providers.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+  const mSel = document.getElementById('ccModelsProviderSelect');
+  if (mSel) {
+    const cur = mSel.value;
+    mSel.innerHTML = '<option value="all">All Providers</option>' + opts;
+    if (cur) mSel.value = cur;
+  }
+  const aSel = document.getElementById('ccAnalyticsProvider');
+  if (aSel) {
+    const cur = aSel.value;
+    aSel.innerHTML = '<option value="">All Providers</option>' + opts;
+    if (cur) aSel.value = cur;
+  }
+  const sSel = document.getElementById('simPreferred');
+  if (sSel) {
+    const cur = sSel.value;
+    sSel.innerHTML = '<option value="">Use Agent Assignment / Auto</option>' + opts;
+    if (cur) sSel.value = cur;
+  }
+  const pmType = document.getElementById('pmType');
+  if (pmType && ccState.catalog.length) {
+    pmType.innerHTML = ccState.catalog.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.category)})</option>`).join('');
+  }
+}
+
+async function loadAllModelsCatalog(force = false) {
+  const wrap = document.getElementById('ccModelsContent');
+  wrap.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Discovering available models...' });
+  try {
+    const res = await fetch('/api/providers/models');
+    const data = await res.json();
+    ccState.modelsByProvider = data.providers || {};
+    renderModelsRegistry();
+  } catch (err) {
+    const cls = window.AI_TEAM.classifyApiFailure(err, 0, {});
+    wrap.innerHTML = window.AI_TEAM.renderStateBox({ kind: cls.kind, title: cls.title, detail: cls.detail, retryOnClick: 'loadAllModelsCatalog(true)' });
+  }
+}
+
+function renderModelsRegistry() {
+  const wrap = document.getElementById('ccModelsContent');
+  if (!ccState.modelsByProvider) return;
+  const pf = document.getElementById('ccModelsProviderSelect').value;
+  const q = (document.getElementById('ccModelSearch').value || '').trim().toLowerCase();
+  const rows = [];
+  Object.entries(ccState.modelsByProvider).forEach(([pid, list]) => {
+    if (pf !== 'all' && pid !== pf) return;
+    (list || []).forEach(m => {
+      if (q && !`${m.id} ${m.name} ${pid}`.toLowerCase().includes(q)) return;
+      rows.push({ pid, ...m });
+    });
+  });
+
+  if (!rows.length) {
+    wrap.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No models found', detail: 'Select a connected provider or clear search.' });
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div class="table-container max-h-[65vh] overflow-y-auto">
+      <table>
+        <thead><tr><th>Model ID</th><th>Provider</th><th>Context / Max Out</th><th>Pricing (1M)</th><th>Action</th></tr></thead>
+        <tbody>
+          ${rows.slice(0, 250).map(m => `
+            <tr>
+              <td><div class="font-mono text-xs text-fg">${escapeHtml(m.id)}</div><div class="text-[11px] text-fg-muted truncate max-w-xs">${escapeHtml(m.description || '')}</div></td>
+              <td class="font-mono text-xs">${escapeHtml(m.pid)}</td>
+              <td class="font-mono text-xs">${m.context_length ? fmtNum(m.context_length) : '—'} / ${m.max_tokens ? fmtNum(m.max_tokens) : '—'}</td>
+              <td class="font-mono text-xs">${m.pricing_input !== null && m.pricing_input !== undefined ? `$${Number(m.pricing_input).toFixed(2)} / $${Number(m.pricing_output || 0).toFixed(2)}` : 'Unavailable'}</td>
+              <td><button type="button" class="btn btn-outline btn-sm" onclick="setProviderDefaultModel('${escapeHtml(m.pid)}', '${escapeHtml(m.id)}')">Set Default</button></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function setProviderDefaultModel(providerId, modelId) {
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(providerId)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ default_model: modelId })
+    });
+    if (!res.ok) throw new Error('Failed to update default model');
+    window.AI_TEAM.showToast(`${providerId} default set to ${modelId}`, 'success');
+    await loadControlCenter(false, true);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+function buildSvgBarChart(items, valueKey, colorHex, emptyMsg) {
+  if (!items || !items.length) return `<div class="text-xs text-fg-muted">${escapeHtml(emptyMsg)}</div>`;
+  const vals = items.map(i => Number(i[valueKey] || 0));
+  const maxVal = Math.max(1, ...vals);
+  const w = 420, h = 130, pad = 20;
+  const bw = Math.max(8, Math.floor((w - pad * 2) / items.length) - 4);
+  const bars = items.map((item, idx) => {
+    const val = Number(item[valueKey] || 0);
+    const bh = Math.round((val / maxVal) * (h - 32));
+    const x = pad + idx * (bw + 4);
+    const y = h - 18 - bh;
+    return `<g><rect x="${x}" y="${y}" width="${bw}" height="${Math.max(2, bh)}" rx="3" fill="${colorHex}"><title>${escapeHtml(item.day)}: ${val.toLocaleString()}</title></rect><text x="${x + bw / 2}" y="${h - 4}" text-anchor="middle" fill="#94a3b8" font-size="8">${escapeHtml((item.day || '').slice(5))}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" class="w-full h-40">${bars}</svg>`;
+}
+
+async function loadAnalyticsTab() {
+  const pid = document.getElementById('ccAnalyticsProvider').value;
+  const days = document.getElementById('ccAnalyticsDays').value;
+  try {
+    const q = new URLSearchParams({ days });
+    if (pid) q.set('provider_id', pid);
+    const res = await fetch(`/api/providers/control-center/analytics?${q.toString()}`);
+    const data = await res.json();
+    ccState.analytics = data;
+
+    const w = data.windows || {};
+    document.getElementById('ccAnalyticsWindowSummary').textContent = `Showing ${days}d series${pid ? ` · ${pid}` : ''}`;
+    document.getElementById('ccAnalyticsWindowsGrid').innerHTML = ['daily', 'weekly', 'monthly'].map(k => {
+      const m = w[k] || {};
+      return `
+        <div class="card p-3.5 space-y-1 tabular-nums">
+          <div class="text-xs font-mono text-primary capitalize">${escapeHtml(k)} window</div>
+          <div class="text-lg font-display font-semibold text-fg">${fmtNum(m.requests, '0')} reqs · ${fmtNum(m.total_tokens, 'Unavail.')} tokens</div>
+          <div class="text-xs font-mono text-fg-muted">In: ${fmtNum(m.input_tokens)} · Out: ${fmtNum(m.output_tokens)} · Errors: ${fmtNum(m.errors, '0')}</div>
+        </div>
+      `;
+    }).join('');
+
+    const series = (data.daily_series || []).slice(-14);
+    document.getElementById('ccRequestsChart').innerHTML = buildSvgBarChart(series, 'requests', '#38bdf8', 'No requests in selected window.');
+    document.getElementById('ccTokensChart').innerHTML = buildSvgBarChart(series, 'total_tokens', '#38bdf8', 'No token metadata recorded yet.');
+
+    document.getElementById('ccByProviderBody').innerHTML = (data.by_provider || []).map(r => `
+      <tr>
+        <td class="font-mono"><a href="/api-center/provider/${encodeURIComponent(r.provider_id)}" class="text-primary hover:underline">${escapeHtml(r.provider_id)}</a></td>
+        <td class="font-mono">${fmtNum(r.requests, '0')}</td>
+        <td class="font-mono">${fmtNum(r.errors, '0')}</td>
+        <td class="font-mono">${fmtNum(r.total_tokens)}</td>
+        <td class="font-mono">${r.avg_latency_ms !== null ? `${Math.round(r.avg_latency_ms)}ms` : '—'}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" class="text-center text-xs text-fg-muted py-4">No data</td></tr>';
+
+    document.getElementById('ccByModelBody').innerHTML = (data.by_model || []).map(r => `
+      <tr>
+        <td class="font-mono text-xs">${escapeHtml(r.model)}</td>
+        <td class="font-mono text-xs">${escapeHtml(r.provider_id)}</td>
+        <td class="font-mono">${fmtNum(r.requests, '0')}</td>
+        <td class="font-mono">${fmtNum(r.total_tokens)}</td>
+        <td class="font-mono">${r.avg_latency_ms !== null ? `${Math.round(r.avg_latency_ms)}ms` : '—'}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" class="text-center text-xs text-fg-muted py-4">No model requests recorded yet</td></tr>';
+
+    document.getElementById('ccRecentReqsBody').innerHTML = (data.recent_requests || []).map(r => `
+      <tr>
+        <td class="font-mono text-[11px] text-fg-subtle">${escapeHtml(r.created || '')}</td>
+        <td class="font-mono text-xs">${escapeHtml(r.provider_id)} / ${escapeHtml(r.model || '—')}</td>
+        <td class="font-mono text-xs">${r.agent_id ? `@${escapeHtml(r.agent_id)}` : 'direct'}${r.task_id ? ` #${escapeHtml(r.task_id)}` : ''}</td>
+        <td class="font-mono text-xs">${r.usage_available ? `${fmtNum(r.prompt_tokens, '—')} / ${fmtNum(r.completion_tokens, '—')} / ${fmtNum(r.cached_tokens, '—')}` : 'Unavailable'}</td>
+        <td class="font-mono text-xs ${r.success ? 'text-success-fg' : 'text-error-fg'}">${r.http_status || '—'} · ${r.latency_ms ?? '—'}ms</td>
+        <td class="text-xs text-fg-muted truncate max-w-[160px]" title="${escapeHtml(r.error_details || r.routing_reason || '')}">${escapeHtml(r.error_details || r.routing_reason || '—')}</td>
+      </tr>
+    `).join('') || '<tr><td colspan="6" class="text-center text-xs text-fg-muted py-4">No telemetry logs yet</td></tr>';
+  } catch (err) {
+    document.getElementById('ccAnalyticsWindowSummary').textContent = `Analytics error: ${err.message}`;
+  }
+}
+
+function renderQuotasTab() {
+  const grid = document.getElementById('ccQuotasGrid');
+  if (!ccState.providers.length) {
+    grid.innerHTML = '<div class="col-span-full text-xs text-fg-muted">No providers configured.</div>';
+    return;
+  }
+  grid.innerHTML = ccState.providers.map(p => {
+    const q = p.quota || {};
+    const src = q.quota_source || 'UNAVAILABLE';
+    return `
+      <div class="card p-4 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <a href="/api-center/provider/${encodeURIComponent(p.id)}" class="font-semibold text-sm text-fg hover:text-primary">${escapeHtml(p.name)}</a>
+            <div class="text-[11px] font-mono text-fg-subtle">${escapeHtml(p.id)}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${quotaSourceBadge(src)}
+            <button type="button" class="btn btn-secondary btn-sm" onclick="checkSingleQuota('${escapeHtml(p.id)}')">Refresh</button>
+          </div>
+        </div>
+        ${src === 'UNAVAILABLE' ? `
+          <div class="p-3 rounded-lg bg-bg-tertiary border border-border text-fg-muted">Quota information unavailable through API</div>
+        ` : `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+            <div class="p-2 rounded bg-bg-tertiary border border-border"><div class="text-[10px] text-fg-subtle">RPM</div><div>${q.rpm_remaining ?? '—'} / ${q.rpm_limit ?? '—'}</div></div>
+            <div class="p-2 rounded bg-bg-tertiary border border-border"><div class="text-[10px] text-fg-subtle">RPD</div><div>${q.rpd_remaining ?? '—'} / ${q.rpd_limit ?? '—'}</div></div>
+            <div class="p-2 rounded bg-bg-tertiary border border-border"><div class="text-[10px] text-fg-subtle">TPM</div><div>${q.tpm_remaining ?? '—'} / ${q.tpm_limit ?? '—'}</div></div>
+            <div class="p-2 rounded bg-bg-tertiary border border-border"><div class="text-[10px] text-fg-subtle">Quota / Credits</div><div>${q.rate_limit_remaining ?? q.monthly_used ?? '—'} / ${q.monthly_limit ?? q.daily_limit ?? '—'}</div></div>
+          </div>
+          <div class="text-[11px] font-mono text-fg-subtle flex justify-between gap-2">
+            <span>Reset: ${escapeHtml(q.reset_at || q.daily_reset_at || '—')}</span>
+            <span>Retry-After: ${q.retry_after_sec !== null && q.retry_after_sec !== undefined ? `${q.retry_after_sec}s` : '—'}</span>
+          </div>
+        `}
+      </div>
+    `;
+  }).join('');
+}
+
+async function checkSingleQuota(id) {
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(id)}/quota-check`, { method: 'POST' });
+    const data = await res.json();
+    window.AI_TEAM.showToast(`${id} quota: ${data.quota?.quota_source || 'checked'}`, 'info');
+    await loadControlCenter(false, true);
+    renderQuotasTab();
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  }
+}
+
+async function refreshAllProviderQuotas() {
+  for (const p of ccState.providers) {
+    if (p.has_key) {
+      await fetch(`/api/providers/${encodeURIComponent(p.id)}/quota-check`, { method: 'POST' }).catch(() => {});
+    }
+  }
+  await loadControlCenter(false, true);
+  renderQuotasTab();
+  window.AI_TEAM.showToast('Quota checks completed', 'success');
+}
+
+async function loadAlertsTab() {
+  const incRes = document.getElementById('ccShowResolvedAlerts').checked ? '1' : '0';
+  const wrap = document.getElementById('ccAlertsList');
+  try {
+    const res = await fetch(`/api/providers/control-center/alerts?resolved=${incRes}`);
+    const data = await res.json();
+    ccState.alertsData = data;
+    const alerts = data.alerts || [];
+    const s = data.settings || {};
+
+    document.getElementById('alOffline').checked = Boolean(s.offline_enabled);
+    document.getElementById('alInvalidKey').checked = Boolean(s.invalid_key_enabled);
+    document.getElementById('alRateLimit').checked = Boolean(s.rate_limit_enabled);
+    document.getElementById('alConsecFail').value = s.consecutive_failure_threshold ?? 3;
+    document.getElementById('alQuotaPct').value = s.quota_pct_threshold ?? 85;
+    document.getElementById('alDailyReq').value = s.daily_request_threshold ?? 500;
+    document.getElementById('alDailyTok').value = s.daily_token_threshold ?? 500000;
+    document.getElementById('alTgEnabled').checked = Boolean(s.telegram_enabled);
+    document.getElementById('alTgChatId').value = s.telegram_chat_id || '';
+    document.getElementById('alTgTokenStatus').textContent = s.telegram_has_token ? `Stored token: ${s.telegram_bot_token_masked}` : 'No bot token stored';
+
+    if (!alerts.length) {
+      wrap.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No Active Alerts', detail: 'All monitored API thresholds and connections are healthy.' });
+      return;
+    }
+    wrap.innerHTML = alerts.map(a => `
+      <div class="p-3 rounded-xl bg-bg-tertiary border border-border text-xs space-y-1.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5">
+            <span class="badge ${a.severity === 'high' ? 'badge-error' : a.severity === 'medium' ? 'badge-warning' : 'badge-primary'} text-[10px]">${escapeHtml(a.severity)}</span>
+            <span class="font-semibold text-fg">${escapeHtml(a.title)}</span>
+          </div>
+          <span class="font-mono text-[10px] text-fg-subtle">${escapeHtml(a.created || '')}</span>
+        </div>
+        <p class="text-fg-muted break-words">${escapeHtml(a.message)}</p>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="font-mono text-[10px] text-fg-subtle">${a.resolved ? 'Resolved' : a.acknowledged ? 'Acknowledged' : 'Open'}${a.notified_telegram ? ' · Telegram sent' : ''}</span>
+          ${!a.resolved ? `
+          <div class="flex gap-1.5">
+            ${!a.acknowledged ? `<button type="button" class="btn btn-ghost btn-sm" onclick="ackAlert(${a.id})">Ack</button>` : ''}
+            <button type="button" class="btn btn-secondary btn-sm" onclick="resolveAlert(${a.id})">Resolve</button>
+          </div>` : ''}
+        </div>
+      </div>
+    `).join('');
+  } catch (err) {
+    wrap.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'error', title: 'Failed to load alerts', detail: err.message });
+  }
+}
+
+async function ackAlert(id) {
+  await fetch(`/api/providers/control-center/alerts/${id}/ack`, { method: 'POST' });
+  loadAlertsTab();
+}
+async function resolveAlert(id) {
+  await fetch(`/api/providers/control-center/alerts/${id}/resolve`, { method: 'POST' });
+  loadAlertsTab();
+  loadControlCenter(false, true);
+}
+
+async function saveAlertSettingsForm(e) {
+  e.preventDefault();
+  const payload = {
+    offline_enabled: document.getElementById('alOffline').checked,
+    invalid_key_enabled: document.getElementById('alInvalidKey').checked,
+    rate_limit_enabled: document.getElementById('alRateLimit').checked,
+    consecutive_failure_threshold: parseInt(document.getElementById('alConsecFail').value, 10) || 3,
+    quota_pct_threshold: parseInt(document.getElementById('alQuotaPct').value, 10) || 85,
+    daily_request_threshold: parseInt(document.getElementById('alDailyReq').value, 10) || 500,
+    daily_token_threshold: parseInt(document.getElementById('alDailyTok').value, 10) || 500000,
+    telegram_enabled: document.getElementById('alTgEnabled').checked,
+    telegram_chat_id: document.getElementById('alTgChatId').value.trim(),
+    telegram_bot_token: document.getElementById('alTgToken').value.trim()
+  };
+  const res = await fetch('/api/providers/control-center/alert-settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+  });
+  if (res.ok) {
+    document.getElementById('alTgToken').value = '';
+    window.AI_TEAM.showToast('Alert settings saved', 'success');
+    loadAlertsTab();
+  }
+}
+
+async function testTelegramChannel() {
+  const res = await fetch('/api/providers/control-center/alerts/test-telegram', { method: 'POST' });
+  const data = await res.json().catch(() => ({}));
+  window.AI_TEAM.showToast(data.message || data.error || 'Telegram test complete', res.ok ? 'success' : 'warning');
+}
+
+function renderRoutingTab() {
+  const rc = ccState.routing || {};
+  document.getElementById('rtStrategy').value = rc.strategy || 'health_latency';
+  document.getElementById('rtAllowPaid').checked = Boolean(rc.allow_paid_fallback);
+  document.getElementById('rtFallbackChain').value = (rc.fallback_chain || []).join(', ');
+  const approved = new Set(rc.approved_providers || []);
+  document.getElementById('rtApprovedList').innerHTML = ccState.providers.filter(p => p.category === 'llm').map(p => `
+    <label class="flex items-center gap-2 p-2 rounded-lg bg-bg-tertiary border border-border cursor-pointer">
+      <input type="checkbox" class="rt-approved-cb accent-primary-solid" value="${escapeHtml(p.id)}" ${approved.has(p.id) ? 'checked' : ''}>
+      <span class="truncate">${escapeHtml(p.name)}</span>
+    </label>
+  `).join('');
+}
+
+async function saveRoutingForm(e) {
+  e.preventDefault();
+  const approved = Array.from(document.querySelectorAll('.rt-approved-cb:checked')).map(cb => cb.value);
+  const chain = document.getElementById('rtFallbackChain').value.split(',').map(s => s.trim()).filter(Boolean);
+  const res = await fetch('/api/providers/control-center/routing', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      strategy: document.getElementById('rtStrategy').value,
+      allow_paid_fallback: document.getElementById('rtAllowPaid').checked,
+      approved_providers: approved,
+      fallback_chain: chain
+    })
+  });
+  if (res.ok) {
+    window.AI_TEAM.showToast('Routing configuration saved', 'success');
+    await loadControlCenter(false, true);
+  }
+}
+
+async function simulateRouteDecision() {
+  const box = document.getElementById('simRouteResult');
+  const res = await fetch('/api/providers/control-center/routing/simulate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      agent_id: document.getElementById('simAgentId').value.trim(),
+      preferred_provider: document.getElementById('simPreferred').value
+    })
+  });
+  const d = await res.json().catch(() => ({}));
+  box.innerHTML = `
+    <div class="space-y-1.5">
+      <div class="font-semibold ${d.success ? 'text-success-fg' : 'text-error-fg'}">${d.success ? `Selected: ${escapeHtml(d.provider_id)} / ${escapeHtml(d.model)}` : 'No Route Available'}</div>
+      <div class="text-fg-muted">${escapeHtml(d.reason || '')}</div>
+      <pre class="p-2 rounded bg-bg-tertiary border border-border text-[10px] overflow-x-auto max-h-40">${escapeHtml(JSON.stringify(d.candidates || [], null, 2))}</pre>
+    </div>
+  `;
+}
+
+function onProviderTypeChange() {
+  const t = document.getElementById('pmType').value;
+  document.getElementById('pmAccountIdWrap').classList.toggle('hidden', t !== 'cloudflare');
+  document.getElementById('pmEndpointWrap').classList.toggle('hidden', t !== 'openai_compatible');
+  if (document.getElementById('pmMode').value === 'create') {
+    if (!document.getElementById('pmId').dataset.touched) document.getElementById('pmId').value = t;
+    const cat = ccState.catalog.find(c => c.id === t);
+    if (cat && !document.getElementById('pmName').value) document.getElementById('pmName').value = cat.name;
+    if (cat && !document.getElementById('pmDefaultModel').value) document.getElementById('pmDefaultModel').value = cat.default_model || '';
+  }
+}
+
+function openProviderModal() {
+  populateProviderSelects();
+  document.getElementById('providerForm').reset();
+  document.getElementById('pmMode').value = 'create';
+  document.getElementById('providerModalTitle').textContent = 'Add API Provider';
+  document.getElementById('pmId').readOnly = false;
+  document.getElementById('pmMaskedHint').textContent = '';
+  document.getElementById('pmEnabled').checked = true;
+  onProviderTypeChange();
+  document.getElementById('providerModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function openEditProviderModal(id) {
+  const p = ccState.providers.find(x => x.id === id);
+  if (!p) return;
+  populateProviderSelects();
+  document.getElementById('providerForm').reset();
+  document.getElementById('pmMode').value = 'edit';
+  document.getElementById('providerModalTitle').textContent = `Configure ${p.name}`;
+  document.getElementById('pmType').value = p.provider_type || p.id;
+  document.getElementById('pmId').value = p.id;
+  document.getElementById('pmId').readOnly = true;
+  document.getElementById('pmName').value = p.name;
+  document.getElementById('pmDefaultModel').value = p.default_model || '';
+  document.getElementById('pmTimeout').value = p.timeout || 30000;
+  document.getElementById('pmPriority').value = p.priority || 100;
+  document.getElementById('pmDailyReq').value = p.daily_request_limit ?? '';
+  document.getElementById('pmDailyTok').value = p.daily_token_limit ?? '';
+  document.getElementById('pmEnabled').checked = Boolean(p.enabled);
+  document.getElementById('pmMaskedHint').textContent = p.has_key ? `Stored key: ${p.api_key_masked}${p.backup_keys_count ? ` (+${p.backup_keys_count} backup)` : ''}` : 'No real key saved yet';
+  document.getElementById('pmAccountId').value = (p.extra || {}).account_id || '';
+  document.getElementById('pmEndpoint').value = (p.extra || {}).endpoint || '';
+  onProviderTypeChange();
+  document.getElementById('providerModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeProviderModal() {
+  document.getElementById('providerModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+async function saveProviderForm(e) {
+  e.preventDefault();
+  const mode = document.getElementById('pmMode').value;
+  const id = document.getElementById('pmId').value.trim().toLowerCase();
+  const type = document.getElementById('pmType').value;
+  const extra = {};
+  if (type === 'cloudflare') extra.account_id = document.getElementById('pmAccountId').value.trim();
+  if (type === 'openai_compatible') extra.endpoint = document.getElementById('pmEndpoint').value.trim();
+
+  const backupRaw = document.getElementById('pmBackupKeys').value.trim();
+  const payload = {
+    id,
+    provider_type: type,
+    name: document.getElementById('pmName').value.trim(),
+    default_model: document.getElementById('pmDefaultModel').value.trim(),
+    timeout: parseInt(document.getElementById('pmTimeout').value, 10) || 30000,
+    priority: parseInt(document.getElementById('pmPriority').value, 10) || 100,
+    daily_request_limit: document.getElementById('pmDailyReq').value || null,
+    daily_token_limit: document.getElementById('pmDailyTok').value || null,
+    enabled: document.getElementById('pmEnabled').checked,
+    extra
+  };
+  const apiKey = document.getElementById('pmApiKey').value.trim();
+  if (apiKey) payload.api_key = apiKey;
+  if (backupRaw) payload.backup_keys = backupRaw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+
+  const btn = document.getElementById('pmSaveBtn');
+  btn.disabled = true;
+  try {
+    const url = mode === 'create' ? '/api/providers' : `/api/providers/${encodeURIComponent(id)}`;
+    const res = await fetch(url, {
+      method: mode === 'create' ? 'POST' : 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to save provider');
+    closeProviderModal();
+    window.AI_TEAM.showToast(`Provider "${payload.name}" saved`, 'success');
+    await loadControlCenter(false, true);
+  } catch (err) {
+    window.AI_TEAM.showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function openDeleteProviderModal(id, name) {
+  ccState.pendingDeleteId = id;
+  document.getElementById('deleteProviderLabel').textContent = `${name} (${id})`;
+  document.getElementById('deleteProviderModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDeleteProviderModal() {
+  document.getElementById('deleteProviderModal').classList.remove('open');
+  document.body.style.overflow = '';
+  ccState.pendingDeleteId = null;
+}
+
+async function confirmDeleteProvider() {
+  if (!ccState.pendingDeleteId) return;
+  const res = await fetch(`/api/providers/${encodeURIComponent(ccState.pendingDeleteId)}`, { method: 'DELETE' });
+  if (res.ok) {
+    closeDeleteProviderModal();
+    window.AI_TEAM.showToast('Provider deleted', 'success');
+    await loadControlCenter(false, true);
+  }
+}
+
+function toggleCcAutoRefresh() {
+  ccState.autoRefresh = !ccState.autoRefresh;
+  document.getElementById('ccAutoRefreshBtn').textContent = ccState.autoRefresh ? 'Auto: ON' : 'Auto: OFF';
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

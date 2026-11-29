@@ -1,0 +1,567 @@
+{% extends "base.html" %}
+{% block title %}Repository Library &amp; Recommender — AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Repository Library</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Header + Project Scope -->
+  <div class="hud-stage p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="hud-chip">Sector 10 // Knowledge &amp; Repo Catalog</span>
+      </div>
+      <h1 class="text-xl sm:text-2xl font-display font-semibold text-fg">Repository Library &amp; Recommender</h1>
+      <p class="text-xs sm:text-sm text-fg-muted mt-0.5">
+        Evaluate open-source building blocks, track curation status, and review license/risk before explicit install approval.
+      </p>
+    </div>
+    <div class="relative flex flex-wrap items-center gap-2">
+      <select id="repo-project-select" class="form-select text-xs min-h-[40px] w-auto min-w-[150px]" aria-label="Project scope">
+        <option value="General">Project: General</option>
+      </select>
+      <button type="button" class="btn btn-secondary btn-sm min-h-[40px]" onclick="loadCatalog()">Refresh</button>
+    </div>
+  </div>
+
+  <!-- Honest Backend Status Notice -->
+  <div class="rounded-xl border border-info/30 bg-bg-elevated px-4 py-2.5 text-xs text-fg-muted">
+    <strong class="text-fg">Data Truth:</strong> Catalog rows come from real <code>GET /api/repository-catalog*</code> (all marked <span class="badge badge-warning">NOT_VERIFIED</span> offline). Project-level Favorites, Notes, Attach/Detach, Curation Status, and Approved Clone/Install (<code>Contract 3</code>) are <span class="badge badge-warning">Backend Pending</span>; never auto-clones without approval.
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+    <div class="card card-body py-3">
+      <div class="text-xs font-medium text-fg-muted">Cataloged Repos</div>
+      <div id="stat-total" class="text-2xl font-display font-semibold text-fg tabular-nums mt-0.5">0</div>
+    </div>
+    <div class="card card-body py-3">
+      <div class="text-xs font-medium text-fg-muted">Categories</div>
+      <div id="stat-categories" class="text-2xl font-display font-semibold text-primary tabular-nums mt-0.5">0</div>
+    </div>
+    <div class="card card-body py-3">
+      <div class="text-xs font-medium text-fg-muted">Network Verified</div>
+      <div id="stat-verified" class="text-2xl font-display font-semibold text-success-fg tabular-nums mt-0.5">0</div>
+    </div>
+    <div class="card card-body py-3">
+      <div class="text-xs font-medium text-fg-muted">Installed</div>
+      <div id="stat-installed" class="text-2xl font-display font-semibold text-fg tabular-nums mt-0.5">0</div>
+    </div>
+  </div>
+
+  <!-- Owner Capability Category Chips -->
+  <div class="flex flex-wrap gap-1.5" id="capability-chips" aria-label="Capability categories">
+    <button type="button" class="btn btn-sm btn-primary cap-chip active" data-cap="">All Groups</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="website building">Website Building</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="app building">App Building</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="vibe coding">Vibe Coding</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="backend">Backend</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="frontend">Frontend</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="reverse engineering">Reverse Engineering</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="developer">Developer</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="free tools">Free Tools</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="mcp">MCP</button>
+    <button type="button" class="btn btn-sm btn-ghost cap-chip" data-cap="skills">Skills</button>
+  </div>
+
+  <!-- Project Stack Recommender (POST /api/project-recommender) -->
+  <section class="card" aria-label="Project Stack Recommender">
+    <div class="card-header">
+      <div>
+        <h2 class="text-base font-display font-semibold text-fg">Architecture &amp; Stack Recommender</h2>
+        <p class="text-xs text-fg-muted">Uses real <code>POST /api/project-recommender</code> heuristics with Android/Termux warnings.</p>
+      </div>
+    </div>
+    <div class="card-body space-y-4">
+      <form id="recommender-form" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-5">
+          <label class="block text-xs font-medium text-fg-muted mb-1" for="rec-request">Project Brief / Goal</label>
+          <input id="rec-request" type="text" class="form-input" placeholder="e.g. Storefront web app with auth and VPS deploy" required>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-fg-muted mb-1" for="rec-type">Type</label>
+          <select id="rec-type" class="form-select">
+            <option value="">Auto-detect</option>
+            <option value="web app">Web App</option>
+            <option value="api">REST API</option>
+            <option value="mobile">Mobile App</option>
+            <option value="dashboard">Dashboard</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-fg-muted mb-1" for="rec-deploy">Target</label>
+          <select id="rec-deploy" class="form-select">
+            <option value="">Unspecified</option>
+            <option value="vps">VPS / Self-host</option>
+            <option value="local">Local / Termux</option>
+          </select>
+        </div>
+        <div class="md:col-span-3 flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-1.5 text-xs text-fg cursor-pointer"><input id="rec-auth" type="checkbox"> Auth</label>
+          <label class="inline-flex items-center gap-1.5 text-xs text-fg cursor-pointer"><input id="rec-db" type="checkbox"> DB</label>
+          <label class="inline-flex items-center gap-1.5 text-xs text-fg cursor-pointer"><input id="rec-mobile" type="checkbox"> Android</label>
+          <button type="submit" id="rec-submit-btn" class="btn btn-primary btn-sm ml-auto">Recommend</button>
+        </div>
+      </form>
+      <div id="recommender-result" class="hidden"></div>
+    </div>
+  </section>
+
+  <!-- Search & Filters -->
+  <div class="card card-body space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <input id="repo-search" type="search" class="form-input" placeholder="Search repositories, license, notes...">
+      <select id="repo-category" class="form-select">
+        <option value="">All Backend Categories</option>
+      </select>
+      <select id="repo-status-filter" class="form-select">
+        <option value="">All Curation Statuses</option>
+        <option value="RESEARCHED">RESEARCHED</option>
+        <option value="PLANNED">PLANNED</option>
+        <option value="INTEGRATED">INTEGRATED</option>
+        <option value="REJECTED">REJECTED</option>
+      </select>
+      <div class="flex items-center gap-2">
+        <button type="button" class="btn btn-sm btn-secondary filter-tab active flex-1" data-filter="all">All</button>
+        <button type="button" class="btn btn-sm btn-ghost filter-tab flex-1" data-filter="verified">Verified</button>
+      </div>
+    </div>
+
+    <div id="honesty-note" class="text-xs text-fg-muted bg-bg-tertiary border border-border rounded-lg px-3 py-2 hidden"></div>
+    <div id="repo-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+  </div>
+
+  <!-- Project Knowledge Base & Repo Context (core/knowledge_base.py) -->
+  <section id="knowledge" class="card" aria-label="Knowledge Base Context">
+    <div class="card-header flex-wrap gap-2">
+      <div>
+        <h2 class="text-base font-display font-semibold text-fg">Project Knowledge Base &amp; RAG Context</h2>
+        <p class="text-xs text-fg-muted">Index approved reference repositories &amp; project documents into SQLite FTS5 (`knowledge_documents` / `knowledge_fts`) as agent context (never retrains models).</p>
+      </div>
+      <span class="badge badge-warning">Backend /api/kb/* Pending (Contract 12)</span>
+    </div>
+    <div class="card-body space-y-3 text-xs">
+      <form class="flex flex-col sm:flex-row gap-2" onsubmit="probeKnowledgeSearch(event)">
+        <input id="kb-search-input" type="text" class="form-input flex-1" placeholder="Search indexed repository patterns, API specs, or project docs...">
+        <button type="submit" class="btn btn-primary btn-sm">Search Knowledge Base</button>
+      </form>
+      <div id="kb-search-results" class="rounded-lg border border-border bg-bg-tertiary p-3 text-fg-muted">
+        Backend <code>core/knowledge_base.py</code> has SQLite FTS5 indexing tables initialized, awaiting Contract 12 HTTP endpoints (<code>GET /api/kb/search</code>, <code>POST /api/projects/&lt;id&gt;/kb/index-repo</code>) from Claude Code (plus fix for <code>knowledge_fts</code> 4-vs-3 column insert).
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Detail & Curation Modal -->
+<div id="repo-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="repo-modal-title">
+  <div class="modal-content max-w-lg w-full">
+    <div class="modal-header">
+      <h3 id="repo-modal-title" class="text-lg font-display font-semibold text-fg">Repository Details</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeRepoModal()" aria-label="Close">✕</button>
+    </div>
+    <div id="repo-modal-body" class="modal-body space-y-3 text-xs"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeRepoModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Explicit Clone / Install Approval Modal -->
+<div id="install-approval-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+  <div class="modal-content max-w-md w-full">
+    <div class="modal-header">
+      <h3 id="install-modal-title" class="text-lg font-display font-semibold text-fg">Explicit Clone / Install Approval</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeApprovalModal()" aria-label="Close">✕</button>
+    </div>
+    <div id="install-approval-body" class="modal-body space-y-3 text-xs"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeApprovalModal()">Cancel</button>
+      <button type="button" id="confirm-install-btn" class="btn btn-primary btn-sm" disabled title="Backend Contract 3 pending">Approve &amp; Install (Backend Pending)</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let activeFilter = 'all';
+let activeCapability = '';
+let currentProject = 'General';
+
+// Maps owner high-level capability chips to catalog categories/keywords honestly client-side
+const CAPABILITY_MAP = {
+  'website building': ['web-development', 'frontend-ui'],
+  'app building': ['mobile-app-development', 'app-builders-automation'],
+  'vibe coding': ['app-builders-automation', 'web-development', 'frontend-ui'],
+  'backend': ['backend-api', 'git-hosting'],
+  'frontend': ['frontend-ui', 'web-development'],
+  'reverse engineering': ['browser-automation', 'testing-monitoring'],
+  'developer': ['git-hosting', 'testing-monitoring', 'vps-deployment-infrastructure'],
+  'free tools': ['testing-monitoring', 'backend-api', 'vps-deployment-infrastructure'],
+  'mcp': ['browser-automation'],
+  'skills': ['app-builders-automation', 'testing-monitoring']
+};
+
+async function loadProjects() {
+  const sel = document.getElementById('repo-project-select');
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.projects || []);
+    sel.innerHTML = '';
+    (list.length ? list : ['General']).forEach(p => {
+      const name = typeof p === 'string' ? p : (p.name || p.project || '');
+      if (!name) return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = `Project: ${name}`;
+      sel.appendChild(opt);
+    });
+    const globalProj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : '';
+    if (globalProj && Array.from(sel.options).some(o => o.value === globalProj)) sel.value = globalProj;
+    currentProject = sel.value || 'General';
+  } catch (_) {}
+}
+
+window.addEventListener('ai-team:project-changed', (e) => {
+  const next = e.detail?.project;
+  const sel = document.getElementById('repo-project-select');
+  if (next && next !== currentProject) {
+    currentProject = next;
+    if (sel && Array.from(sel.options).some(o => o.value === next)) sel.value = next;
+    loadCatalog();
+  }
+});
+
+async function loadCatalog() {
+  const listEl = document.getElementById('repo-list');
+  const q = document.getElementById('repo-search').value.trim();
+  const cat = document.getElementById('repo-category').value;
+  listEl.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading repository library...' })}</div>`;
+
+  try {
+    let url = '/api/repository-catalog';
+    const params = new URLSearchParams();
+    if (q || cat) {
+      url = '/api/repository-catalog/search';
+      if (q) params.set('q', q);
+      if (cat) params.set('category', cat);
+    }
+    if (activeFilter === 'verified') params.set('verified', 'true');
+    const qs = params.toString();
+    const res = await fetch(qs ? `${url}?${qs}` : url);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const info = window.AI_TEAM.classifyApiFailure(null, res.status, data);
+      listEl.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ ...info, retryOnClick: 'loadCatalog()' })}</div>`;
+      return;
+    }
+
+    let repos = data.repositories || data.results || [];
+    if (Array.isArray(data.categories)) {
+      populateCategories(data.categories);
+      document.getElementById('stat-categories').textContent = data.categories.length;
+    }
+    if (typeof data.total === 'number' && !q && !cat) {
+      document.getElementById('stat-total').textContent = data.total;
+      document.getElementById('stat-verified').textContent = data.verified_count ?? repos.filter(r => r.verified).length;
+      document.getElementById('stat-installed').textContent = repos.filter(r => r.installed).length;
+    }
+
+    if (activeCapability && CAPABILITY_MAP[activeCapability]) {
+      const allowedCats = CAPABILITY_MAP[activeCapability];
+      repos = repos.filter(r => allowedCats.includes(r.category) || `${r.name} ${r.note}`.toLowerCase().includes(activeCapability));
+    }
+
+    const statusFilter = document.getElementById('repo-status-filter').value;
+    if (statusFilter) {
+      repos = repos.filter(r => (r.curation_status || 'RESEARCHED') === statusFilter);
+    }
+
+    const noteEl = document.getElementById('honesty-note');
+    if (data.note) {
+      noteEl.textContent = data.note;
+      noteEl.classList.remove('hidden');
+    } else {
+      noteEl.classList.add('hidden');
+    }
+
+    if (!repos.length) {
+      listEl.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({
+        kind: 'empty',
+        title: activeFilter === 'verified' ? 'No verified repositories (offline catalog is UNVERIFIED)' : 'No matching repositories',
+        detail: 'Clear filters or consult the Architecture & Stack Recommender above.'
+      })}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = repos.map(repo => {
+      const vStatus = repo.verification_status || (repo.verified ? 'VERIFIED' : 'NOT_VERIFIED');
+      const lic = repo.license || 'UNVERIFIED';
+      const curation = repo.curation_status || 'RESEARCHED';
+      const riskLabel = repo.verified ? 'Verified' : 'Unverified Risk';
+      const riskCls = repo.verified ? 'badge-success' : 'badge-warning';
+
+      return `
+        <article class="rounded-xl border border-border bg-bg-elevated p-4 flex flex-col justify-between gap-3">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-display font-semibold text-sm text-fg truncate">${esc(repo.name)}</h3>
+                <div class="text-[11px] text-fg-muted">${esc(repo.category || 'general')}</div>
+              </div>
+              <span class="badge ${riskCls} flex-shrink-0">${esc(riskLabel)}</span>
+            </div>
+            <p class="text-xs text-fg-muted break-words">${esc(repo.note || 'Discovered offline entry; explicit owner approval required before cloning or installing.')}</p>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+              <span class="badge badge-neutral">License: ${esc(lic)}</span>
+              <span class="badge badge-info">${esc(curation)}</span>
+              <span class="badge badge-neutral">Android: ${esc(repo.android_compatible || 'UNKNOWN')}</span>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-border">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" class="btn btn-ghost btn-sm text-xs px-2" onclick="saveRepoCuration('${esc(repo.name)}', { favorite: true })" title="Requires Contract 3">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span>Favorite</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm text-[11px] px-2" onclick="saveRepoCuration('${esc(repo.name)}', { attached_to_project: true })" title="Requires Contract 3">Attach to ${esc(currentProject)}</button>
+              <button type="button" class="btn btn-secondary btn-sm text-[11px] ml-auto" onclick="openApprovalDialog('${esc(repo.name)}', '${esc(repo.url || '')}', '${esc(lic)}')">Clone / Install...</button>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              ${repo.url ? `<a href="${esc(repo.url)}" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline truncate">${esc(repo.url.replace('https://github.com/', ''))}</a>` : '<span class="text-fg-muted">No URL</span>'}
+              <button type="button" class="text-xs font-medium text-fg hover:text-primary flex-shrink-0" onclick="openRepoDetail('${esc(repo.name)}')">Notes &amp; Details &rarr;</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  } catch (err) {
+    const info = window.AI_TEAM.classifyApiFailure(err, 0, null);
+    listEl.innerHTML = `<div class="col-span-full">${window.AI_TEAM.renderStateBox({ ...info, retryOnClick: 'loadCatalog()' })}</div>`;
+  }
+}
+
+function populateCategories(categories) {
+  const sel = document.getElementById('repo-category');
+  const current = sel.value;
+  if (sel.options.length > 1) return;
+  categories.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.textContent = c;
+    sel.appendChild(opt);
+  });
+  sel.value = current;
+}
+
+async function saveRepoCuration(repoName, patchBody) {
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(currentProject)}/repositories/${encodeURIComponent(repoName)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: currentProject, ...patchBody })
+    });
+    if (res.status === 404 || res.status === 405) {
+      window.AI_TEAM.showToast('Project attach / favorites / notes persistence is backend pending (Contract 3).', 'warning');
+      return;
+    }
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      window.AI_TEAM.showToast(d.error || `Update failed (${res.status})`, 'error');
+      return;
+    }
+    window.AI_TEAM.showToast(`Updated ${repoName} for ${currentProject}`, 'success');
+    loadCatalog();
+  } catch (e) {
+    window.AI_TEAM.showToast(e.message || 'Network error', 'error');
+  }
+}
+
+function openApprovalDialog(name, url, license) {
+  document.getElementById('install-approval-body').innerHTML = `
+    <div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 text-warning-fg space-y-1">
+      <div class="font-semibold">Approval &amp; Safety Check Required</div>
+      <p>AI-TEAM never auto-clones or installs untrusted repositories without explicit owner approval and license/dependency verification.</p>
+    </div>
+    <div class="space-y-1.5 bg-bg-tertiary p-3 rounded-lg border border-border">
+      <div><span class="text-fg-muted">Repository:</span> <strong class="text-fg">${esc(name)}</strong></div>
+      <div><span class="text-fg-muted">Target Project:</span> <strong class="text-fg">${esc(currentProject)}</strong></div>
+      <div><span class="text-fg-muted">License:</span> <strong class="text-fg">${esc(license)}</strong></div>
+      <div><span class="text-fg-muted">Source URL:</span> <span class="font-mono break-all text-primary">${esc(url || 'N/A')}</span></div>
+    </div>
+    <div class="text-fg-muted">Status: <span class="badge badge-warning">Backend Contract 3 Pending</span> — <code>POST /api/projects/${esc(currentProject)}/repositories/${esc(name)}/approve-install</code> not yet implemented by backend.</div>
+  `;
+  document.getElementById('install-approval-modal').classList.add('open');
+}
+function closeApprovalModal() { document.getElementById('install-approval-modal').classList.remove('open'); }
+
+async function openRepoDetail(name) {
+  const modal = document.getElementById('repo-modal');
+  const body = document.getElementById('repo-modal-body');
+  document.getElementById('repo-modal-title').textContent = name;
+  body.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading repository metadata...' });
+  modal.classList.add('open');
+
+  try {
+    const res = await fetch('/api/repository-catalog/' + encodeURIComponent(name));
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      body.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'error', title: 'Lookup failed', detail: payload.error || `HTTP ${res.status}` });
+      return;
+    }
+    const r = payload.data || {};
+    body.innerHTML = `
+      <div class="grid grid-cols-2 gap-2 bg-bg-tertiary p-3 rounded-lg border border-border">
+        <div><span class="text-fg-muted">Category:</span> <strong class="text-fg">${esc(r.category)}</strong></div>
+        <div><span class="text-fg-muted">Status:</span> <strong class="text-warning-fg">${esc(r.verification_status)}</strong></div>
+        <div><span class="text-fg-muted">License:</span> <strong class="text-fg">${esc(r.license)}</strong></div>
+        <div><span class="text-fg-muted">Latest Release:</span> <strong class="text-fg">${esc(r.latest_release)}</strong></div>
+        <div><span class="text-fg-muted">Android Compat:</span> <strong class="text-fg">${esc(r.android_compatible)}</strong></div>
+        <div><span class="text-fg-muted">MCP Support:</span> <strong class="text-fg">${esc(r.mcp_support)}</strong></div>
+      </div>
+      <div class="space-y-2 pt-1">
+        <label class="block font-medium text-fg" for="detail-status-sel">Curation Status (Backend Contract 3 Pending)</label>
+        <select id="detail-status-sel" class="form-select text-xs">
+          <option value="RESEARCHED">RESEARCHED</option>
+          <option value="PLANNED">PLANNED</option>
+          <option value="INTEGRATED">INTEGRATED</option>
+          <option value="REJECTED">REJECTED</option>
+        </select>
+        <label class="block font-medium text-fg" for="detail-notes">Project Notes (${esc(currentProject)})</label>
+        <textarea id="detail-notes" rows="2" class="form-input text-xs" placeholder="Evaluation notes or security observations..."></textarea>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveRepoCuration('${esc(name)}', { curation_status: document.getElementById('detail-status-sel').value, notes: document.getElementById('detail-notes').value })">Save Project Curation</button>
+      </div>
+      ${r.url ? `<div><a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" class="text-primary underline break-all">${esc(r.url)}</a></div>` : ''}
+    `;
+  } catch (err) {
+    body.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(err, 0, null));
+  }
+}
+function closeRepoModal() { document.getElementById('repo-modal').classList.remove('open'); }
+
+document.getElementById('recommender-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const resBox = document.getElementById('recommender-result');
+  resBox.classList.remove('hidden');
+  resBox.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Computing stack recommendation...' });
+
+  const body = {
+    request: document.getElementById('rec-request').value.trim(),
+    project_type: document.getElementById('rec-type').value,
+    deployment_target: document.getElementById('rec-deploy').value,
+    needs_auth: document.getElementById('rec-auth').checked,
+    needs_database: document.getElementById('rec-db').checked,
+    mobile: document.getElementById('rec-mobile').checked,
+    resources: document.getElementById('rec-mobile').checked ? ['android', 'low-memory'] : []
+  };
+
+  try {
+    const res = await fetch('/api/project-recommender', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      resBox.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(null, res.status, d));
+      return;
+    }
+
+    resBox.innerHTML = `
+      <div class="rounded-xl border border-primary/40 bg-bg-tertiary p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-display font-semibold text-sm text-fg">Recommended Stack: ${esc((d.stack || []).join(' + ') || d.project_type)}</div>
+          <span class="badge badge-warning">${d.verified ? 'Verified' : 'Heuristic · Unverified'}</span>
+        </div>
+        ${(d.why || []).length ? `<div><div class="font-medium text-fg mb-1">Reasoning (Why):</div><ul class="list-disc ml-4 space-y-0.5 text-fg-muted">${d.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+        ${(d.compatibility_notes || []).length ? `<div><div class="font-medium text-warning-fg mb-1">Compatibility &amp; Constraints:</div><ul class="list-disc ml-4 space-y-0.5 text-fg-muted">${d.compatibility_notes.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+        ${(d.repositories || []).length ? `<div class="flex flex-wrap gap-1.5 items-center"><span class="text-fg-muted">Repos:</span>${d.repositories.map(r => `<button type="button" class="badge badge-info cursor-pointer" onclick="openRepoDetail('${esc(r.name)}')">${esc(r.name)}</button>`).join('')}</div>` : ''}
+        ${(d.skills_suggested || []).length ? `<div class="text-fg-muted">Suggested Skills: <span class="text-fg">${esc(d.skills_suggested.join(', '))}</span></div>` : ''}
+      </div>
+    `;
+  } catch (err) {
+    resBox.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(err, 0, null));
+  }
+});
+
+document.querySelectorAll('.cap-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cap-chip').forEach(b => {
+      b.classList.remove('active', 'btn-primary');
+      b.classList.add('btn-ghost');
+    });
+    btn.classList.add('active', 'btn-primary');
+    btn.classList.remove('btn-ghost');
+    activeCapability = btn.dataset.cap;
+    loadCatalog();
+  });
+});
+
+document.querySelectorAll('.filter-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-tab').forEach(b => {
+      b.classList.remove('active', 'btn-secondary');
+      b.classList.add('btn-ghost');
+    });
+    btn.classList.add('active', 'btn-secondary');
+    btn.classList.remove('btn-ghost');
+    activeFilter = btn.dataset.filter;
+    loadCatalog();
+  });
+});
+
+document.getElementById('repo-project-select').addEventListener('change', (e) => {
+  currentProject = e.target.value || 'General';
+  loadCatalog();
+});
+
+let searchTimer;
+document.getElementById('repo-search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadCatalog, 220);
+});
+document.getElementById('repo-category').addEventListener('change', loadCatalog);
+document.getElementById('repo-status-filter').addEventListener('change', loadCatalog);
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadProjects();
+  loadCatalog();
+});
+
+async function probeKnowledgeSearch(e) {
+  e.preventDefault();
+  const q = (document.getElementById('kb-search-input')?.value || '').trim();
+  const out = document.getElementById('kb-search-results');
+  if (!out) return;
+  if (!q) {
+    out.textContent = 'Enter a search query first.';
+    return;
+  }
+  out.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Searching Knowledge Base...' });
+  try {
+    const res = await fetch(`/api/kb/search?project=${encodeURIComponent(currentProject)}&q=${encodeURIComponent(q)}`);
+    if (res.status === 404 || res.status === 405 || res.status === 501) {
+      out.innerHTML = window.AI_TEAM.renderStateBox({
+        kind: 'empty',
+        title: `Knowledge Base HTTP API Pending (HTTP ${res.status})`,
+        detail: 'GET /api/kb/search is pending Claude Code (Contract 12) + knowledge_fts FTS5 fix.'
+      });
+      return;
+    }
+    const d = await res.json().catch(() => ({}));
+    const rows = Array.isArray(d.results) ? d.results : [];
+    out.innerHTML = rows.length
+      ? rows.map(r => `<div class="p-2 rounded border border-border bg-bg mb-1.5"><div class="font-semibold text-fg">${esc(r.title || r.document_id)}</div><div class="text-fg-muted">${esc(r.snippet || r.text || '')}</div></div>`).join('')
+      : window.AI_TEAM.renderStateBox({ kind: 'empty', title: 'No KB chunks matched', detail: `Query: "${q}" in ${currentProject}` });
+  } catch (err) {
+    out.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(err, 0, null));
+  }
+}
+</script>
+{% endblock %}

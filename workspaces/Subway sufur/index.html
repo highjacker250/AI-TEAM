@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subway Surfur - Game</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="ui-overlay">
+            <div id="score">Score: 0</div>
+            <div id="lanes">
+                <div class="lane-indicator active" data-lane="0"></div>
+                <div class="lane-indicator" data-lane="1"></div>
+                <div class="lane-indicator" data-lane="2"></div>
+            </div>
+            <div id="game-start-screen" class="centered">
+                <h1>Subway Surfur</h1>
+                <p>Avoid obstacles and collect coins!</p>
+                <p>Use ARROW keys or A/D to move between lanes</p>
+                <button id="start-btn">Start Game</button>
+            </div>
+            <div id="game-over" class="hidden">
+                <h1>Game Over</h1>
+                <p id="final-score">Score: 0</p>
+                <button id="restart-btn">Play Again</button>
+            </div>
+            <div id="speed-indicator">
+                <div class="speed-label">Speed</div>
+                <div id="speed-value">0</div>
+            </div>
+        </div>
+    </div>
+    <script src="game.js"></script>
+</body>
+</html>

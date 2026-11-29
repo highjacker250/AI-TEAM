@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}Provider Detail — {{ provider_id }} — AI-TEAM{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-4 sm:gap-5">
+  <!-- Header -->
+  <div class="hud-stage p-4 sm:p-5 mb-0">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative page-header-row">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 text-xs font-mono text-fg-muted mb-1">
+          <a href="/api-center" class="text-primary hover:underline">&larr; API Control Center</a>
+          <span>/</span>
+          <span id="pdHeaderId">{{ provider_id }}</span>
+        </div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="page-title" id="pdTitle">{{ provider_id }}</h1>
+          <span id="pdStatusBadge" class="badge badge-neutral font-mono">Loading...</span>
+        </div>
+        <p class="page-description" id="pdSubtitle">Loading provider analytics, models, quota, and health history...</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-secondary btn-sm" id="pdTestBtn" onclick="runDetailTest()">Test Connection</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadDetail(true)">Discover Models &amp; Quota</button>
+        <button type="button" role="switch" aria-checked="true" id="pdEnableSwitch" class="switch" onclick="toggleDetailEnabled()" aria-label="Enable provider"><span class="switch-thumb"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pdStateBanner" class="hidden"></div>
+
+  <!-- Summary Metrics -->
+  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular-nums">
+    <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Total Reqs</span><div class="text-xl font-semibold text-fg mt-1" id="pdReqsTotal">—</div></div>
+    <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Today Reqs</span><div class="text-xl font-semibold text-fg mt-1" id="pdReqsToday">—</div></div>
+    <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Input / Output</span><div class="text-sm font-mono font-semibold text-fg mt-1.5" id="pdTokensIo">—</div></div>
+    <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Cached / Reason</span><div class="text-sm font-mono font-semibold text-fg mt-1.5" id="pdTokensExtra">—</div></div>
+    <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Avg Latency</span><div class="text-xl font-mono font-semibold text-primary mt-1" id="pdLatency">—</div></div>
+    <div class="card p-3.5"><span class="text-xs font-medium text-fg-muted">Error Rate</span><div class="text-xl font-mono font-semibold text-fg mt-1" id="pdErrorRate">—</div></div>
+  </div>
+
+  <!-- Usage & Token Charts -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <section class="card p-4 space-y-2">
+      <h2 class="text-sm font-semibold text-fg">Daily Requests</h2>
+      <div id="pdReqChart" class="min-h-[150px] flex items-center justify-center text-xs text-fg-muted">Loading...</div>
+    </section>
+    <section class="card p-4 space-y-2">
+      <h2 class="text-sm font-semibold text-fg">Daily Token Usage</h2>
+      <div id="pdTokChart" class="min-h-[150px] flex items-center justify-center text-xs text-fg-muted">Loading...</div>
+    </section>
+  </div>
+
+  <!-- Quota & Key Config -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <section class="card lg:col-span-6 p-4 space-y-3" id="pdQuotaCard">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-fg">Official Quota &amp; Rate Limits</h2>
+        <span id="pdQuotaSource" class="badge badge-neutral text-[10px]">UNAVAILABLE</span>
+      </div>
+      <div id="pdQuotaBody" class="text-xs text-fg-muted">Checking...</div>
+    </section>
+
+    <section class="card lg:col-span-6 p-4 space-y-3">
+      <h2 class="text-sm font-semibold text-fg">Credentials &amp; Settings</h2>
+      <form id="pdKeyForm" class="space-y-2.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="form-label text-[11px]" for="pdKeyMasked">Current Key</label>
+            <input type="text" id="pdKeyMasked" class="form-input font-mono text-xs" readonly>
+          </div>
+          <div>
+            <label class="form-label text-[11px]" for="pdDefaultModel">Default Model</label>
+            <input type="text" id="pdDefaultModel" class="form-input font-mono text-xs">
+          </div>
+        </div>
+        <div>
+          <label class="form-label text-[11px]" for="pdNewKey">Rotate / Update API Key</label>
+          <input type="password" id="pdNewKey" class="form-input font-mono text-xs" placeholder="Leave blank to keep existing key">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Update Provider Settings</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Models List -->
+  <section class="card overflow-hidden">
+    <div class="card-header px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-semibold text-fg">Available Models</h2>
+        <span class="badge badge-primary" id="pdModelsCount">0</span>
+      </div>
+      <input type="search" id="pdModelSearch" class="form-input text-xs min-h-[34px] py-1 w-48" placeholder="Filter models..." oninput="renderPdModels()">
+    </div>
+    <div id="pdModelsBody" class="p-3 sm:p-4 max-h-80 overflow-y-auto"></div>
+  </section>
+
+  <!-- Health History + Failures & Rate Limits -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <section class="card overflow-hidden">
+      <div class="card-header px-4 py-2.5"><h2 class="text-sm font-semibold text-fg">Errors &amp; Rate-Limit Events</h2></div>
+      <div id="pdFailuresList" class="p-3.5 space-y-2 max-h-72 overflow-y-auto text-xs"></div>
+    </section>
+    <section class="card overflow-hidden">
+      <div class="card-header px-4 py-2.5"><h2 class="text-sm font-semibold text-fg">Health Check History</h2></div>
+      <div id="pdHealthList" class="p-3.5 space-y-2 max-h-72 overflow-y-auto text-xs"></div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PROVIDER_ID = {{ provider_id|tojson }};
+let pdData = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('pdKeyForm').addEventListener('submit', saveDetailSettings);
+  loadDetail(false);
+});
+
+function fmtN(v, fb = 'Unavailable') {
+  return (v === null || v === undefined) ? fb : Number(v).toLocaleString();
+}
+
+function svgChart(items, key, color, emptyMsg) {
+  if (!items || !items.length) return `<div class="text-xs text-fg-muted">${escapeHtml(emptyMsg)}</div>`;
+  const maxVal = Math.max(1, ...items.map(i => Number(i[key] || 0)));
+  const w = 400, h = 120, pad = 16;
+  const bw = Math.max(8, Math.floor((w - pad * 2) / items.length) - 4);
+  const bars = items.map((it, idx) => {
+    const val = Number(it[key] || 0);
+    const bh = Math.round((val / maxVal) * (h - 30));
+    const x = pad + idx * (bw + 4);
+    const y = h - 18 - bh;
+    return `<g><rect x="${x}" y="${y}" width="${bw}" height="${Math.max(2, bh)}" rx="3" fill="${color}"><title>${escapeHtml(it.day)}: ${val}</title></rect><text x="${x + bw / 2}" y="${h - 4}" text-anchor="middle" fill="#94a3b8" font-size="8">${escapeHtml((it.day || '').slice(5))}</text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" class="w-full h-36">${bars}</svg>`;
+}
+
+async function loadDetail(discover = false) {
+  const banner = document.getElementById('pdStateBanner');
+  try {
+    const res = await fetch(`/api/providers/control-center/provider/${encodeURIComponent(PROVIDER_ID)}?discover=${discover ? 1 : 0}`);
+    if (!res.ok) {
+      const p = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(p.error || `HTTP ${res.status}`), { apiFailure: window.AI_TEAM.classifyApiFailure(null, res.status, p) });
+    }
+    pdData = await res.json();
+    banner.classList.add('hidden');
+    renderDetail();
+  } catch (err) {
+    const cls = err.apiFailure || window.AI_TEAM.classifyApiFailure(err, 0, {});
+    banner.innerHTML = window.AI_TEAM.renderStateBox({ kind: cls.kind, title: cls.title, detail: cls.detail, retryOnClick: 'loadDetail(false)' });
+    banner.classList.remove('hidden');
+  }
+}
+
+function renderDetail() {
+  const p = pdData.provider;
+  const u = pdData.usage || {};
+  const q = pdData.quota || {};
+  const h = pdData.health || {};
+
+  document.getElementById('pdTitle').textContent = p.name;
+  document.getElementById('pdSubtitle').textContent = `Adapter: ${p.provider_type} · Category: ${p.category} · Last check: ${h.last_check || 'Never'}`;
+  const sb = document.getElementById('pdStatusBadge');
+  sb.textContent = p.enabled ? (h.status || 'unknown').toUpperCase() : 'DISABLED';
+  sb.className = `badge ${!p.enabled ? 'badge-neutral' : h.status === 'online' ? 'badge-success' : h.status === 'degraded' || h.status === 'rate_limited' ? 'badge-warning' : 'badge-error'} font-mono`;
+  document.getElementById('pdEnableSwitch').setAttribute('aria-checked', String(Boolean(p.enabled)));
+
+  document.getElementById('pdReqsTotal').textContent = fmtN(u.total_requests, '0');
+  document.getElementById('pdReqsToday').textContent = fmtN(u.requests_today, '0');
+  document.getElementById('pdTokensIo').textContent = `${fmtN(u.input_tokens, '—')} / ${fmtN(u.output_tokens, '—')}`;
+  document.getElementById('pdTokensExtra').textContent = `${fmtN(u.cached_tokens, '—')} / ${fmtN(u.reasoning_tokens, '—')}`;
+  document.getElementById('pdLatency').textContent = (h.latency_ms ?? u.avg_latency_ms) !== null ? `${Math.round(h.latency_ms ?? u.avg_latency_ms)}ms` : '—';
+  document.getElementById('pdErrorRate').textContent = `${u.error_rate ?? 0}%`;
+
+  const daily = (pdData.daily_history || []).slice(-14);
+  document.getElementById('pdReqChart').innerHTML = svgChart(daily, 'requests', '#38bdf8', 'No requests recorded yet.');
+  document.getElementById('pdTokChart').innerHTML = svgChart(daily, 'total_tokens', '#38bdf8', 'No token data recorded yet.');
+
+  const qSrc = q.quota_source || 'UNAVAILABLE';
+  const qBadge = document.getElementById('pdQuotaSource');
+  qBadge.textContent = qSrc;
+  qBadge.className = `badge ${qSrc === 'OFFICIAL DATA' ? 'badge-success' : qSrc === 'RESPONSE METADATA' ? 'badge-primary' : 'badge-neutral'} text-[10px]`;
+  document.getElementById('pdQuotaBody').innerHTML = qSrc === 'UNAVAILABLE'
+    ? '<div class="p-3 rounded-lg bg-bg-tertiary border border-border">Quota information unavailable through API</div>'
+    : `<div class="grid grid-cols-2 gap-2 font-mono">
+         <div class="p-2 rounded bg-bg-tertiary border border-border">RPM: ${q.rpm_remaining ?? '—'} / ${q.rpm_limit ?? '—'}</div>
+         <div class="p-2 rounded bg-bg-tertiary border border-border">TPM: ${q.tpm_remaining ?? '—'} / ${q.tpm_limit ?? '—'}</div>
+         <div class="p-2 rounded bg-bg-tertiary border border-border">Monthly: ${q.monthly_used ?? '—'} / ${q.monthly_limit ?? '—'}</div>
+         <div class="p-2 rounded bg-bg-tertiary border border-border">Remaining: ${q.rate_limit_remaining ?? '—'} · Reset: ${escapeHtml(q.reset_at || '—')}</div>
+       </div>`;
+
+  document.getElementById('pdKeyMasked').value = p.has_key ? p.api_key_masked : 'Not configured';
+  document.getElementById('pdDefaultModel').value = p.default_model || '';
+
+  renderPdModels();
+
+  const fList = document.getElementById('pdFailuresList');
+  const errs = [...(pdData.failures || []), ...(pdData.rate_limit_history || [])].slice(0, 25);
+  fList.innerHTML = errs.length
+    ? errs.map(e => `<div class="p-2.5 rounded-lg bg-bg-tertiary border border-border"><div class="flex justify-between font-mono"><span class="text-error-fg">${escapeHtml(e.error_type || 'error')} (${e.http_status || '—'})</span><span class="text-fg-subtle">${escapeHtml(e.created || '')}</span></div><div class="text-fg-muted mt-0.5 break-words">${escapeHtml(e.error_details || '')}</div></div>`).join('')
+    : '<div class="text-fg-subtle text-center py-4">No failed requests or rate-limit events logged.</div>';
+
+  const hList = document.getElementById('pdHealthList');
+  const hh = pdData.health_history || [];
+  hList.innerHTML = hh.length
+    ? hh.map(it => `<div class="p-2.5 rounded-lg bg-bg-tertiary border border-border flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-mono ${it.status === 'connected' ? 'text-success-fg' : 'text-error-fg'}">${escapeHtml(it.status)}</div><div class="text-fg-muted truncate">${escapeHtml(it.message || '')}</div></div><span class="font-mono text-fg-subtle flex-shrink-0">${it.latency_ms ?? '—'}ms</span></div>`).join('')
+    : '<div class="text-fg-subtle text-center py-4">No health checks recorded yet.</div>';
+}
+
+function renderPdModels() {
+  const models = pdData?.models || [];
+  const q = (document.getElementById('pdModelSearch').value || '').trim().toLowerCase();
+  const filtered = models.filter(m => !q || `${m.id} ${m.name}`.toLowerCase().includes(q));
+  document.getElementById('pdModelsCount').textContent = String(models.length);
+  const body = document.getElementById('pdModelsBody');
+  if (!filtered.length) {
+    body.innerHTML = '<div class="text-xs text-fg-muted text-center py-4">' + escapeHtml(pdData?.models_error || 'No models match filter.') + '</div>';
+    return;
+  }
+  body.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">${filtered.map(m => `
+    <div class="p-2.5 rounded-lg bg-bg-tertiary border border-border text-xs flex items-center justify-between gap-2">
+      <div class="min-w-0"><div class="font-mono text-fg truncate">${escapeHtml(m.id)}</div><div class="text-[11px] text-fg-subtle truncate">${m.context_length ? `ctx ${fmtN(m.context_length)}` : ''}</div></div>
+      <button type="button" class="btn btn-outline btn-sm flex-shrink-0" onclick="selectDefaultModel('${escapeHtml(m.id)}')">Use</button>
+    </div>`).join('')}</div>`;
+}
+
+async function selectDefaultModel(mid) {
+  await fetch(`/api/providers/${encodeURIComponent(PROVIDER_ID)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ default_model: mid })
+  });
+  window.AI_TEAM.showToast(`Default model updated to ${mid}`, 'success');
+  loadDetail(false);
+}
+
+async function runDetailTest() {
+  const btn = document.getElementById('pdTestBtn');
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/providers/${encodeURIComponent(PROVIDER_ID)}/test`, { method: 'POST' });
+    const d = await res.json();
+    window.AI_TEAM.showToast(d.message || d.status, d.success ? 'success' : 'error');
+    await loadDetail(false);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function toggleDetailEnabled() {
+  if (!pdData) return;
+  const next = !pdData.provider.enabled;
+  await fetch(`/api/providers/${encodeURIComponent(PROVIDER_ID)}/toggle`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: next })
+  });
+  window.AI_TEAM.showToast(`${PROVIDER_ID} ${next ? 'enabled' : 'disabled'}`, 'success');
+  loadDetail(false);
+}
+
+async function saveDetailSettings(e) {
+  e.preventDefault();
+  const body = { default_model: document.getElementById('pdDefaultModel').value.trim() };
+  const newKey = document.getElementById('pdNewKey').value.trim();
+  if (newKey) body.api_key = newKey;
+  const res = await fetch(`/api/providers/${encodeURIComponent(PROVIDER_ID)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const d = await res.json().catch(() => ({}));
+  window.AI_TEAM.showToast(res.ok ? 'Provider updated' : (d.error || 'Update failed'), res.ok ? 'success' : 'error');
+  document.getElementById('pdNewKey').value = '';
+  if (res.ok) loadDetail(false);
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = String(text ?? '');
+  return div.innerHTML;
+}
+</script>
+{% endblock %}

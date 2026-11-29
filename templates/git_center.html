@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+{% block title %}Git Center &amp; GitHub — AI-TEAM{% endblock %}
+{% block topbar_context %}
+  <span class="hidden sm:inline text-xs text-fg-muted">/ Git Center</span>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+  <!-- Header -->
+  <div class="hud-stage p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative">
+      <div class="flex items-center gap-2 mb-1"><span class="hud-chip">Engineering Lab // Git &amp; Secret Gate</span></div>
+      <h1 class="text-xl sm:text-2xl font-display font-semibold text-fg">Git Center &amp; GitHub</h1>
+      <p class="text-xs sm:text-sm text-fg-muted mt-0.5">
+        Project status, diffs, commits, branches, GitHub connect, and secret-scanned push safety gate.
+      </p>
+    </div>
+    <div class="relative flex flex-wrap items-center gap-2">
+      <select id="git-project" class="form-select text-xs min-h-[40px] w-auto min-w-[150px]" aria-label="Project">
+        <option value="General">Project: General</option>
+      </select>
+      <button id="git-refresh" type="button" class="btn btn-secondary btn-sm min-h-[40px]">Refresh</button>
+    </div>
+  </div>
+
+  <!-- Security Invariant Notice -->
+  <div class="rounded-xl border border-warning/40 bg-warning-subtle px-4 py-3 text-xs text-warning-fg space-y-1">
+    <div class="font-semibold">Secret-Scan Push Safety Rule Active</div>
+    <p>No push button can be enabled until a real backend secret scan (<code>POST /api/projects/&lt;id&gt;/git/secret-scan</code>) runs cleanly and returns zero exposed keys/tokens. Today only <code>GET /api/workspace/git</code> and <code>POST /api/workspace/git/init</code> are implemented; Diff, Stage, Commit, Branches, GitHub Connect, and Push remain <strong>Backend Pending (Contract 5)</strong>.</p>
+  </div>
+
+  <!-- Sub-tabs -->
+  <div class="flex flex-wrap gap-2" role="tablist">
+    <button type="button" class="btn btn-sm btn-primary git-tab active" data-gtab="status">Status &amp; Push Gate</button>
+    <button type="button" class="btn btn-sm btn-secondary git-tab" data-gtab="diff">Diff &amp; Stage / Commit</button>
+    <button type="button" class="btn btn-sm btn-secondary git-tab" data-gtab="branches">Branches</button>
+    <button type="button" class="btn btn-sm btn-secondary git-tab" data-gtab="github">GitHub Account</button>
+  </div>
+
+  <!-- TAB 1: STATUS + PUSH GATE -->
+  <div id="gtab-status" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <section class="card lg:col-span-7">
+      <div class="card-header">
+        <h2 class="text-sm font-display font-semibold text-fg">Working Tree Status (<code>/api/workspace/git</code>)</h2>
+        <button id="git-init-btn" type="button" class="btn btn-primary btn-sm hidden">Initialize Git Repo</button>
+      </div>
+      <div id="git-status-body" class="card-body text-xs space-y-3"></div>
+    </section>
+
+    <section class="card lg:col-span-5">
+      <div class="card-header">
+        <h2 class="text-sm font-display font-semibold text-fg">One-Click Safe Push</h2>
+        <span class="badge badge-warning">Secret Scan Required</span>
+      </div>
+      <div class="card-body space-y-3 text-xs">
+        <p class="text-fg-muted">
+          Step 1: Run backend secret scan to inspect exact outgoing commits, files, and any leaked keys.<br>
+          Step 2: Only after a clean scan can Push be enabled.
+        </p>
+        <div id="scan-status-box" class="rounded-lg border border-border bg-bg-tertiary p-3 text-fg-muted">
+          Secret scan not run yet. Push is strictly disabled.
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="run-secret-scan-btn" type="button" class="btn btn-secondary btn-sm min-h-[40px]" onclick="runSecretScanForPush()">Run Secret Scan &amp; Preview Push</button>
+          <button id="open-push-modal-btn" type="button" class="btn btn-primary btn-sm min-h-[40px]" disabled title="Blocked until backend secret scan passes cleanly" onclick="openPushModal()">Push to Remote</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 2: DIFF / STAGE / COMMIT (Contract 5) -->
+  <div id="gtab-diff" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <section class="card lg:col-span-7">
+      <div class="card-header">
+        <h2 class="text-sm font-display font-semibold text-fg">Diff Viewer</h2>
+        <span class="badge badge-warning">Backend Pending (Contract 5)</span>
+      </div>
+      <div class="card-body space-y-3 text-xs">
+        <div id="git-diff-box" class="rounded-lg border border-border bg-bg-tertiary p-3 font-mono text-fg-muted min-h-[180px]">
+          Checking <code>GET /api/projects/&lt;id&gt;/git/diff</code>...
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="probeGitDiff()">Load Diff</button>
+      </div>
+    </section>
+
+    <section class="card lg:col-span-5">
+      <div class="card-header">
+        <h2 class="text-sm font-display font-semibold text-fg">Stage &amp; Commit</h2>
+        <span class="badge badge-warning">Backend Pending (Contract 5)</span>
+      </div>
+      <div class="card-body space-y-3 text-xs">
+        <div>
+          <label class="block text-fg-muted mb-1" for="git-commit-msg">Commit Message</label>
+          <input id="git-commit-msg" type="text" class="form-input" placeholder="feat: describe verified change">
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn btn-secondary btn-sm" disabled title="Contract 5 /git/stage pending">Stage Changes</button>
+          <button type="button" class="btn btn-primary btn-sm" disabled title="Contract 5 /git/commit pending">Commit (With Secret Scan)</button>
+        </div>
+        <p class="text-fg-muted">Disabled honestly until Claude implements <code>/api/projects/&lt;id&gt;/git/stage</code> and <code>/commit</code>.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- TAB 3: BRANCHES (Contract 5) -->
+  <div id="gtab-branches" class="hidden card">
+    <div class="card-header">
+      <h2 class="text-sm font-display font-semibold text-fg">Branches</h2>
+      <span class="badge badge-warning">Backend Pending (Contract 5)</span>
+    </div>
+    <div class="card-body space-y-3 text-xs">
+      <div id="git-branches-box" class="text-fg-muted">Requires <code>GET/POST /api/projects/&lt;id&gt;/git/branches</code>. Current checked-out branch is shown in the Status tab.</div>
+    </div>
+  </div>
+
+  <!-- TAB 4: GITHUB CONNECT (Contract 5) -->
+  <div id="gtab-github" class="hidden card">
+    <div class="card-header">
+      <h2 class="text-sm font-display font-semibold text-fg">GitHub Account Connect</h2>
+      <span class="badge badge-warning">Backend Pending (Contract 5)</span>
+    </div>
+    <div class="card-body space-y-3 text-xs max-w-xl">
+      <div id="github-status-box" class="rounded-lg border border-border bg-bg-tertiary p-3 text-fg-muted">
+        GitHub CLI (<code>gh</code>) on host is currently unauthenticated and backend endpoint <code>GET/POST /api/projects/&lt;id&gt;/git/github-status</code> is pending Claude implementation. Tokens are never displayed in UI.
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="probeGithubStatus()">Check GitHub Connection</button>
+        <button type="button" class="btn btn-primary btn-sm" disabled title="Contract 5 /git/github-connect pending">Connect GitHub Account (Pending)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Push Confirmation Modal (Requires Valid Clean Secret Scan) -->
+<div id="push-confirm-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="push-modal-title">
+  <div class="modal-content max-w-lg w-full">
+    <div class="modal-header">
+      <h3 id="push-modal-title" class="text-lg font-display font-semibold text-fg">Confirm Git Push &amp; Secret Scan</h3>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closePushModal()" aria-label="Close">✕</button>
+    </div>
+    <div id="push-modal-body" class="modal-body space-y-3 text-xs"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closePushModal()">Cancel</button>
+      <button type="button" id="confirm-push-exec-btn" class="btn btn-primary btn-sm" disabled onclick="executeSafePush()">Confirm &amp; Push</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const esc = (s) => window.AI_TEAM?.escapeHtml ? window.AI_TEAM.escapeHtml(s) : String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lastScanResult = null;
+
+async function loadProjects() {
+  const sel = document.getElementById('git-project');
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.projects || []);
+    sel.innerHTML = '';
+    (list.length ? list : ['General']).forEach(p => {
+      const name = typeof p === 'string' ? p : (p.name || p.project || '');
+      if (!name) return;
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = `Project: ${name}`;
+      sel.appendChild(opt);
+    });
+    const globalProj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : '';
+    if (globalProj && Array.from(sel.options).some(o => o.value === globalProj)) sel.value = globalProj;
+  } catch (_) {}
+}
+
+window.addEventListener('ai-team:project-changed', (e) => {
+  const next = e.detail?.project;
+  const sel = document.getElementById('git-project');
+  if (next && sel && Array.from(sel.options).some(o => o.value === next)) {
+    sel.value = next;
+    loadGitStatus();
+  }
+});
+
+async function loadGitStatus() {
+  const project = document.getElementById('git-project').value || 'General';
+  const body = document.getElementById('git-status-body');
+  const initBtn = document.getElementById('git-init-btn');
+  resetScanGate();
+  body.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Inspecting git status...' });
+
+  try {
+    const res = await fetch('/api/workspace/git?project=' + encodeURIComponent(project));
+    const g = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      initBtn.classList.add('hidden');
+      body.innerHTML = window.AI_TEAM.renderStateBox({ ...window.AI_TEAM.classifyApiFailure(null, res.status, g), retryOnClick: 'loadGitStatus()' });
+      return;
+    }
+
+    initBtn.classList.toggle('hidden', Boolean(g.initialized));
+    const changes = g.status_lines || [];
+    const commits = g.recent_commits || [];
+    body.innerHTML = `
+      <div class="grid grid-cols-2 gap-2 bg-bg-tertiary p-3 rounded-lg border border-border">
+        <div><span class="text-fg-muted">Initialized:</span> <strong class="text-fg">${g.initialized ? 'Yes' : 'No'}</strong></div>
+        <div><span class="text-fg-muted">Branch:</span> <strong class="font-mono text-primary">${esc(g.branch || 'N/A')}</strong></div>
+      </div>
+      <div><span class="text-fg-muted">Workspace:</span> <code class="break-all text-fg">${esc(g.workspace_path || '—')}</code></div>
+      <div>
+        <div class="font-medium text-fg mb-1">Working Tree Changes (${changes.length})</div>
+        ${changes.length ? `<ul class="font-mono bg-bg-tertiary p-2 rounded border border-border space-y-0.5 max-h-40 overflow-y-auto">${changes.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '<div class="text-fg-muted">Clean / no local modifications.</div>'}
+      </div>
+      <div>
+        <div class="font-medium text-fg mb-1">Recent Commits (${commits.length})</div>
+        ${commits.length ? `<ul class="font-mono bg-bg-tertiary p-2 rounded border border-border space-y-0.5 max-h-40 overflow-y-auto">${commits.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '<div class="text-fg-muted">No commits found.</div>'}
+      </div>
+    `;
+  } catch (e) {
+    initBtn.classList.add('hidden');
+    body.innerHTML = window.AI_TEAM.renderStateBox({ ...window.AI_TEAM.classifyApiFailure(e, 0, null), retryOnClick: 'loadGitStatus()' });
+  }
+}
+
+function resetScanGate() {
+  lastScanResult = null;
+  document.getElementById('open-push-modal-btn').disabled = true;
+  document.getElementById('confirm-push-exec-btn').disabled = true;
+  document.getElementById('scan-status-box').className = 'rounded-lg border border-border bg-bg-tertiary p-3 text-fg-muted';
+  document.getElementById('scan-status-box').textContent = 'Secret scan not run yet. Push is strictly disabled.';
+}
+
+async function runSecretScanForPush() {
+  const project = document.getElementById('git-project').value || 'General';
+  const box = document.getElementById('scan-status-box');
+  const pushBtn = document.getElementById('open-push-modal-btn');
+  pushBtn.disabled = true;
+  lastScanResult = null;
+  box.textContent = 'Running backend secret scan...';
+
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(project)}/git/secret-scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: project })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      box.className = 'rounded-lg border border-warning/40 bg-warning-subtle p-3 text-warning-fg';
+      box.textContent = `Push blocked: backend secret scan unavailable (HTTP ${res.status} — Contract 5 pending Claude implementation).`;
+      return;
+    }
+
+    lastScanResult = d;
+    const isClean = Boolean(d.clean) && Number(d.findings_count || 0) === 0 && Boolean(d.scan_token);
+    if (!isClean) {
+      box.className = 'rounded-lg border border-error/40 bg-error-subtle p-3 text-error-fg';
+      box.textContent = `PUSH BLOCKED: Secret scan detected ${d.findings_count || 1} potential secret(s). Fix before pushing.`;
+      return;
+    }
+
+    box.className = 'rounded-lg border border-success/40 bg-success-subtle p-3 text-success-fg';
+    box.textContent = `Secret scan passed cleanly (0 findings). Ready to preview Push confirmation.`;
+    pushBtn.disabled = false;
+  } catch (e) {
+    box.className = 'rounded-lg border border-error/40 bg-error-subtle p-3 text-error-fg';
+    box.textContent = `Push blocked: ${e.message || 'Scan request failed'}`;
+  }
+}
+
+function openPushModal() {
+  if (!lastScanResult || !lastScanResult.clean || !lastScanResult.scan_token) return;
+  const pv = lastScanResult.push_preview || {};
+  const commits = pv.commits || [];
+  const files = pv.files_changed || [];
+  document.getElementById('push-modal-body').innerHTML = `
+    <div class="rounded-lg border border-success/40 bg-success-subtle p-3 text-success-fg">
+      Secret Scan Result: <strong>CLEAN (0 findings)</strong> · Token: <code>${esc(lastScanResult.scan_token)}</code>
+    </div>
+    <div class="space-y-1.5 bg-bg-tertiary p-3 rounded-lg border border-border">
+      <div><span class="text-fg-muted">Remote / Branch:</span> <strong class="font-mono text-fg">${esc(pv.remote || 'origin')} / ${esc(pv.branch || 'main')}</strong></div>
+      <div><span class="text-fg-muted">Outgoing Commits (${commits.length}):</span></div>
+      <ul class="list-disc ml-4 font-mono text-fg">${commits.map(c => `<li>${esc(c)}</li>`).join('') || '<li>None listed</li>'}</ul>
+      <div><span class="text-fg-muted">Files Changed (${files.length}):</span></div>
+      <ul class="list-disc ml-4 font-mono text-fg">${files.map(f => `<li>${esc(f)}</li>`).join('') || '<li>None listed</li>'}</ul>
+    </div>
+  `;
+  document.getElementById('confirm-push-exec-btn').disabled = false;
+  document.getElementById('push-confirm-modal').classList.add('open');
+}
+
+function closePushModal() {
+  document.getElementById('push-confirm-modal').classList.remove('open');
+  document.getElementById('confirm-push-exec-btn').disabled = true;
+}
+
+async function executeSafePush() {
+  if (!lastScanResult || !lastScanResult.clean || !lastScanResult.scan_token) return;
+  const project = document.getElementById('git-project').value || 'General';
+  const pv = lastScanResult.push_preview || {};
+  const res = await fetch(`/api/projects/${encodeURIComponent(project)}/git/push`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      project_id: project,
+      remote: pv.remote || 'origin',
+      branch: pv.branch || 'main',
+      scan_token: lastScanResult.scan_token,
+      owner_confirmed: true
+    })
+  });
+  const d = await res.json().catch(() => ({}));
+  closePushModal();
+  window.AI_TEAM.showToast(res.ok ? 'Push completed' : (d.error || `Push failed (${res.status})`), res.ok ? 'success' : 'error');
+  loadGitStatus();
+}
+
+async function probeGitDiff() {
+  const project = document.getElementById('git-project').value || 'General';
+  const box = document.getElementById('git-diff-box');
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(project)}/git/diff`);
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      box.innerHTML = window.AI_TEAM.renderStateBox({
+        ...window.AI_TEAM.classifyApiFailure(null, res.status, d),
+        title: `Diff Endpoint Backend Pending (HTTP ${res.status})`,
+        detail: 'GET /api/projects/<id>/git/diff is defined in Contract 5 for Claude implementation.'
+      });
+      return;
+    }
+    box.textContent = d.diff || 'Working tree diff is empty.';
+  } catch (e) {
+    box.innerHTML = window.AI_TEAM.renderStateBox(window.AI_TEAM.classifyApiFailure(e, 0, null));
+  }
+}
+
+async function probeGithubStatus() {
+  const project = document.getElementById('git-project').value || 'General';
+  const box = document.getElementById('github-status-box');
+  try {
+    const res = await fetch(`/api/projects/${encodeURIComponent(project)}/git/github-status`);
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      box.textContent = `Backend pending (HTTP ${res.status}): Contract 5 /git/github-status not implemented yet.`;
+      return;
+    }
+    box.textContent = JSON.stringify(d, null, 2);
+  } catch (e) {
+    box.textContent = e.message || 'Check failed';
+  }
+}
+
+document.getElementById('git-init-btn').addEventListener('click', async () => {
+  const project = document.getElementById('git-project').value || 'General';
+  const res = await fetch('/api/workspace/git/init', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project })
+  });
+  if (res.ok) {
+    window.AI_TEAM.showToast(`Git initialized for ${project}`, 'success');
+    loadGitStatus();
+  } else {
+    window.AI_TEAM.showToast('Git init failed', 'error');
+  }
+});
+
+document.querySelectorAll('.git-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.gtab;
+    document.querySelectorAll('.git-tab').forEach(b => {
+      b.classList.remove('active', 'btn-primary');
+      b.classList.add('btn-secondary');
+    });
+    btn.classList.add('active', 'btn-primary');
+    btn.classList.remove('btn-secondary');
+    ['status', 'diff', 'branches', 'github'].forEach(t => {
+      document.getElementById(`gtab-${t}`).classList.toggle('hidden', t !== tab);
+    });
+  });
+});
+
+document.getElementById('git-project').addEventListener('change', loadGitStatus);
+document.getElementById('git-refresh').addEventListener('click', loadGitStatus);
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadProjects();
+  loadGitStatus();
+});
+</script>
+{% endblock %}

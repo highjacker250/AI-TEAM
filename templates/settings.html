@@ -5,13 +5,13 @@
 {% block content %}
 <div class="flex flex-col gap-6">
   <!-- Header -->
-  <div class="page-header mb-0">
-    <div class="page-header-row">
+  <div class="hud-stage p-4 sm:p-5 mb-0">
+    <div class="hud-grid-bg" aria-hidden="true"></div>
+    <div class="relative page-header-row">
       <div>
-        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-primary mb-1">
-          <span>Configuration</span>
-          <span class="text-fg-subtle">/</span>
-          <span class="text-fg-muted">Providers &amp; System</span>
+        <div class="flex items-center gap-2 mb-1">
+          <span class="hud-chip">Sector 11 // System Core</span>
+          <span class="text-xs font-mono text-fg-muted hidden sm:inline">Providers &amp; Preferences</span>
         </div>
         <h1 class="page-title">Settings</h1>
         <p class="page-description">Configure AI inference providers, workspace preferences, and SQLite persistence.</p>
@@ -24,37 +24,37 @@
   </div>
 
   <!-- Honest System Status Strip -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
     <div class="card p-4">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-mono uppercase text-fg-muted">Providers</span>
+        <span class="text-xs font-medium text-fg-muted">Providers</span>
         <span class="badge badge-primary" id="telemetryProvidersBadge">0</span>
       </div>
-      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryProvidersCount">0</div>
+      <div class="text-2xl font-display font-semibold text-fg mt-2" id="telemetryProvidersCount">0</div>
       <p class="text-xs text-fg-muted mt-1">Configured endpoints</p>
     </div>
     <div class="card p-4">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-mono uppercase text-fg-muted">Active Agents</span>
+        <span class="text-xs font-medium text-fg-muted">Active agents</span>
         <span class="badge badge-success" id="telemetryAgentsBadge">0</span>
       </div>
-      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryAgentsCount">0/0</div>
+      <div class="text-2xl font-display font-semibold text-fg mt-2" id="telemetryAgentsCount">0/0</div>
       <p class="text-xs text-fg-muted mt-1">Enabled in fleet</p>
     </div>
     <div class="card p-4">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-mono uppercase text-fg-muted">SQLite Store</span>
+        <span class="text-xs font-medium text-fg-muted">SQLite store</span>
         <span class="badge badge-neutral" id="telemetryRecordsBadge">0 rows</span>
       </div>
-      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryDbSize">—</div>
+      <div class="text-2xl font-display font-semibold text-fg mt-2" id="telemetryDbSize">—</div>
       <p class="text-xs text-fg-muted mt-1">Local database size</p>
     </div>
     <div class="card p-4">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-mono uppercase text-fg-muted">Runtime</span>
+        <span class="text-xs font-medium text-fg-muted">Runtime</span>
         <span class="badge badge-neutral" id="telemetryVersion">—</span>
       </div>
-      <div class="text-2xl font-display font-bold text-fg mt-2" id="telemetryPython">—</div>
+      <div class="text-2xl font-display font-semibold text-fg mt-2" id="telemetryPython">—</div>
       <p class="text-xs text-fg-muted mt-1">Python &amp; Flask local</p>
     </div>
   </div>
@@ -69,12 +69,15 @@
         <h2 class="text-base font-semibold text-fg">AI Providers</h2>
         <span class="badge badge-primary" id="providerCountBadge">0</span>
       </div>
-      <button class="btn btn-primary btn-sm" type="button" onclick="openProviderModal()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        <span>Add Provider</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <a href="/api-center" class="btn btn-outline btn-sm">Open API Control Center &rarr;</a>
+        <button class="btn btn-primary btn-sm" type="button" onclick="openProviderModal()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Add Provider</span>
+        </button>
+      </div>
     </div>
     <div class="divide-y divide-border" id="providersTable">
       <div class="empty-state">
@@ -95,9 +98,9 @@
           <label class="form-label" for="prefTheme">Theme</label>
           <select id="prefTheme" class="form-select">
             <option value="dark">Dark (Graphite)</option>
-            <option value="auto">System Auto</option>
-            <option value="default">Default</option>
+            <option value="default">Default (Graphite)</option>
             <option value="high-contrast">High Contrast</option>
+            <option value="auto">System Auto</option>
           </select>
         </div>
         <div>
@@ -164,6 +167,18 @@
     </div>
   </section>
 
+  <!-- Cloud & Deployment Center Integration -->
+  <section id="settingsCloudSection" class="card p-4 sm:p-5 space-y-3" aria-label="Cloud and Deployment Center">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <div>
+        <h2 class="text-base font-semibold text-fg">Cloud &amp; Deployment Center</h2>
+        <p class="text-xs text-fg-muted">Google Cloud, Cloudflare Workers, deploy workflows, and production confirmation gates.</p>
+      </div>
+      <span class="badge badge-warning text-[10px]">Contract 11 Backend Pending</span>
+    </div>
+    <div id="settingsCloudCenterHost"></div>
+  </section>
+
   <!-- Database Maintenance -->
   <section class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div class="min-w-0">
@@ -188,7 +203,7 @@
     <form id="providerForm" class="modal-body space-y-4">
       <div>
         <label class="form-label" for="providerId">Provider</label>
-        <select id="providerId" name="id" class="form-select" required onchange="updateModelHints()"></select>
+        <select id="providerId" name="id" class="form-select" required onchange="updateModelHints(null, true)"></select>
       </div>
       <div>
         <label class="form-label" for="providerName">Display Name</label>
@@ -197,16 +212,25 @@
       <div>
         <label class="form-label flex items-center justify-between" for="providerApiKey">
           <span>API Key</span>
-          <span class="text-xs text-fg-subtle">Encrypted / never logged</span>
+          <span class="text-xs text-fg-subtle" id="providerApiKeyBadge">Encrypted / never logged</span>
         </label>
         <div class="relative">
-          <input type="password" id="providerApiKey" name="api_key" class="form-input pr-11 font-mono" placeholder="Enter valid API key" autocomplete="new-password" required>
+          <input type="password" id="providerApiKey" name="api_key" class="form-input pr-11 font-mono" placeholder="Enter valid API key" autocomplete="new-password">
           <button type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-fg-muted hover:text-fg" onclick="toggleApiKeyVisibility()" aria-label="Toggle API key visibility">
             <svg width="18" height="18" id="apiKeyEyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
             </svg>
           </button>
         </div>
+        <p class="form-hint" id="providerApiKeyHint">Required for cloud providers. Optional when editing an existing provider.</p>
+      </div>
+      <div>
+        <label class="form-label flex items-center justify-between" for="providerEndpoint">
+          <span>Custom Endpoint URL</span>
+          <span class="text-xs text-fg-subtle">Optional</span>
+        </label>
+        <input type="url" id="providerEndpoint" name="endpoint" class="form-input font-mono" placeholder="e.g., http://localhost:11434 or http://localhost:1234/v1">
+        <p class="form-hint" id="providerEndpointHint">Used by Ollama, LM Studio, or OpenAI-compatible endpoints (saved via <code>PATCH</code> <code>extra.endpoint</code>).</p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
@@ -226,25 +250,81 @@
     </form>
   </div>
 </div>
+
+<!-- Delete Provider Modal -->
+<div class="modal-overlay" id="deleteProviderModal" role="dialog" aria-modal="true" aria-labelledby="deleteProviderTitle">
+  <div class="modal" style="max-width: 420px;">
+    <div class="modal-header">
+      <h2 class="modal-title" id="deleteProviderTitle">Delete Provider</h2>
+      <button class="modal-close" type="button" onclick="closeDeleteProviderModal()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-fg-muted">Remove configuration and stored key for <strong class="font-mono text-fg" id="deleteProviderName"></strong>?</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" onclick="closeDeleteProviderModal()">Cancel</button>
+      <button type="button" class="btn btn-error" onclick="confirmDeleteProvider()">Delete Provider</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/cloud-center.js') }}"></script>
 <script>
 const settingsState = {
   providers: [],
   availableProviders: [],
   agents: [],
-  systemInfo: null
+  systemInfo: null,
+  editingProviderId: null,
+  pendingDeleteProviderId: null
+};
+
+const LOCAL_PROVIDERS = new Set(['ollama', 'lmstudio']);
+
+const DEFAULT_ENDPOINTS = {
+  ollama: 'http://localhost:11434',
+  lmstudio: 'http://localhost:1234/v1',
+  openai: 'https://api.openai.com/v1',
+  openrouter: 'https://openrouter.ai/api/v1',
+  deepseek: 'https://api.deepseek.com/v1',
+  xai: 'https://api.x.ai/v1'
 };
 
 const MODEL_SUGGESTIONS = {
-  gemini: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
-  openrouter: ['anthropic/claude-3.5-sonnet', 'openai/gpt-4o', 'google/gemini-2.5-flash', 'qwen/qwen-2.5-coder-32b-instruct']
+  gemini: ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash-exp'],
+  openrouter: [
+    'anthropic/claude-3.5-sonnet',
+    'anthropic/claude-3-haiku',
+    'openai/gpt-4o',
+    'openai/gpt-4o-mini',
+    'google/gemini-pro-1.5',
+    'google/gemini-flash-1.5',
+    'meta-llama/llama-3.1-405b-instruct',
+    'meta-llama/llama-3.1-70b-instruct'
+  ],
+  anthropic: ['claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229'],
+  openai: ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo'],
+  deepseek: ['deepseek-chat', 'deepseek-coder'],
+  xai: ['grok-beta', 'grok-vision-beta'],
+  ollama: ['llama3.1:8b', 'llama3.1:70b', 'mistral:7b', 'codellama:7b', 'qwen2.5:7b'],
+  lmstudio: ['local-model', 'llama-3.1-8b-instruct', 'mistral-7b-instruct', 'codellama-7b-instruct', 'qwen2.5-7b-instruct']
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
   setupEventListeners();
   await Promise.all([loadAvailableProviders(), loadProviders(), loadAgents(), loadSettings(), loadSystemInfo()]);
+  const cloudHost = document.getElementById('settingsCloudCenterHost');
+  const activeProj = window.AI_TEAM?.getActiveProject ? window.AI_TEAM.getActiveProject() : 'General';
+  if (cloudHost && window.AI_TEAM_CLOUD?.mountCloudCenter) {
+    window.AI_TEAM_CLOUD.mountCloudCenter(cloudHost, activeProj);
+  }
+  if (new URLSearchParams(window.location.search).get('tab') === 'cloud') {
+    document.getElementById('settingsCloudSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 });
 
 async function loadAvailableProviders() {
@@ -261,8 +341,13 @@ async function loadAvailableProviders() {
 }
 
 async function loadProviders() {
+  const tableEl = document.getElementById('providersTable');
+  if (tableEl && window.AI_TEAM?.renderStateBox) {
+    tableEl.innerHTML = window.AI_TEAM.renderStateBox({ kind: 'loading', title: 'Loading Providers...', detail: 'Fetching configured AI providers and connection status.' });
+  }
   try {
     const res = await fetch('/api/providers');
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { httpStatus: res.status });
     const data = await res.json();
     settingsState.providers = Array.isArray(data) ? data : [];
     renderProvidersTable();
@@ -270,6 +355,10 @@ async function loadProviders() {
     document.getElementById('telemetryProvidersBadge').textContent = `${settingsState.providers.filter(p => p.status === 'connected').length} Connected`;
   } catch (e) {
     console.error('Failed to load providers:', e);
+    if (tableEl && window.AI_TEAM?.classifyApiFailure && window.AI_TEAM?.renderStateBox) {
+      const info = window.AI_TEAM.classifyApiFailure(e, e.httpStatus || 0, {});
+      tableEl.innerHTML = window.AI_TEAM.renderStateBox({ kind: info.kind, title: info.title, detail: info.detail, retryOnClick: 'loadProviders()' });
+    }
   }
 }
 
@@ -310,6 +399,13 @@ async function loadSettings() {
     setSwitch('prefCompactMode', Boolean(s.compactMode));
     setSwitch('prefAutoRefresh', s.autoRefresh !== undefined ? Boolean(s.autoRefresh) : true);
     setSwitch('prefAnimations', s.animationsEnabled !== undefined ? Boolean(s.animationsEnabled) : true);
+    if (window.AI_TEAM?.applyPreferences) {
+      window.AI_TEAM.applyPreferences({
+        fontScale: s.fontScale || '1',
+        compactMode: Boolean(s.compactMode),
+        animationsEnabled: s.animationsEnabled !== undefined ? Boolean(s.animationsEnabled) : true
+      });
+    }
   } catch (e) {
     console.error('Failed to load settings:', e);
   }
@@ -337,7 +433,7 @@ function renderProvidersTable() {
           <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
         </svg>
         <p class="empty-state-title">No providers configured</p>
-        <p class="empty-state-description">Add a Google Gemini or OpenRouter API key to enable live agent inference.</p>
+        <p class="empty-state-description">Add a cloud AI provider (Gemini, OpenRouter, Anthropic, OpenAI, DeepSeek, xAI) or local runtime (Ollama, LM Studio).</p>
         <button type="button" class="btn btn-primary btn-sm" onclick="openProviderModal()">Add Provider</button>
       </div>
     `;
@@ -345,18 +441,20 @@ function renderProvidersTable() {
   }
 
   container.innerHTML = settingsState.providers.map(p => {
-    const status = p.status || 'configured';
-    const badgeCls = status === 'connected' ? 'badge-success' : status === 'error' ? 'badge-error' : 'badge-primary';
+    const status = p.status || 'active';
+    const badgeHtml = window.AI_TEAM?.renderStatusBadge
+      ? window.AI_TEAM.renderStatusBadge(status, (p.status || 'configured').replace(/_/g, ' '))
+      : `<span class="badge badge-primary">${escapeHtml((p.status || 'configured').replace('_', ' '))}</span>`;
     return `
       <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="font-semibold text-fg">${escapeHtml(p.name || p.id)}</span>
-            <span class="badge ${badgeCls}">${escapeHtml(status.replace('_', ' '))}</span>
+            ${badgeHtml}
             <span class="badge badge-neutral font-mono">${escapeHtml(p.id)}</span>
           </div>
           <p class="text-xs text-fg-muted font-mono mt-1 truncate">
-            Model: ${escapeHtml(p.default_model || 'Auto')} · Timeout: ${Math.round((p.timeout || 30000) / 1000)}s
+            Model: ${escapeHtml(p.default_model || 'Auto')} · Timeout: ${Math.round((p.timeout || 30000) / 1000)}s${p.api_key_masked ? ` · Key: ${escapeHtml(p.api_key_masked)}` : ''}
           </p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
@@ -390,11 +488,26 @@ async function testProviderConnection(id, btn) {
   }
 }
 
-async function deleteProvider(id) {
-  if (!confirm(`Delete provider "${id}"?`)) return;
+function deleteProvider(id) {
+  settingsState.pendingDeleteProviderId = id;
+  document.getElementById('deleteProviderName').textContent = id;
+  document.getElementById('deleteProviderModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDeleteProviderModal() {
+  document.getElementById('deleteProviderModal').classList.remove('open');
+  document.body.style.overflow = '';
+  settingsState.pendingDeleteProviderId = null;
+}
+
+async function confirmDeleteProvider() {
+  const id = settingsState.pendingDeleteProviderId;
+  if (!id) return;
   try {
     const res = await fetch(`/api/providers/${encodeURIComponent(id)}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete provider');
+    closeDeleteProviderModal();
     await loadProviders();
     window.AI_TEAM.showToast(`Deleted provider ${id}`, 'success');
   } catch (e) {
@@ -402,38 +515,83 @@ async function deleteProvider(id) {
   }
 }
 
-function updateModelHints(prefillModel = null) {
+function updateModelHints(prefillModel = null, syncProviderDefaults = false) {
   const pid = document.getElementById('providerId').value;
   const datalist = document.getElementById('providerModelSuggestions');
   const suggestions = MODEL_SUGGESTIONS[pid] || [];
   datalist.innerHTML = suggestions.map(m => `<option value="${escapeHtml(m)}">`).join('');
 
   const nameInput = document.getElementById('providerName');
+  const modelInput = document.getElementById('providerModel');
+  const apiKeyInput = document.getElementById('providerApiKey');
+  const apiKeyHint = document.getElementById('providerApiKeyHint');
+  const endpointInput = document.getElementById('providerEndpoint');
   const avail = settingsState.availableProviders.find(p => p.id === pid);
-  if (avail && !nameInput.value) nameInput.value = avail.name;
+  const isLocal = LOCAL_PROVIDERS.has(pid);
+
+  if (avail && (syncProviderDefaults || !nameInput.value)) {
+    nameInput.value = avail.name;
+  }
+
   if (prefillModel !== null) {
-    document.getElementById('providerModel').value = prefillModel;
-  } else if (suggestions.length && !document.getElementById('providerModel').value) {
-    document.getElementById('providerModel').value = suggestions[0];
+    modelInput.value = prefillModel;
+  } else if (suggestions.length && (syncProviderDefaults || !modelInput.value)) {
+    modelInput.value = suggestions[0];
+  }
+
+  if (syncProviderDefaults && !settingsState.editingProviderId) {
+    endpointInput.value = isLocal ? (DEFAULT_ENDPOINTS[pid] || '') : '';
+  } else {
+    endpointInput.placeholder = DEFAULT_ENDPOINTS[pid]
+      ? `Default: ${DEFAULT_ENDPOINTS[pid]}`
+      : 'Optional custom endpoint URL';
+  }
+
+  if (settingsState.editingProviderId) {
+    apiKeyInput.required = false;
+    apiKeyHint.textContent = 'Optional when editing — leave blank to keep existing API key.';
+  } else if (isLocal) {
+    apiKeyInput.required = false;
+    apiKeyInput.placeholder = 'Optional for local runtime (backend POST currently checks non-empty token)';
+    apiKeyHint.textContent = 'Local provider: endpoint defaults to localhost; if backend POST rejects empty key, check backend update.';
+  } else {
+    apiKeyInput.required = true;
+    apiKeyInput.placeholder = 'Enter valid API key';
+    apiKeyHint.textContent = 'Required when adding a cloud provider.';
   }
 }
 
 function openProviderModal(provider = null) {
   const form = document.getElementById('providerForm');
   form.reset();
-  document.getElementById('providerModalTitle').textContent = provider ? `Update ${provider.name || provider.id}` : 'Add Provider';
+  const idSelect = document.getElementById('providerId');
+  const apiKeyInput = document.getElementById('providerApiKey');
+  const endpointInput = document.getElementById('providerEndpoint');
+
+  apiKeyInput.type = 'password';
+  document.getElementById('apiKeyEyeIcon').innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
 
   if (provider) {
-    document.getElementById('providerId').value = provider.id;
+    settingsState.editingProviderId = provider.id;
+    document.getElementById('providerModalTitle').textContent = `Update ${provider.name || provider.id}`;
+    idSelect.value = provider.id;
+    idSelect.disabled = true;
     document.getElementById('providerName').value = provider.name || provider.id;
     document.getElementById('providerModel').value = provider.default_model || '';
     document.getElementById('providerTimeout').value = Math.max(5, Math.round((provider.timeout || 30000) / 1000));
-    document.getElementById('providerApiKey').placeholder = 'Re-enter API key to update';
-    updateModelHints(provider.default_model || '');
+    apiKeyInput.value = '';
+    apiKeyInput.placeholder = provider.api_key_masked
+      ? `Leave blank to keep (${provider.api_key_masked})`
+      : 'Leave blank to keep existing API key';
+    endpointInput.value = '';
+    updateModelHints(provider.default_model || '', false);
   } else {
+    settingsState.editingProviderId = null;
+    document.getElementById('providerModalTitle').textContent = 'Add Provider';
+    idSelect.disabled = false;
     document.getElementById('providerTimeout').value = 30;
-    document.getElementById('providerApiKey').placeholder = 'Enter valid API key';
-    updateModelHints();
+    endpointInput.value = '';
+    updateModelHints(null, true);
   }
 
   document.getElementById('providerModal').classList.add('open');
@@ -448,6 +606,8 @@ function editProvider(id) {
 function closeProviderModal() {
   document.getElementById('providerModal').classList.remove('open');
   document.body.style.overflow = '';
+  document.getElementById('providerId').disabled = false;
+  settingsState.editingProviderId = null;
 }
 
 function toggleApiKeyVisibility() {
@@ -465,24 +625,57 @@ function toggleApiKeyVisibility() {
 function setupEventListeners() {
   document.getElementById('providerForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const payload = {
-      id: document.getElementById('providerId').value,
-      name: document.getElementById('providerName').value.trim(),
-      api_key: document.getElementById('providerApiKey').value.trim(),
-      default_model: document.getElementById('providerModel').value.trim(),
-      timeout: Math.max(5000, (parseInt(document.getElementById('providerTimeout').value, 10) || 30) * 1000)
-    };
+    const editingId = settingsState.editingProviderId;
+    const providerId = editingId || document.getElementById('providerId').value;
+    const name = document.getElementById('providerName').value.trim();
+    const apiKey = document.getElementById('providerApiKey').value.trim();
+    const defaultModel = document.getElementById('providerModel').value.trim();
+    const timeout = Math.max(5000, (parseInt(document.getElementById('providerTimeout').value, 10) || 30) * 1000);
+    const endpoint = document.getElementById('providerEndpoint').value.trim();
+
     try {
-      const res = await fetch('/api/providers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save provider');
+      if (editingId) {
+        const patchPayload = { name, default_model: defaultModel, timeout };
+        if (apiKey) patchPayload.api_key = apiKey;
+        if (endpoint) patchPayload.extra = { endpoint };
+        const res = await fetch(`/api/providers/${encodeURIComponent(editingId)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patchPayload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Failed to update provider');
+      } else {
+        const createPayload = {
+          id: providerId,
+          name,
+          api_key: apiKey,
+          default_model: defaultModel,
+          timeout
+        };
+        const res = await fetch('/api/providers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(createPayload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Failed to save provider');
+
+        if (endpoint) {
+          const patchRes = await fetch(`/api/providers/${encodeURIComponent(providerId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ extra: { endpoint } })
+          });
+          if (!patchRes.ok) {
+            window.AI_TEAM.showToast('Provider saved, but custom endpoint update failed', 'warning');
+          }
+        }
+      }
+
       closeProviderModal();
       await loadProviders();
-      window.AI_TEAM.showToast('Provider saved', 'success');
+      window.AI_TEAM.showToast(editingId ? 'Provider updated' : 'Provider saved', 'success');
     } catch (err) {
       window.AI_TEAM.showToast(err.message, 'error');
     }
@@ -508,6 +701,11 @@ function setupEventListeners() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Validation failed');
+      const appliedTheme = payload.theme === 'default' ? 'dark' : payload.theme;
+      document.documentElement.setAttribute('data-theme', appliedTheme);
+      localStorage.setItem('theme', appliedTheme);
+      if (typeof updateThemeIcon === 'function') updateThemeIcon();
+      if (window.AI_TEAM?.applyPreferences) window.AI_TEAM.applyPreferences(payload);
       window.AI_TEAM.showToast('Preferences saved', 'success');
     } catch (err) {
       window.AI_TEAM.showToast(err.message, 'error');
@@ -518,6 +716,9 @@ function setupEventListeners() {
     try {
       const res = await fetch('/api/settings/reset', { method: 'POST' });
       if (!res.ok) throw new Error('Reset failed');
+      if (window.AI_TEAM?.applyPreferences) {
+        window.AI_TEAM.applyPreferences({ fontScale: '1', compactMode: false, animationsEnabled: true });
+      }
       await loadSettings();
       window.AI_TEAM.showToast('Settings reset to defaults', 'info');
     } catch (err) {
@@ -539,10 +740,14 @@ function setupEventListeners() {
   document.getElementById('providerModal').addEventListener('click', (e) => {
     if (e.target.id === 'providerModal') closeProviderModal();
   });
+  document.getElementById('deleteProviderModal').addEventListener('click', (e) => {
+    if (e.target.id === 'deleteProviderModal') closeDeleteProviderModal();
+  });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.getElementById('providerModal').classList.contains('open')) {
+    if (e.key === 'Escape') {
       closeProviderModal();
+      closeDeleteProviderModal();
     }
   });
 }

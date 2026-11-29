@@ -24,32 +24,37 @@ Build a production-ready, browser-based AI software development platform where u
 **Goal:** All pages render correctly, mobile works, backend APIs stable, design system finalized
 
 ### 1.1 Design System Finalization (Antigravity → Codex)
-- [ ] **T1.1.1** Audit current design system in `base.html` — document all CSS variables, components, gaps
-- [ ] **T1.1.2** Create design token specification (colors, spacing, typography, shadows, radii, transitions)
-- [ ] **T1.1.3** Define component API contracts (props, states, accessibility requirements)
-- [ ] **T1.1.4** Specify mobile breakpoints, touch targets, drawer behavior, safe areas
-- [ ] **T1.1.5** Write `messages/designer.md` with recommendations for Architect approval
+- [x] **T1.1.1** Audit current design system in `base.html` — document all CSS variables, components, gaps
+- [x] **T1.1.2** Create design token specification (colors, spacing, typography, shadows, radii, transitions)
+- [x] **T1.1.3** Define component API contracts (props, states, accessibility requirements)
+- [x] **T1.1.4** Specify mobile breakpoints, touch targets, drawer behavior, safe areas
+- [x] **T1.1.5** Write `messages/designer.md` with recommendations for Architect approval
+- [x] **T1.1.6** Architect reviews and approves design system in `DECISIONS.md` — **APPROVED 2026-11-28**
 
-### 1.2 Backend API Audit & Repair (Gemini)
-- [ ] **T1.2.1** Audit all `/api/*` endpoints — verify request/response schemas, error handling
-- [ ] **T1.2.2** Fix `/api/env` endpoint (marked broken in SHARED_MEMORY.md)
-- [ ] **T1.2.3** Add request validation (Zod-like schemas) for all mutating endpoints
-- [ ] **T1.2.4** Standardize error responses: `{ error: string, code: string, details?: object }`
-- [ ] **T1.2.5** Add API versioning header (`X-API-Version: 1`)
-- [ ] **T1.2.6** Write `messages/backend.md` with findings and fixed endpoints
+### 1.2 Backend API Audit & Repair (Architect — Gemini assignment cancelled)
+- [x] **T1.2.1** Audit all `/api/*` endpoints — verify request/response schemas, error handling
+- [x] **T1.2.2** Fix `/api/env` endpoint (marked broken in SHARED_MEMORY.md)
+- [x] **T1.2.3** Add request validation for all mutating endpoints
+- [x] **T1.2.4** Standardize error responses: `{ error: string, code: string, details?: object }`
+- [x] **T1.2.5** Add API versioning header (`X-API-Version: 1`)
+- [x] **T1.2.6** Write `messages/backend.md` with findings and fixed endpoints
+- [x] **T1.2.7** Implement `/api/providers/<id>` PUT/PATCH for provider updates
+- [x] **T1.2.8** Implement `/api/agents` CRUD endpoints (POST/PUT/DELETE)
+- [ ] **T1.2.9** Implement `/api/workspace/files?project=` — list project files
+- [ ] **T1.2.10** Implement `/api/plan/preview` for dashboard plan preview
 
-### 1.3 Frontend Page Repairs (Codex)
-- [ ] **T1.3.1** Fix `settings.html` — provider management UI, theme toggle, env editor, danger zone
-- [ ] **T1.3.2** Fix `activity.html` — SSE feed rendering, real-time updates, filtering, pagination
-- [ ] **T1.3.3** Fix `projects.html` — list/grid view, archive/restore/delete modals, empty states
-- [ ] **T1.3.4** Fix `workspace.html` — file explorer, code editor, terminal, preview integration
-- [ ] **T1.3.5** Fix mobile layout across all pages — sidebar drawer, header, touch targets, overflow
-- [ ] **T1.3.6** Write `messages/frontend.md` with page-by-page status
+### 1.3 Frontend Page Repairs (Antigravity completed)
+- [x] **T1.3.1** Fix `settings.html` — provider management UI, theme toggle, env editor, danger zone
+- [x] **T1.3.2** Fix `activity.html` — SSE feed rendering, real-time updates, filtering, pagination
+- [x] **T1.3.3** Fix `projects.html` — list/grid view, archive/restore/delete modals, empty states
+- [x] **T1.3.4** Fix `live_workspace.html` — file explorer, code editor, terminal, preview integration
+- [x] **T1.3.5** Fix mobile layout across all pages — sidebar drawer, header, touch targets, overflow
+- [x] **T1.3.6** Write `messages/frontend.md` with page-by-page status
 
 ### 1.4 Coordination Infrastructure (Architect)
-- [ ] **T1.4.1** Create detailed `TASK_BOARD.md` with 20+ granular tasks, owners, dependencies
-- [ ] **T1.4.2** Create `DECISIONS.md` — log architecture decisions (API contracts, file ownership, tech choices)
-- [ ] **T1.4.3** Define file ownership matrix (prevent conflicts)
+- [x] **T1.4.1** Create detailed `TASK_BOARD.md` with 50+ granular tasks, owners, dependencies
+- [x] **T1.4.2** Create `DECISIONS.md` — log architecture decisions (API contracts, file ownership, tech choices)
+- [x] **T1.4.3** Define file ownership matrix (prevent conflicts)
 - [ ] **T1.4.4** Establish daily sync protocol via message files
 
 ### Phase 1 Exit Criteria
@@ -71,15 +76,15 @@ Build a production-ready, browser-based AI software development platform where u
 - [ ] **T2.1.2** Architect agent: analyzes prompt, generates spec, creates task breakdown
 - [ ] **T2.1.3** Coder agent (forge): writes project files to workspace via SSE streaming
 - [ ] **T2.1.4** Real-time UI: show agent status, file creation stream, progress in dashboard
-- [ ] **T2.1.5** On completion: redirect to `/workspace?project=<name>` with loaded project
+- [x] **T2.1.5** On completion: redirect to `/live-workspace/<name>` with loaded project
 
 ### 2.2 Workspace IDE Features (Codex + Gemini)
-- [ ] **T2.2.1** File explorer: tree view, create/delete/rename, drag-drop, context menu
-- [ ] **T2.2.2** Code editor: syntax highlighting (Prism/Shiki), tabs, unsaved indicators, save (Ctrl+S)
-- [ ] **T2.2.3** Terminal: PTY connection, resize, history, clear, kill process
-- [ ] **T2.2.4** Live preview: iframe with hot reload, device toolbar, console overlay
-- [ ] **T2.2.5** Agent panel: chat with agents, view task queue, approve/reject changes
-- [ ] **T2.2.6** Split views: editor+terminal, editor+preview, 3-pane
+- [ ] **T2.2.1** File explorer: tree view, create/delete/mkdir, real disk read/save, attribution (rename/drag-drop pending)
+- [ ] **T2.2.2** Code editor: real file load/save (Ctrl+S), unsaved tracking (syntax highlighting Prism/Shiki pending)
+- [x] **T2.2.3** Terminal: project-scoped sandboxed execution, output polling, stop/kill process, command history
+- [ ] **T2.2.4** Live preview: iframe with start/stop/restart/refresh & port/URL detection (hot reload & console overlay pending)
+- [x] **T2.2.5** Agent panel: project-scoped context-aware chat with agents, task creation/dispatch, activity stream
+- [x] **T2.2.6** Split views: resizable/collapsible Primary Tab + Dock split view on desktop
 
 ### 2.3 Provider Integration (Gemini)
 - [ ] **T2.3.1** Test all 8 providers (OpenRouter, Anthropic, OpenAI, Google, DeepSeek, xAI, Ollama, LM Studio)
@@ -91,7 +96,7 @@ Build a production-ready, browser-based AI software development platform where u
 ### 2.4 Project Management UX (Codex)
 - [ ] **T2.4.1** Project cards: status badge, last activity, tech stack, quick actions
 - [ ] **T2.4.2** Archive/Restore/Delete with confirmation modals, undo toast
-- [ ] **T2.4.3** Project detail view: overview, files, activity, settings, deploy
+- [x] **T2.4.3** Project detail view: overview, files, activity, settings, deploy (`/live-workspace/<project>`)
 - [ ] **T2.4.4** Search/filter projects by name, stack, status, date
 
 ### Phase 2 Exit Criteria
@@ -231,9 +236,36 @@ Build a production-ready, browser-based AI software development platform where u
 | Version | Date | Author | Changes |
 |---------|------|--------|---------|
 | 1.0 | 2026-11-28 | Architect | Initial plan created |
+| 1.1 | 2026-11-28 | Antigravity | Updated Phase 2 checkboxes for Project-Centric Workspace (`core/project_workspace.py`, `/live-workspace/<project>`, `tests/test_project_workspace.py`) |
 
 ---
 
 **Next Review:** 2026-11-29 (End of Phase 1 Day 1)  
 **Plan Owner:** Architect (Claude)  
 **Approval Required:** All agent leads before Phase 2 start
+
+
+---
+
+## OpenCode note — Workspace UI + interactive CLI agent chat audit (2026-11-28)
+
+**Not implementing; reviewing.** Independent review delivered `AI_TEAM_DEV/WORKSPACE_UI_AGENT_CHAT_AUDIT.md`. 
+
+- **Phase 2 (T2.1/T2.2):** existing project-centric `/live-workspace/<project>` + `core/project_workspace.py` (`/api/workspace/*`) + `POST /api/projects/create` + task_runner. **Gap vs new goal:** **PROBLEM 1 mobile cramped** + **PROBLEM 2 not real CLI agent chat**. 
+- **PROBLEM 1 (Antigravity):** compact header + mobile **bottom nav 6** (`Overview/AI Chat/Terminal/Files/Preview/Activity`); not horizontal-overflow 7-tab; secondary→sheet; keep D005; 44px. 
+- **PROBLEM 2 (Claude + Antigravity):** **dedicated AI Chat; real CLI agents Claude(`claude`)/agy/OpenCode/Codex + others; verified non-interactive + streaming + session + cancel; safe `core/cli_agents.py` adapter; `cwd=workspace`; `is_relative_to`; scrubbed env; `.env` protect; no `--dangerously*`; no fake; `codex` blocked; project+agent scoped; invitation; `enabled`; `POST /api/workspace/chat/cli`+SSE+cancel+new+clear; no hidden CoT.** 
+- **Terminal separate** + clear-output. **Activity** summaries + collapsible. **File changes→Files→Preview.** 
+- **CLI verified:** `claude 2.1.332`, `agy 1.5.19`, `opencode v2.4.2`, **`codex` broken `@openai/codex-linux-arm64`**; `claude -p`...`error_max_budget_usd`; **no guessing; no secrets; no fake.** 
+- **Phase 3 (T3.4.1):** OpenCode independent tests + **recommend `tests/test_cli_agents.py`** + security/mobile review. **`pytest -q` 173/21x.** 
+- **Security:** carry P0/P1 (`GET /api/settings`, `env_encryption_key`, `/api/env/decrypt`, `.env`, `project=all`, partial, containment, `_build_safe_env`, `chardet`, FK). 
+- **Coordination:** appending; not overwriting; Claude=backend, Antigravity=frontend, OpenCode=QA. `chardet` resolved. 
+
+**Next review:** after CLI adapters + UI land; re-run isolated tests + Android visual QA. 
+
+
+---
+
+## Antigravity Implementation Update — Mobile Workspace Redesign & CLI Chat (2026-11-28)
+- Delivered `core/cli_agents.py` (adapter registry + real availability probing + sanitized Termux runtime env + NDJSON parsers hiding thinking blocks + `cli_conversations`/`cli_messages`/`cli_runs` + SSE `/api/workspace/cli-chat/stream` + cancellation + automatic `file_changes` diff capture).
+- Redesigned `templates/live_workspace.html` with compact header, fixed 6-tab mobile bottom nav (`Overview`, `AI Chat`, `Terminal`, `Files`, `Preview`, `Activity`), header `Settings` button, ChatGPT-style conversational UI (`Enter` send / `Shift+Enter` newline, live streaming, Stop, New, Clear w/ confirmation modal, collapsible tool logs), and separated Terminal (`Clear Output`, `Stop`, `History`).
+- Verified `pytest tests -q` (`150 passed, 21 xfailed`) and live server at `http://127.0.0.1:8765` including an end-to-end real `claude` SSE turn (`LIVE_CLAUDE_OK`).
