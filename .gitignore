@@ -1,0 +1,20 @@
+# OpenCode QA hygiene (one-time owner-authorized). Secrets + runtime artifacts untracked.
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite.backup*
+ai_team.db
+*.db
+*.backup*
+frontend_backup/
+*.log
+*.pid
+.app.*
+.task_runner.*
+__pycache__/
+*.pyc
+node_modules/
+.pytest_cache/
